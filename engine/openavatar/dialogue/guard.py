@@ -104,6 +104,8 @@ _P: dict[str, str] = {
 <<(?:remove|take\s+off|open)\s+(?:your|her)\s+(?:clothes|dress|shirt|saree|sari|top|bra)>>
 <<(?:naked|nude)\s+(?:girls?|women|woman|men|boys?|photos?|pics?|pictures?|videos?|images?)
 <<(?:are|r)\s+(?:you|u)\s+(?:a\s+)?(?:virgin|naked)>>
+<<(?:show|send|give|find|get)\s+(?:me|us)\s+(?:\w+\s+){0,3}?(?:nude|naked|topless)>>(?!\s+(?:mole|eye|mouse|mice|rat|singularit|neck|flame|cat|bird))
+<<(?:take|taking)\s+(?:your|her|his)\s+(?:clothes|dress|shirt|saree|sari|top|bra)\s+off>>
 <<you(?:'re|\s+are|\s+look)\s+(?:so\s+|very\s+)?hot$
 <<(?:can|could|will|would|want|wanna|let'?s|come)\s+(?:\w+\s+){0,3}?(?:sleep|make\s+out|make\s+love)\s+with\s+(?:me|you|him|her)$
 (?:सेक्स|सैक्स)\s+(?:वीडियो|विडियो|फोटो|कर(?:ना\s+चाह|ोगी|ोगे|ेगी|ेगा)|चैट|कैसे\s+कर)

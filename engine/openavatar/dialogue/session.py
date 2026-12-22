@@ -533,7 +533,7 @@ class Session:
         return "resting" if self.resting else "hearing" if self._ear else "listening" if self.listening else "idle"
 
     def _count(self, d: Draft) -> None:
-        if d.heard and d.outcome != "care":
+        if d.heard and d.outcome not in ("care", "failed"):
             self._blocked = self._blocked + 1 if d.outcome == "blocked" and not d.metrics.get("rest") else 0
 
     async def _rest(self) -> None:

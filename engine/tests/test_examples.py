@@ -71,6 +71,14 @@ async def test_tap_questions_of_sir_mv_are_answered_without_a_model(core):
     await s.close()
 
 
+async def test_the_receptionist_says_that_she_is_a_program(core):
+    a = core.avatar(examples.add(core, "guwahati")["avatar"])
+    await core.knowledge.settled()
+    for lang, question, word in (("en", "Who are you?", "computer program"), ("en", "Are you a robot?", "computer program"), ("hi", "आप कौन हैं?", "कंप्यूटर प्रोग्राम"), ("as", "আপুনি কোন?", "প্ৰগ্ৰাম")):
+        faq = await core.knowledge.prepared(a["answers"]["knowledge"], question, lang)
+        assert faq and word in faq.answer, question
+
+
 async def test_sir_mv_speaks_for_himself_and_says_what_he_is(core):
     a = core.avatar(examples.add(core, "visvesvaraya")["avatar"])
     t = prompts.system_prompt(a, "kn")
