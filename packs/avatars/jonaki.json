@@ -1,0 +1,8 @@
+{
+ "name": "Jonaki",
+ "kind": "3d",
+ "gender": "F",
+ "about": "Receptionist with an Assamese gamosa",
+ "file": "jonaki.glb",
+ "license": "CC0-1.0 (made with MakeHuman, MPFB and tools/avatars/extras.py; skeleton and face shapes from TalkingHead, MIT)"
+}

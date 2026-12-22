@@ -53,3 +53,5 @@ details summary { cursor: pointer; font-weight: 600; font-size: 13px; } .center 
 .boxed { border: 1px solid var(--line); border-radius: 8px; padding: 14px; } .chip { border: 1px solid var(--line); background: none; color: var(--dim); border-radius: 99px; padding: 3px 11px; cursor: pointer; font: inherit; font-size: 12px; } .chip.on { background: var(--soft); color: var(--text); border-color: #484f58; }
 .topics { display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } .try { border-top: 1px solid var(--line); padding-top: 14px; }
 .wave { width: 100%; height: 84px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; display: block; touch-action: none; cursor: ew-resize; }
+.examples > div { align-items: flex-start; } .examples img { width: 92px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); } .examples .grow { display: grid; gap: 8px; }
+.examples ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .examples li { display: grid; gap: 1px; padding-left: 12px; border-left: 2px solid var(--line); }

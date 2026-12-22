@@ -38,7 +38,7 @@ function Editor({ first, all, reload, again }: { first: Avatar; all: Character[]
 type P = { a: Avatar; up: (p: Partial<Avatar>) => void };
 
 function LookTab({ a, up, look, all, again }: P & { look: (p: Partial<Look>) => void; all: Character[]; again: () => Promise<void> }) {
-  const l = a.look, [busy, run] = useRun(), [f, setF] = useState(0), wear = (c: Character) => look({ kind: c.kind, model: c.model, gender: c.gender });
+  const l = a.look, [busy, run] = useRun(), [f, setF] = useState(0), wear = (c: Character) => { look({ kind: c.kind, model: c.model, gender: c.gender }); if (c.portrays && !a.portrays.name) up({ portrays: { ...a.portrays, ...c.portrays } }); }; // a real person: the display then says so
   const kind = (k: Kind) => { if (k === "3d") { if (!solid(l.kind) && all[0]) wear(all.find((c) => c.gender === l.gender) ?? all[0]); } else if (k !== l.kind) look({ kind: k, model: "", marks: k === "2d" ? undefined : "" }); };
   const send = (file: File, what: string) => api.upload<{ asset: string }>("/api/assets", file, { kind: what }, setF);
   const photo = (file: File) => run(async () => { const r = await send(file, "photo"), m = await findFace(`/api/assets/${r.asset.slice(6)}`), k = await api.post<{ asset: string }>("/api/assets/landmarks", { data: m }); look({ kind: "photo", model: r.asset, marks: k.asset }); });

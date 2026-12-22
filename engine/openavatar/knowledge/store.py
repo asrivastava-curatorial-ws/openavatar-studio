@@ -154,10 +154,12 @@ class KnowledgeStore:
         self._repair: dict[tuple[str, ...], phonetic.SpellingRepair] = {}
         self._faq_vec: dict[tuple[str, str], np.ndarray] = {}
         self._queue: asyncio.Queue[str] = asyncio.Queue()
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._worker: asyncio.Task | None = None
 
     # life cycle ----------------------------------------------------------------------------------
     async def start(self) -> None:
+        self._loop = asyncio.get_running_loop()
         self.db.run("UPDATE documents SET status='queued' WHERE status IN ('reading','indexing')")
         for d in self.db.all("SELECT id FROM documents WHERE status='queued' ORDER BY created"):
             self._queue.put_nowait(d["id"])
@@ -197,6 +199,22 @@ class KnowledgeStore:
     def file(self, doc: dict) -> Path:
         return self.folder / f"{doc['id']}{Path(doc['filename']).suffix.lower()}"
 
+    def _enqueue(self, did: str) -> None:
+        """Uploads arrive on worker threads; the queue belongs to the event loop."""
+        try:
+            here = asyncio.get_running_loop()
+        except RuntimeError:
+            here = None
+        if self._loop is None or here is self._loop:
+            self._queue.put_nowait(did)
+        else:
+            self._loop.call_soon_threadsafe(self._queue.put_nowait, did)
+
+    async def settled(self) -> None:
+        """Wait until every document has been read."""
+        await asyncio.sleep(0.05)
+        await self._queue.join()
+
     def add_document(self, cid: str, filename: str, raw: bytes) -> str:
         name = Path(filename.replace("\\", "/")).name[:200] or "document"
         kind = parse.KINDS.get(Path(name).suffix.lower())
@@ -214,7 +232,7 @@ class KnowledgeStore:
         title = re.sub(r"[_\-]+", " ", Path(name).stem).strip() or name
         self.db.run("INSERT INTO documents(id,collection_id,title,filename,kind,size,sha256,status,created) VALUES(?,?,?,?,?,?,?,?,?)",
                     (did, cid, title, name, kind, len(raw), sha, "queued", time.time()))
-        self._queue.put_nowait(did)
+        self._enqueue(did)
         return did
 
     def delete_document(self, did: str) -> None:
@@ -229,7 +247,7 @@ class KnowledgeStore:
 
     def retry(self, did: str) -> None:
         self.db.run("UPDATE documents SET status='queued', detail='' WHERE id=?", (did,))
-        self._queue.put_nowait(did)
+        self._enqueue(did)
 
     def _forget(self, cid: str) -> None:
         self._matrix = {k: v for k, v in self._matrix.items() if k[0] != cid}

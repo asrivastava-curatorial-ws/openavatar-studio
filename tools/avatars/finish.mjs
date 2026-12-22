@@ -20,6 +20,9 @@ const RULES = [ // part, transparency, cutoff, roughness, both sides
   [/_Eyebrows_/, "BLEND", 0, 0.9, true],
   [/_Eyelashes_/, "BLEND", 0, 0.9, true],
   [/_Hair_/, "MASK", 0.42, 0.55, true],
+  [/_Moustache/, "MASK", 0.4, 0.75, false],
+  [/_spectacles/, "OPAQUE", 0, 0.3, false],
+  [/_jewel/, "OPAQUE", 0, 0.28, true],
   [/_Clothes_/, "OPAQUE", 0, 0.88, true],
 ];
 for (const m of root.listMaterials()) {
@@ -40,7 +43,7 @@ await doc.transform(
 for (const t of root.listTextures()) {
   const uses = root.listMaterials().filter((m) => m.getBaseColorTexture() === t || m.getNormalTexture() === t).map((m) => m.getName()).join();
   const normal = root.listMaterials().some((m) => m.getNormalTexture() === t);
-  const size = /Body/.test(uses) ? 2048 : /Clothes|Hair/.test(uses) ? (normal ? 1024 : 1536) : 512;
+  const size = /Body/.test(uses) ? 2048 : /Clothes|Hair|Moustache/.test(uses) ? (normal ? 1024 : 1536) : 512;
   const img = sharp(Buffer.from(t.getImage()));
   const meta = await img.metadata();
   const out = await img.resize(Math.min(size, meta.width), Math.min(size, meta.height), { fit: "inside", kernel: "lanczos3" }).webp({ quality: normal ? 82 : 86, alphaQuality: 90, smartSubsample: true, effort: 5 }).toBuffer();

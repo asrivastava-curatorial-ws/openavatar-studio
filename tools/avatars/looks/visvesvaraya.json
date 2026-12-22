@@ -1,0 +1,95 @@
+{
+ "id": "visvesvaraya",
+ "name": "Sir M. Visvesvaraya",
+ "gender": "M",
+ "about": "Engineer and Dewan of Mysore, with peta and spectacles",
+ "macro": {
+  "gender": 1.0,
+  "age": 0.86,
+  "muscle": 0.38,
+  "weight": 0.36,
+  "proportions": 0.6,
+  "height": 0.5,
+  "cupsize": 0.5,
+  "firmness": 0.5,
+  "race": {
+   "asian": 0.2,
+   "caucasian": 0.6,
+   "african": 0.2
+  }
+ },
+ "targets": {
+  "head-fat-decr": 0.5,
+  "l-cheek-volume-decr": 0.4,
+  "r-cheek-volume-decr": 0.4,
+  "head-oval": 0.35,
+  "chin-width-decr": 0.3,
+  "mouth-angles-up": 0.55
+ },
+ "skin": {
+  "from": "old_lightskinned_male_diffuse2.png",
+  "to": "middleage_darkskinned_male_diffuse.png",
+  "mix": 0.3,
+  "tint": [
+   0.99,
+   1.0,
+   0.985
+  ]
+ },
+ "eyebrows": "eyebrow001",
+ "eyelashes": "eyelashes01",
+ "brows": {
+  "dark": [
+   0.3,
+   0.29,
+   0.28
+  ],
+  "light": [
+   0.62,
+   0.61,
+   0.6
+  ]
+ },
+ "hair": {
+  "asset": "short02",
+  "dark": [
+   0.3,
+   0.295,
+   0.29
+  ],
+  "light": [
+   0.93,
+   0.92,
+   0.91
+  ]
+ },
+ "clothes": [
+  {
+   "asset": "male_elegantsuit01"
+  },
+  {
+   "asset": "shoes04"
+  }
+ ],
+ "extras": [
+  {
+   "what": "peta",
+   "cloth": [
+    0.86,
+    0.825,
+    0.735
+   ],
+   "gold": [
+    0.68,
+    0.44,
+    0.1
+   ]
+  },
+  {
+   "what": "spectacles"
+  },
+  {
+   "what": "moustache"
+  }
+ ]
+}

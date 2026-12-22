@@ -89,14 +89,14 @@ def tint_hair(folder, spec):
     save(p, x)
 
 
-def recolour(x, near, to, spread=0.22, keep_shade=True):
+def recolour(x, near, to, spread=0.22, keep_shade=True, least=0.06):
     """Replace a colour family (by hue) with another, keeping folds and weave."""
     rgb = x[..., :3]
     mx, mn = rgb.max(-1), rgb.min(-1)
     c = mx - mn
     h = np.zeros_like(mx)
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    ok = c > 0.06
+    ok = c > least
     h = np.where(ok & (mx == r), ((g - b) / np.maximum(c, 1e-6)) % 6, h)
     h = np.where(ok & (mx == g), (b - r) / np.maximum(c, 1e-6) + 2, h)
     h = np.where(ok & (mx == b), (r - g) / np.maximum(c, 1e-6) + 4, h) / 6
@@ -119,9 +119,15 @@ def kurti(folder, s):
     top = np.ones(x.shape[:2], bool)
     top[int(212 * k) :, : int(372 * k)] = False  # not the jeans
     top[int(314 * k) : int(408 * k), int(356 * k) :] = True  # but the corners of the sleeves beside them
+    if s.get("whole"):  # worn with a skirt: everything is cloth
+        top[:] = True
     y = x.copy()
+    rgb = x[..., :3]
+    dark = (rgb[..., 2] - rgb[..., 0] > 0.2) & (rgb.mean(-1) < 0.86 * np.median(rgb.mean(-1)[top & (rgb[..., 2] - rgb[..., 0] > 0.2)]))  # the band around the neck
+    y = recolour(y, 0.075, s["border"], 0.07, least=s.get("clean", 0.06))  # first the orange border, because the new cloth may be golden itself
     y = recolour(y, 0.61, s["cloth"], 0.17)
-    y = recolour(y, 0.075, s["border"], 0.07)
+    if s.get("collar"):
+        y[dark, :3] = np.array(s["collar"]) * (rgb[dark].mean(-1) / rgb[dark].mean())[:, None]
     x[top] = y[top]
     if s.get("trousers"):
         j = recolour(x.copy(), 0.58, s["trousers"], 0.2)
@@ -227,6 +233,14 @@ for o in sel:
     o.select_set(True)
 bpy.context.view_layer.objects.active = xarm
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+if look.get("extras"):
+    sys.path.insert(0, str(Path(__file__).parent))
+    import extras
+
+    more = extras.add(look, nb, meshes, xarm)
+    meshes += more
+    for o in more:
+        o.select_set(True)
 for m in meshes:
     keys = m.data.shape_keys
     print(m.name, len(m.data.vertices), "vertices", len(keys.key_blocks) if keys else 0, "shapes")

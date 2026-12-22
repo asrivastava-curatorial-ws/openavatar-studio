@@ -7,7 +7,7 @@ import { Button, Card, DropZone, Field, Icon, Modal, Select, Slider, Sure, Text,
 import { Speaker } from "../stage/audio";
 import { Show } from "../stage/show";
 
-export interface Character { id: string; name: string; gender: "F" | "M"; about: string; picture: string; model: string; kind: "3d" | "vrm" | "bust"; own: boolean; used?: string[]; speaks?: boolean }
+export interface Character { id: string; name: string; gender: "F" | "M"; about: string; picture: string; model: string; kind: "3d" | "vrm" | "bust"; own: boolean; used?: string[]; speaks?: boolean; portrays?: { name: string; until: string } }
 export const ACCEPTED = ".glb,.vrm,.gltf,.fbx,.obj,.ply,.stl,.mtl,.bin,.png,.jpg,.jpeg,.webp,.tga,.bmp";
 const SET = { layout: "screen", flip: false, rotate: 0, scale: 1, offset: [0, 0], gap: 0, accent: "#58a6ff" } as unknown as StageSettings;
 const TEST: [string, string][] = [["wave", "Wave"], ["namaste", "Namaste"], ["index", "Point up"], ["thumbs", "Thumbs up"], ["nod", "Nod"], ["face:happy", "Smile"]];

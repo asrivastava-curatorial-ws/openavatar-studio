@@ -33,17 +33,25 @@ export async function mouth(doc) {
   const at = (i) => P.getElement(i, []), tris = [];
   for (let k = 0; k < I.getCount(); k += 3) {
     const ids = [I.getScalar(k), I.getScalar(k + 1), I.getScalar(k + 2)], q = ids.map(at);
-    if (q.some((a) => Math.abs(a[0]) > box.x || a[1] < box.y0 || a[1] > box.y1 || a[2] < box.z)) continue;
+    if (q.some((a) => Math.abs(a[0]) > box.x || a[1] < box.y0 || a[1] > box.y1 || a[2] < (a[1] > t0[1] + 0.004 ? box.z - 0.025 : box.z))) continue; // the back wall lies deeper than the neck
     tris.push([ids, q]);
     fill(q.map((a) => [(a[0] + box.x) / STEP, (a[1] - box.y0) / STEP]), W, H, (x, y, w) => { const z = q[0][2] * w[0] + q[1][2] * w[1] + q[2][2] * w[2]; if (z > depth[y * W + x]) depth[y * W + x] = z; });
   }
-  const inside = (a) => { const x = Math.min(W - 1, Math.max(0, Math.round((a[0] + box.x) / STEP))), y = Math.min(H - 1, Math.max(0, Math.round((a[1] - box.y0) / STEP))); return depth[y * W + x] - a[2]; };
+  // the lips do not close perfectly: through a small gap the back wall would count as the front, so look around it as well
+  const inside = (a) => {
+    const x = Math.min(W - 1, Math.max(0, Math.round((a[0] + box.x) / STEP))), y = Math.min(H - 1, Math.max(0, Math.round((a[1] - box.y0) / STEP))), d = depth[y * W + x] - a[2];
+    let near = d; for (let j = -8; j <= 8; j += 2) for (let i = -8; i <= 8; i += 2) near = Math.max(near, (depth[(y + j) * W + x + i] ?? -9) - a[2]);
+    return near > 0.02 ? near : d;
+  };
 
   // paint it, darker with depth
   const tex = body.getMaterial().getBaseColorTexture(), { data, info } = await sharp(Buffer.from(tex.getImage())).removeAlpha().raw().toBuffer({ resolveWithObject: true }), S = info.width, R = info.height, shade = Buffer.alloc(S * R);
   let n = 0;
+  const level = t0[1] + 0.15 * (t1[1] - t0[1]); // below it, skin that faces down is the underside of the chin, not the floor of the mouth
   for (const [ids, q] of tris) {
     const d = q.map(inside); if (Math.min(...d) < 0.003) continue;
+    const e = q[1].map((x, i) => x - q[0][i]), f = q[2].map((x, i) => x - q[0][i]), nx = e[1] * f[2] - e[2] * f[1], ny = e[2] * f[0] - e[0] * f[2], nz = e[0] * f[1] - e[1] * f[0];
+    if (ny < -0.15 * Math.hypot(nx, ny, nz) && (q[0][1] + q[1][1] + q[2][1]) / 3 < level) continue;
     n++;
     fill(ids.map((i) => { const u = U.getElement(i, []); return [u[0] * S, u[1] * R]; }), S, R, (x, y, w) => { const deep = d[0] * w[0] + d[1] * w[1] + d[2] * w[2]; shade[y * S + x] = Math.round(255 * Math.min(1, (deep - 0.002) / 0.012)); });
   }

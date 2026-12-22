@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Resp
 from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
-from .. import characters, languages, paths
+from .. import characters, examples, languages, paths
 from ..audio import dsp
 from ..core import AVATAR, DEFAULTS, SERVICES, Core, check_avatar
 from ..dialogue import gestures, guard, manners
@@ -184,6 +184,20 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         for s in list(core.sessions.values()):
             if which(s):
                 await s.client.send({"type": "reload"})
+
+    # ------------------------------------------------------------ ready-made examples
+    @r.get("/examples")
+    async def list_examples():
+        return examples.all_examples(core)
+
+    @r.post("/examples/{eid}")
+    async def add_example(eid: str):
+        try:
+            done = await asyncio.to_thread(examples.add, core, eid)
+        except KeyError as e:
+            raise HTTPException(404, "There is no such example.") from e
+        core.spawn(core.warm(), "warm")
+        return done
 
     @r.get("/guard")
     async def guard_topics():

@@ -1,0 +1,105 @@
+{
+ "id": "jonaki",
+ "name": "Jonaki",
+ "gender": "F",
+ "about": "Receptionist with an Assamese gamosa",
+ "macro": {
+  "gender": 0.0,
+  "age": 0.5,
+  "muscle": 0.42,
+  "weight": 0.48,
+  "proportions": 0.82,
+  "height": 0.44,
+  "cupsize": 0.4,
+  "firmness": 0.6,
+  "race": {
+   "asian": 0.48,
+   "caucasian": 0.46,
+   "african": 0.06
+  }
+ },
+ "targets": {},
+ "skin": {
+  "from": "young_lightskinned_female_diffuse2.png",
+  "to": "young_darkskinned_female_diffuse.png",
+  "mix": 0.3,
+  "tint": [
+   1.03,
+   1.0,
+   0.95
+  ]
+ },
+ "eyebrows": "eyebrow011",
+ "eyelashes": "eyelashes02",
+ "brows": {
+  "dark": [
+   0.02,
+   0.014,
+   0.012
+  ],
+  "light": [
+   0.06,
+   0.042,
+   0.036
+  ]
+ },
+ "hair": {
+  "asset": "long01",
+  "dark": [
+   0.02,
+   0.015,
+   0.013
+  ],
+  "light": [
+   0.19,
+   0.138,
+   0.118
+  ]
+ },
+ "clothes": [
+  {
+   "asset": "female_casualsuit01",
+   "edit": {
+    "how": "kurti",
+    "cloth": [
+     0.78,
+     0.6,
+     0.3
+    ],
+    "border": [
+     0.62,
+     0.06,
+     0.09
+    ],
+    "collar": [
+     0.55,
+     0.05,
+     0.08
+    ],
+    "clean": 0.33,
+    "whole": true
+   }
+  },
+  {
+   "asset": "shoes04"
+  }
+ ],
+ "extras": [
+  {
+   "what": "mekhela"
+  },
+  {
+   "what": "bun",
+   "orchid": true
+  },
+  {
+   "what": "earrings"
+  },
+  {
+   "what": "bindi"
+  },
+  {
+   "what": "gamosa"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "name": "Sir M. Visvesvaraya",
+ "kind": "3d",
+ "gender": "M",
+ "about": "Engineer and Dewan of Mysore, with peta and spectacles",
+ "portrays": {
+  "name": "Sir M. Visvesvaraya",
+  "until": "1962"
+ },
+ "file": "visvesvaraya.glb",
+ "license": "CC0-1.0 (made with MakeHuman, MPFB and tools/avatars/extras.py; skeleton and face shapes from TalkingHead, MIT)"
+}

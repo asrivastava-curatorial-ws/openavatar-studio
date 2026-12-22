@@ -135,6 +135,30 @@ def cmd_character(a: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_example(a: argparse.Namespace) -> int:
+    """Ready-made avatars without the Studio."""
+    from . import examples
+
+    async def run(core) -> int:
+        if a.action == "list":
+            for x in examples.all_examples(core):
+                print(f"{x['id']:16} {x['title']:42} {', '.join(x['languages'])}{'   added' if x['avatar'] else ''}")
+            return 0
+        if not a.item:
+            print("Say which one: openavatar example add ID", file=sys.stderr)
+            return 2
+        done = examples.add(core, a.item)
+        await asyncio.wait_for(core.knowledge.settled(), 120)
+        print(f"added avatar {done['avatar']} and display {done['stage']}")
+        return 0
+
+    try:
+        return asyncio.run(_with_core(a, run))
+    except KeyError:
+        print(f"There is no example {a.item}. See: openavatar example list", file=sys.stderr)
+        return 1
+
+
 def cmd_storage(a: argparse.Namespace) -> int:
     try:
         cur = _paths(argparse.Namespace(projects=None, models=None))
@@ -298,6 +322,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("item", nargs="?", help="with add: a .glb or .vrm file; with remove: the id from the list")
     s.add_argument("--name", help="how it is called in the Studio")
     s.add_argument("--gender", choices=("F", "M"), default="F", help="speaks as a woman or a man")
+    s = add("example", cmd_example, "List the ready-made avatars, or add one.")
+    s.add_argument("action", choices=("list", "add"))
+    s.add_argument("item", nargs="?", help="with add: the id from the list")
     s = add("storage", cmd_storage, "Show or change the projects and models folders. Files are moved along.")
     s.add_argument("--keep", action="store_true", help="leave the files where they are and start with empty folders")
     s = add("doctor", cmd_doctor, "Check this PC and the installation.")
