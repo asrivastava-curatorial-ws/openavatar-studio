@@ -13,8 +13,10 @@
  "private": true,
  "scripts": {
   "start": "electron .",
+  "runner": "electron runner.js",
   "dist": "electron-builder --linux deb AppImage --publish never",
-  "dist:win": "electron-builder --win nsis --publish never"
+  "dist:runner": "electron-builder --config runner.build.js --linux deb AppImage --publish never",
+  "dist:win": "electron-builder --win nsis --publish never && electron-builder --config runner.build.js --win nsis --publish never"
  },
  "devDependencies": {
   "electron": "45.8.2",
@@ -30,6 +32,7 @@
   },
   "files": [
    "main.js",
+   "common.js",
    "preload.js",
    "wait.html"
   ],

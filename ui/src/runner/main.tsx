@@ -16,7 +16,7 @@ import { Projects } from "./project";
 import { SoundPage } from "./sound";
 import { Visitors } from "./visitors";
 
-const PAGES = [["overview", "Overview", "home"], ["project", "Project", "folder"], ["displays", "Displays", "screen"], ["sound", "Sound", "voice"], ["answers", "Answers", "engine"], ["desk", "Front desk", "book"], ["visitors", "Visitors", "chat"], ["pc", "This PC", "gear"]] as const;
+const PAGES = [["overview", "Overview", "home"], ["project", "Project", "folder"], ["displays", "Displays", "screen"], ["sound", "Sound", "voice"], ["answers", "Engines", "engine"], ["desk", "Front desk", "book"], ["visitors", "Visitors", "chat"], ["pc", "This PC", "gear"]] as const;
 
 function App() {
   const [admin, setAdmin] = useState<boolean | null>(null);

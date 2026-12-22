@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { api, gb, LANG, type Item, type Status } from "../common/api";
 import { Bar, Button, Card, Choice, DropZone, Field, Icon, Modal, Select, Tabs, Tag, Text, useLoad, useRun } from "../common/ui";
@@ -16,14 +17,15 @@ export function Engines({ status, refresh, path }: PageProps) {
     {tab === "get" && <Downloads refresh={refresh} status={status} />}{tab === "answers" && <Answers status={status} refresh={refresh} />}{tab === "speech" && <Speech />}{tab === "speed" && <Speed />}</>;
 }
 
-export function Downloads({ refresh, status, first, folders = "#/settings/storage" }: { refresh: () => Promise<void>; status: Status; first?: boolean; folders?: string }) {
+export function Downloads({ refresh, status, first, folders = "#/settings/storage", children }: { refresh: () => Promise<void>; status: Status; first?: boolean; folders?: string; children?: ComponentChildren }) {
   const [s, load] = useLoad(() => api.get<Shelf>("/api/catalog"), [], 1500), [busy, run] = useRun(), [file, setFile] = useState<Item | null>(null);
   if (!s) return <p class="dim">Loading…</p>;
   const want = s.items.filter((i) => s.recommended.includes(i.id) && (i.ollama || i.urls.length) && !(i.id === "program-ollama" && s.ollama_ready)), left = want.filter((i) => !i.installed), size = left.reduce((n, i) => n + i.bytes, 0), going = s.items.some((i) => i.job && ["waiting", "working"].includes(i.job.state)), g = status.hardware.gpus[0];
   const start = (ids: string[]) => run(async () => { for (const id of ids) await api.post(`/api/catalog/${id}/install`); await load(); });
   return <><Card title={left.length ? "Recommended for this PC" : "Everything recommended is installed"} extra={left.length > 0 && <Button kind="main" icon="down" busy={busy || going} onClick={() => void start(left.map((i) => i.id))}>{going ? "Downloading" : `Download all (${gb(size)})`}</Button>}>
       <p class="dim">{g ? `${g.name} with ${g.vram_gb} GB and ${status.hardware.ram_gb.toFixed(0)} GB of memory` : `No graphics card found, ${status.hardware.ram_gb.toFixed(0)} GB of memory`}. {s.free_gb.toFixed(0)} GB free in <span class="mono">{s.folder}</span>{!first && <>, <a href={folders}>change folder</a></>}.</p>
-      {left.length > 0 && size / 1e9 > s.free_gb && <div class="alert bad"><Icon name="warn" /><div>There is not enough room in this folder. Choose another one under Settings, Folders.</div></div>}</Card>
+      {left.length > 0 && size / 1e9 > s.free_gb && <div class="alert bad"><Icon name="warn" /><div>There is not enough room in this folder. Choose <a href={folders}>another one</a>.</div></div>}</Card>
+    {children}
     {Object.entries(KIND).map(([k, t]) => { const list = s.items.filter((i) => i.kind === k && (!first || s.recommended.includes(i.id))); return list.length > 0 && <Card key={k} title={t}><div class="list">{list.map((i) => <Row key={i.id} i={i} rec={s.recommended.includes(i.id)} shelf={s} go={() => void start([i.id])} reload={async () => { await load(); await refresh(); }} byFile={() => setFile(i)} />)}</div></Card>; })}
     {file && <FromFile i={file} close={() => setFile(null)} done={load} />}</>;
 }

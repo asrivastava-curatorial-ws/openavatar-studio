@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds OpenAvatar Studio on Linux: interface, bundled engine, then .deb and AppImage in release/.
+# Builds OpenAvatar Studio and OpenAvatar Runner on Linux: interface, bundled engine, then .deb and AppImage in release/.
 #   scripts/build.sh            everything
-#   scripts/build.sh ui|engine|packs|app   one step
+#   scripts/build.sh ui|engine|packs|app|runner   one step (app: the Studio)
 # Needs: bash, Node 22+, uv (https://docs.astral.sh/uv/). The packs folder must hold the Kannada voice; see docs/BUILDING.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,11 +26,18 @@ if [[ $STEP == all || $STEP == engine ]]; then
   # leave out what a museum PC never needs
   L=$P/lib/python$PYV S=$P/lib/python$PYV/site-packages
   rm -rf "$P"/{include,share} "$P"/lib/{tcl*,tk*,itcl*,thread*,pkgconfig,libtcl*,libtk*} "$L"/{test,idlelib,tkinter,turtledemo,ensurepip,lib2to3,config-*} "$L"/lib-dynload/{_tkinter,_test}* "$L"/turtle.py "$S"/{pip,setuptools}*
+  rm -f "$P"/lib/libpython3*.so* "$S"/onnxruntime/capi/libonnxruntime.so.* "$S"/sherpa_onnx/lib/libsherpa-onnx-c*-api.so  # second copies for programs in other languages
   rm -rf "$S"/onnxruntime/{transformers,tools,quantization,datasets,backend} "$S"/numpy/{_core,lib,linalg,fft,ma,random,polynomial,typing,testing}/tests "$S"/numpy/{f2py,doc} "$S"/sherpa_onnx/bin "$S"/bin
   find "$P" -name '__pycache__' -type d -prune -exec rm -rf {} + ; find "$P" -name '*.a' -delete ; find "$S" \( -name '*.pyi' -o -name '*.c' -o -name '*.pyx' \) -delete
   find "$P" \( -name '*.so' -o -name '*.so.*' \) -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
   "$P/bin/python3" -m compileall -q -j 0 --invalidation-mode unchecked-hash "$L" || true
-  "$P/bin/python3" -I -c "import openavatar.server, sherpa_onnx, onnxruntime, pypdfium2, cryptography, PIL; print('engine', openavatar.__version__, 'works')"
+  "$P/bin/python3" -I - <<'PY'
+import numpy as np, onnxruntime, openavatar.server, sherpa_onnx, pypdfium2, cryptography, PIL
+from pathlib import Path
+s = onnxruntime.InferenceSession(str(Path(openavatar.__file__).parent / "data" / "silero_vad.onnx"), providers=["CPUExecutionProvider"])
+assert s.get_inputs(), "the speech detector does not load"
+print("engine", openavatar.__version__, "works")
+PY
 fi
 
 if [[ $STEP == all || $STEP == packs ]]; then
@@ -43,9 +50,11 @@ if [[ $STEP == all || $STEP == packs ]]; then
   if [[ -x bin/zonos3-server ]]; then cp bin/zonos3-server "$B/bin/"; else echo "WARNING: without the ZONOS3 cloning server (bin/zonos3-server)"; fi
 fi
 
-if [[ $STEP == all || $STEP == app ]]; then
+if [[ $STEP == all || $STEP == app || $STEP == runner ]]; then
   say "Installers"
-  (cd desktop && npm ci --no-audit --no-fund && npx electron-builder --linux deb AppImage --publish never)
+  (cd desktop && npm ci --no-audit --no-fund)
+  [[ $STEP == runner ]] || (cd desktop && npm run dist)
+  [[ $STEP == app ]] || (cd desktop && npm run dist:runner)
   (cd release && rm -rf builder-* latest*.yml *.blockmap && sha256sum *.deb *.AppImage 2>/dev/null | tee SHA256SUMS)
 fi
 say "Done"; ls -lh release 2>/dev/null || true

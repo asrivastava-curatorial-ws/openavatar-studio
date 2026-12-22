@@ -7,13 +7,13 @@ const path = require("node:path");
 const { Engine, askAbout, begin, configDir, forbidden, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
 
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner", began = Date.now();
-const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden"), X11 = "--ozone-platform=x11";
+const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden");
 begin(TITLE);
 app.commandLine.appendSwitch("no-proxy-server"); // everything shown here comes from this PC or from one in the same building
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
-// On Wayland a program may not choose its monitor; through XWayland it may. The menu entry asks for that itself, this is for everybody else.
-else if (process.platform === "linux" && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv.some((a) => a.startsWith("--ozone-platform"))) { app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), X11] }); app.exit(0); }
+// On Wayland a program may not choose its monitor; through XWayland it may. The command openavatar-runner asks for that itself, this is for everybody else.
+else if (process.platform === "linux" && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv.some((a) => a.startsWith("--ozone-platform"))) { app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), "--ozone-platform=x11"] }); app.exit(0); }
 
 const engine = new Engine({ port: 8775, ui: "dist-runner", env: { OPENAVATAR_APP: "runner" } });
 let running = false; // the screens belong to the visitors
@@ -50,7 +50,7 @@ async function applyNow() {
   if (!engine.ready || quitting) return;
   await tellMonitors();
   plan = await engine.ask("GET", "/api/runner/shell");
-  startWithPc(plan.autostart, SLUG, TITLE, [X11, "--hidden"].slice(process.platform === "linux" ? 0 : 1));
+  startWithPc(plan.autostart, SLUG, TITLE, ["--hidden"]);
   if (!running) return;
   const want = new Map(place(plan).map((t) => [t.key, t]));
   for (const [k, x] of open) if (!want.has(k) || JSON.stringify(want.get(k).what) !== JSON.stringify(x.what)) { open.delete(k); x.w.destroy(); }

@@ -109,7 +109,8 @@ function startWithPc(on, slug, title, args) {
   if (process.platform !== "linux") { app.setLoginItemSettings({ openAtLogin: on, args }); return; }
   const f = path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath("home"), ".config"), "autostart", `${slug}.desktop`);
   if (!on) { fs.rmSync(f, { force: true }); return; }
-  const text = `[Desktop Entry]\nType=Application\nName=${title}\nExec="${process.env.APPIMAGE || process.execPath}" ${args.join(" ")}\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=5\n`;
+  const command = `/usr/bin/${slug}`, exe = process.env.APPIMAGE || (!DEV && fs.existsSync(command) ? command : process.execPath);
+  const text = `[Desktop Entry]\nType=Application\nName=${title}\nExec="${exe}" ${args.join(" ")}\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=5\n`;
   try { if (fs.readFileSync(f, "utf8") === text) return; } catch { /* not there yet */ }
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text);
 }

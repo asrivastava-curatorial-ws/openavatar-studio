@@ -1,0 +1,33 @@
+// How the Runner is packed: like the Studio, but without its pages, characters and examples. Used by scripts/build.sh.
+"use strict";
+const studio = require("./package.json").build;
+const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner";
+
+module.exports = {
+  ...studio,
+  appId: "in.gov.ncsm.openavatar.runner",
+  productName: TITLE,
+  extraMetadata: { name: SLUG, productName: TITLE, main: "runner.js", desktopName: `${SLUG}.desktop`, description: "Plays OpenAvatar projects on kiosks, holograms, 3D screens and headsets" },
+  files: ["runner.js", "runner-preload.js", "common.js", "dark.html"],
+  extraResources: [
+    { from: "build/engine", to: "engine", filter: ["**/*", "!**/openavatar/data/examples{,/**}", "!**/openavatar/data/samples{,/**}"] },
+    { from: "../ui/dist-runner", to: "ui" },
+    { from: "build/bin", to: "bin" }, // for cloned voices
+    { from: "../LICENSES", to: "LICENSES" },
+    { from: "../LICENSE", to: "LICENSE-OpenAvatar-Runner.txt" },
+  ],
+  fileAssociations: [
+    { ext: "oav", name: "OpenAvatar project", description: "OpenAvatar project", mimeType: "application/x-openavatar-project", role: "Viewer" },
+    { ext: "oam", name: "OpenAvatar models", description: "OpenAvatar models", mimeType: "application/x-openavatar-models", role: "Viewer" },
+  ],
+  linux: {
+    ...studio.linux, icon: "resources/icons-runner", executableName: SLUG, synopsis: "Kiosk player for OpenAvatar projects", artifactName: "OpenAvatar-Runner-${version}-${arch}.${ext}",
+  },
+  deb: {
+    ...studio.deb, recommends: ["libvulkan1"],
+    desktop: { entry: { Exec: `/usr/bin/${SLUG} %F`, Keywords: "kiosk;avatar;hologram;museum;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
+    afterInstall: "resources/after-install-runner.sh", afterRemove: "resources/after-remove-runner.sh",
+  },
+  win: { ...studio.win, icon: "resources/icons-runner/512x512.png" },
+  nsis: { ...studio.nsis, artifactName: "OpenAvatar-Runner-${version}-setup.${ext}" },
+};
