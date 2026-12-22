@@ -6,7 +6,8 @@ import base64
 import json
 import logging
 import threading
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -25,6 +26,9 @@ class Speech:
     rate: int
     # exact timing where the voice reports it: (character index in the text, seconds)
     marks: list[tuple[int, float]] | None = None
+    # when a sentence comes in parts: which characters this one says, and how long the whole sentence is
+    span: tuple[int, int] = (0, 0)
+    whole: float = 0.0
 
     @property
     def seconds(self) -> float:
@@ -140,10 +144,12 @@ class IndicVoice:
     """AI4Bharat Indic-TTS (FastPitch + HiFi-GAN, MIT), converted to ONNX. Knows when each letter is spoken."""
 
     clones: tuple[str, ...] = ()
+    _AROUND = 16  # frames
 
     def __init__(self, folder: Path, threads: int = 4):
         import onnxruntime as ort
 
+        self._pace: float | None = None  # seconds of work for one second of sound
         meta = json.loads((folder / "voice.json").read_text(encoding="utf-8"))
         self.lang: str = meta["language"]
         self.id = f"indic-{self.lang}"
@@ -162,13 +168,14 @@ class IndicVoice:
         eid = f"indic-{meta['language']}"
         return [Voice(f"{eid}:{k}", eid, v["name"], v["gender"], (meta["language"],), k) for k, v in meta["voices"].items()]
 
-    def say(self, text: str, lang: str, ref: str | Clone, speed: float) -> Speech:
+    def _mel(self, text: str, ref: str | Clone, speed: float) -> tuple[str, np.ndarray, list[int], np.ndarray, int]:
+        """The melody of the sentence: text as spoken, spectrum, character and first frame of each sound, and the last frame."""
         text = text.replace("|", ".").replace("।", ".")
         if text and text[-1] not in ".?!,":
             text += "."
         where = [i for i, ch in enumerate(text) if ch in self._ids]
         if not where:
-            return Speech(np.zeros(self._rate // 10, np.float32), self._rate, [])
+            return text, np.zeros((1, 80, 0), np.float32), [], np.zeros(0, np.int64), 0
         ids = [self._ids[text[i]] for i in where]
         pad = 5 + max(0, 13 - len(ids))
         sid = self._names.get(str(ref), next(iter(self._names.values())))["speaker"]
@@ -176,10 +183,46 @@ class IndicVoice:
         frames = np.maximum(1, np.round(dur[0] / max(0.5, min(2.0, speed)))).astype(np.int64)
         frames[-pad:] = 1
         mel = self._dec.run(None, {"features": np.repeat(feats, frames, axis=2)})[0]
-        audio = self._voc.run(None, {"mel": mel})[0].ravel()
-        starts = (np.cumsum(frames) - frames) * self._hop / self._rate
-        end = float(starts[len(ids) - 1] + frames[len(ids) - 1] * self._hop / self._rate)
-        return Speech(audio[: int(end * self._rate) + 1], self._rate, [(w, float(s)) for w, s in zip(where, starts, strict=False)])
+        starts = (np.cumsum(frames) - frames)[: len(ids) + 1]
+        return text, mel, where, starts, int(starts[len(ids)])
+
+    def _sound(self, mel: np.ndarray, a: int, b: int) -> np.ndarray:
+        """Frames a..b as sound. A few frames around them make the joins exact."""
+        t0, lo, hi = time.perf_counter(), max(0, a - self._AROUND), min(mel.shape[2], b + self._AROUND)
+        x = self._voc.run(None, {"mel": mel[..., lo:hi]})[0].ravel()[(a - lo) * self._hop : (b - lo) * self._hop]
+        pace = (time.perf_counter() - t0) / ((hi - lo) * self._hop / self._rate)
+        self._pace = pace if self._pace is None else 0.6 * self._pace + 0.4 * pace
+        return x
+
+    def say(self, text: str, lang: str, ref: str | Clone, speed: float) -> Speech:
+        text, mel, where, starts, end = self._mel(text, ref, speed)
+        if not where:
+            return Speech(np.zeros(self._rate // 10, np.float32), self._rate, [])
+        s = self._hop / self._rate
+        return Speech(self._sound(mel, 0, end), self._rate, [(w, float(f) * s) for w, f in zip(where, starts, strict=False)], (0, len(text)), end * s)
+
+    def parts(self, text: str, lang: str, ref: str | Clone, speed: float) -> Iterator[Speech]:
+        """The same sentence, cut between words, so that the first second is ready long before the rest."""
+        if self._pace is None or self._pace > 0.75:  # too slow: the rest would not be ready in time
+            yield self.say(text, lang, ref, speed)
+            return
+        text, mel, where, starts, end = self._mel(text, ref, speed)
+        if not where:
+            yield Speech(np.zeros(self._rate // 10, np.float32), self._rate, [])
+            return
+        s, loud = self._hop / self._rate, mel[0].mean(0)
+        gaps = [(int(starts[k] + starts[k + 1]) // 2, w + 1) for k, w in enumerate(where[:-1]) if text[w] == " "]
+        at, char, begun = 0, 0, 0.0
+        want = int((1.0 if self._pace < 0.35 else 1.5 if self._pace < 0.5 else 2.2) / s)
+        while at < end:
+            lo, hi = (0.75, 1.5) if at == 0 else (0.5, 1.05)
+            fits = [(float(loud[max(0, f - 2) : f + 3].mean()), f, c) for f, c in gaps if at + want * lo < f < at + want * hi and end - f > 0.4 / s]
+            stop, upto = min(fits)[1:] if fits and end - at > want * (hi + 0.1) else (end, len(text))  # the quietest gap
+            x = self._sound(mel, at, stop)
+            yield Speech(x, self._rate, [(w - char, float(f - at) * s) for w, f in zip(where, starts, strict=False) if char <= w < upto], (char, upto), end * s)
+            at, char, begun = stop, upto, begun or time.perf_counter()
+            left = at * s - (time.perf_counter() - begun)  # sound that is still to be played: the next part must be ready before it ends
+            want = max(want, int(left * 0.75 / self._pace / s) - 2 * self._AROUND)
 
 
 # ------------------------------------------------------------------ Pocket TTS: copies English voices on a processor

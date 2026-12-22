@@ -118,6 +118,7 @@ def kurti(folder, s):
     x[y0:y1, x0:x1] = x[y0:y1, x0 - back : x1 - back]
     top = np.ones(x.shape[:2], bool)
     top[int(212 * k) :, : int(372 * k)] = False  # not the jeans
+    top[int(314 * k) : int(408 * k), int(356 * k) :] = True  # but the corners of the sleeves beside them
     y = x.copy()
     y = recolour(y, 0.61, s["cloth"], 0.17)
     y = recolour(y, 0.075, s["border"], 0.07)

@@ -53,3 +53,24 @@ def test_rude_words_and_small_talk():
     assert r("तुम चूतिये हो") and r("Dhakkan!") and not r("The Scunthorpe pump house")
     assert manners.small_talk("Hello there!", "en") and manners.small_talk("ನಮಸ್ಕಾರ", "kn") and not manners.small_talk("Hello, when was the steam engine built and by whom?", "en")
     assert manners.follow_up("How heavy is it?", "en") and not manners.follow_up("When was the Harrowgate steam engine built?", "en")
+
+
+def test_engines_are_loaded_again_only_when_something_changed(tmp_path):
+    from functools import partial
+
+    from openavatar.stt.engines import SttHub
+    from openavatar.tts.hub import TtsHub
+
+    made = []
+
+    def make(what, *settings):
+        made.append((what, *settings))
+        return object()
+
+    s, t = SttHub(), TtsHub(tmp_path)
+    for steps in (5, 5, 8):
+        s.configure({"ear": (("en",), partial(make, "ear", "/models/a"))}, {})
+        t.configure({"mouth": partial(make, "mouth", steps)}, [])
+        s.engine("en")
+        t.engine("mouth")
+    assert made == [("ear", "/models/a"), ("mouth", 5), ("mouth", 8)]

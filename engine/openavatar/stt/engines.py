@@ -13,6 +13,7 @@ import numpy as np
 
 from .. import languages
 from ..audio import dsp
+from ..recipes import same
 
 log = logging.getLogger("openavatar.stt")
 RATE = 16000
@@ -201,7 +202,7 @@ class SttHub:
 
     def configure(self, makers: dict[str, tuple[tuple[str, ...], object]], route: dict[str, str]) -> None:
         with self._lock:
-            for name in [n for n in self._engines if n not in makers or makers[n][1] is not self._makers.get(n, (None, None))[1]]:
+            for name in [n for n in self._engines if n not in makers or not same(makers[n][1], self._makers.get(n, (None, None))[1])]:
                 del self._engines[name]
             self._makers, self._route = makers, route
 

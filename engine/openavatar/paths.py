@@ -262,6 +262,7 @@ def move_folder(src: Path, dst: Path, tell: Callable[[float, str], None] = lambd
                 _merge(child, target)
             else:
                 os.rename(child, target)
+        _tidy(src)
         tell(1.0, "Moved")
         return
     done, made = 0, []
@@ -294,7 +295,15 @@ def move_folder(src: Path, dst: Path, tell: Callable[[float, str], None] = lambd
             d.rmdir()
         except OSError:
             log.info("left %s in place because it is not empty", d)
+    _tidy(src)
     tell(1.0, "Moved")
+
+
+def _tidy(folder: Path) -> None:
+    """Remove the old folder, and the one above it if it was ours and is empty too."""
+    for d in (folder, folder.parent if folder.parent.name in (SLUG, "OpenAvatar-Studio") else None):
+        if d and d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
 
 
 def _merge(a: Path, b: Path) -> None:

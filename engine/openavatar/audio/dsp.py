@@ -75,6 +75,10 @@ class StreamResampler:
         lead = self._pad * self.dst // self.src
         return resample(take, self.src, self.dst)[lead : lead + ready * self.dst // self.src]
 
+    def finish(self) -> Audio:
+        """What is still in the filter at the end."""
+        return self.push(np.zeros(2 * self._pad + self._unit, np.float32)) if self.src != self.dst else np.zeros(0, np.float32)
+
 
 def read_wav(raw: bytes) -> tuple[Audio, int]:
     """Decode an uncompressed WAV (8/16/24/32-bit integer or 32-bit float), mixed down to mono."""
@@ -147,25 +151,30 @@ def trim_silence(x: Audio, rate: int, floor_db: float = -45.0, keep_s: float = 0
     return x[max(0, loud[0] * hop - pad) : min(x.size, loud[-1] * hop + 2 * hop + pad)]
 
 
-def match_loudness(x: Audio, target_db: float = -20.0, peak: float = 0.95) -> Audio:
-    """Bring speech from different voices to one level without clipping."""
+def loudness_gain(x: Audio, target_db: float = -20.0, peak: float = 0.95) -> float:
     if x.size == 0:
-        return x
+        return 1.0
     frames = frame_rms(x, 1024, 512)
     active = frames[frames > frames.max() * 0.1]
     if active.size == 0 or frames.max() < 1e-4:
-        return x
-    gain = min(10 ** (target_db / 20) / float(np.sqrt((active**2).mean())), 12.0, peak / float(np.abs(x).max()))
-    return (x * gain).astype(np.float32)
+        return 1.0
+    return min(10 ** (target_db / 20) / float(np.sqrt((active**2).mean())), 12.0, peak / float(np.abs(x).max()))
 
 
-def fade_edges(x: Audio, rate: int, ms: float = 4.0) -> Audio:
+def match_loudness(x: Audio, target_db: float = -20.0, peak: float = 0.95) -> Audio:
+    """Bring speech from different voices to one level without clipping."""
+    return (x * loudness_gain(x, target_db, peak)).astype(np.float32)
+
+
+def fade_edges(x: Audio, rate: int, ms: float = 4.0, start: bool = True, end: bool = True) -> Audio:
     n = min(int(rate * ms / 1000), x.size // 2)
     if n:
         x = x.copy()
         ramp = np.linspace(0, 1, n, dtype=np.float32)
-        x[:n] *= ramp
-        x[-n:] *= ramp[::-1]
+        if start:
+            x[:n] *= ramp
+        if end:
+            x[-n:] *= ramp[::-1]
     return x
 
 

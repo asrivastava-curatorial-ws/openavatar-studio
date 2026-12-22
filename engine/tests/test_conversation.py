@@ -197,3 +197,45 @@ async def test_text_can_be_left_out_of_the_records(core, talk):
     await client.state("listening")
     t = core.db.one("SELECT * FROM turns")
     assert (t["heard"], t["question"], t["answer"]) == ("", "", "") and t["outcome"] == "answered"
+
+
+async def test_after_a_tap_each_visitor_taps_again(core, talk):
+    s, client, say = talk
+    s.stage["listen"] = "tap"
+    s.stage["reset_after"] = 45
+    await say("when was the steam engine built", 1.2)
+    await client.until("done")
+    await client.state("listening")
+    await s.reset()  # the visitor has left
+    n = len(client.of("final"))
+    await say("people talking as they walk past", 1.2)
+    assert not s.listening and len(client.of("final")) == n
+    await s.listen(True)
+    await s.greet()
+    await say("who built the engine", 1.2)
+    await client.until("final", n + 1)
+
+
+async def test_a_long_first_sentence_starts_before_it_is_finished(core, talk):
+    import numpy as np
+
+    from openavatar.tts.engines import Speech
+
+    s, client, say = talk
+    said = "The Harrowgate steam engine was built in 1907 for the waterworks of the old city."
+    core.fake_llm.answer = said + " It weighs 38 tonnes."
+
+    def parts(text, lang, ref, speed):
+        cut = text.index(" ", 20) + 1
+        for a, b in ((0, cut), (cut, len(text))):
+            yield Speech(np.full(24000 * (b - a) // 60, 0.1, np.float32), 24000, [(0, 0.0)], (a, b), len(text) / 60)
+
+    core.fake_tts.parts = parts
+    await say("when was the steam engine built", 1.2)
+    await client.until("done")
+    pieces = [m for m in client.of("speech") if not m.get("filler")]
+    assert [bool(m.get("joined")) for m in pieces] == [False, True, False]
+    assert pieces[0]["text"] == said and pieces[1]["text"] == ""
+    assert all(0 <= c["t"] < m["ms"] for m in pieces for c in m["cues"])
+    await client.state("listening")
+    assert core.db.one("SELECT answer FROM turns")["answer"] == core.fake_llm.answer

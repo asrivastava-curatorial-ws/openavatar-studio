@@ -191,6 +191,8 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
     if lang == "en":
         t = re.sub(r"\b(\d+)(?:st|nd|rd|th)\b", lambda m: ordinal_en(int(m[1])), t)
         t = re.sub(r"\b(\d{3})0s\b", lambda m: _decade(int(m[1] + "0")), t)
+    if lang == "kn":  # 1907ರಲ್ಲಿ and 5ನೇ: the ending is part of the number's last word
+        t = re.sub(r"(\d)(ನೇ|ನೆಯ|ರ(?:ಲ್ಲಿ|ಂದು|ಿಂದ|ವರೆಗೆ)?)(?![\w\u0CBC-\u0CD6])", r"\1 \2", t)
     units = "|".join(re.escape(u) for u in sorted(_UNITS, key=len, reverse=True))
 
     def with_unit(m: re.Match) -> str:
@@ -210,7 +212,7 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
 
         t = re.sub(r"[A-Za-z][A-Za-z'’]*", lambda m: latin_to_indic(m[0], lang), t)
         if lang == "kn":
-            t = re.sub(r"ು\s+(ರ(?:ಲ್ಲಿ|ಂದು|ಿಂದ|ವರೆಗೆ)?)(?![\w\u0CBC-\u0CD6])", r"\1", t.replace("।", "."))  # 1908 ರಲ್ಲಿ is said as one word
+            t = re.sub(r"ು\s+(ನೇ|ನೆಯ|ರ(?:ಲ್ಲಿ|ಂದು|ಿಂದ|ವರೆಗೆ)?)(?![\w\u0CBC-\u0CD6])", r"\1", t.replace("।", "."))  # 1908 ರಲ್ಲಿ is said as one word
     t = re.sub(r"\s*[–—]\s*", ", ", t)
     t = re.sub(r"[()\[\]\"“”/]", " ", t)
     t = re.sub(r"\s+([,.;:!?।])", r"\1", t)

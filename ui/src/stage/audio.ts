@@ -10,13 +10,15 @@ export class Speaker {
   private pieces: Piece[] = [];
   private weights = new Float32Array(15);
   private loud = 0;
+  private ending = ""; // the last words handed over, which decide how long the pause after them is
   volume = 1;
   onCue: (c: Cue) => void = () => {};
   onStart: (h: SpeechHead) => void = () => {};
   onEnd: (h: SpeechHead) => void = () => {};
 
   constructor() {
-    this.ctx = new AudioContext({ latencyHint: "interactive" });
+    // At the rate of the voices, sound is copied instead of being stretched, and the parts of a sentence join exactly.
+    try { this.ctx = new AudioContext({ latencyHint: "interactive", sampleRate: 24000 }); } catch { this.ctx = new AudioContext({ latencyHint: "interactive" }); }
     this.gain = this.ctx.createGain();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 512;
@@ -39,8 +41,10 @@ export class Speaker {
     src.buffer = buf; src.connect(this.gain);
     const last = this.pieces[this.pieces.length - 1];
     // a short breath between sentences, none inside one
-    const pause = last && /[.!?।…]["')\]]*\s*$/.test(last.head.text) ? 0.16 : last ? 0.03 : 0;
-    const at = Math.max(this.ctx.currentTime + 0.015, last ? last.end + pause : 0);
+    const pause = !last || head.joined ? 0 : /[.!?।…]["')\]]*\s*$/.test(this.ending) ? 0.16 : 0.03;
+    if (head.text) this.ending = head.text;
+    const soon = this.ctx.currentTime + 0.015, grid = this.ctx.sampleRate;
+    const at = Math.round((last && last.end + pause > soon ? last.end + pause : soon) * grid) / grid;
     const p: Piece = { head, at, end: at + buf.duration, src, started: false, cue: 0 };
     src.onended = () => { this.begin(p); this.pieces = this.pieces.filter((q) => q !== p); this.onEnd(head); };
     if (!last) { this.gain.gain.cancelScheduledValues(0); this.gain.gain.value = this.volume; }

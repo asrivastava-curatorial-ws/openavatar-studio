@@ -9,7 +9,7 @@ const GESTURES: Record<string, [string, number]> = {
 };
 // how much of its attention the avatar gives the visitor
 const ATTENTION: Record<State, number> = { idle: 0.7, listening: 0.95, hearing: 1, thinking: 0.12, speaking: 0.88 };
-const UP = new Vector3(0, 1, 0);
+const UP = new Vector3(0, 1, 0), BROW = 0.4, REST = 0.55; // a friendly face at rest, tuned by eye on the built-in characters
 
 export class Human implements Avatar {
   readonly root: Object3D;
@@ -21,11 +21,12 @@ export class Human implements Avatar {
   private nextNod = 3;
   private volume = 0;
   private lastSide = false;
-  private smile = 0.4; private smileTo = 0.4; private smileFor = 0;
+  private smile = REST; private smileTo = REST; private smileFor = 0;
   private heed = 0.7; private glance = { x: 0, y: 0, left: 0, next: 4 }; private dart = { x: 0, y: 0, next: 0.5 };
   private target: Vector3 | null = null;
   private ahead = new Vector3(0, 0, 1); // which way the face points, in the head bone's own axes
-  private turn = { yaw: 0, pitch: 0 };
+  private crown = new Vector3(0, 1, 0); // and which way its top points
+  private turn = { yaw: 0, pitch: 0, roll: 0 };
 
   private constructor(private head: any, private energy: number) {
     this.root = head.armature;
@@ -37,9 +38,8 @@ export class Human implements Avatar {
     };
     this.root.traverse((o) => { // in the pose the model was built in, the face looks along +z
       const m = o as SkinnedMesh, i = m.isSkinnedMesh ? m.skeleton.bones.findIndex((b) => b.name === "Head") : -1;
-      if (i >= 0) this.ahead.set(0, 0, 1).applyQuaternion(new Quaternion().setFromRotationMatrix(m.skeleton.boneInverses[i]));
+      if (i >= 0) { const q = new Quaternion().setFromRotationMatrix(m.skeleton.boneInverses[i]); this.ahead.set(0, 0, 1).applyQuaternion(q).normalize(); this.crown.set(0, 1, 0).applyQuaternion(q).normalize(); }
     });
-    this.ahead.normalize();
   }
 
   static async load(url: string, gender: "F" | "M", energy: number, scene: Scene, camera: PerspectiveCamera, node: HTMLElement): Promise<Human> {
@@ -71,11 +71,11 @@ export class Human implements Avatar {
     else if (this.wasTalking) for (const v of VISEMES) this.face(`viseme_${v}`, null);
     this.wasTalking = this.lips !== null;
 
-    if (this.smileFor > 0 && (this.smileFor -= dt) <= 0) this.smileTo = this.now === "idle" ? 0.35 : 0.45;
+    if (this.smileFor > 0 && (this.smileFor -= dt) <= 0) this.smileTo = REST;
     this.smile = ease(this.smile, this.smileTo, dt, 0.3);
     const s = Math.max(0, this.smile) * (this.lips ? 0.5 : 1), sad = Math.max(0, -this.smile);
     for (const e of ["Left", "Right"]) { this.face(`mouthSmile${e}`, s); this.face(`cheekSquint${e}`, s * 0.7); this.face(`mouthFrown${e}`, sad * 0.6); }
-    this.face("browInnerUp", 0.1 + s * 0.25 + sad * 0.5 + (this.now === "thinking" ? 0.3 : this.now === "hearing" ? 0.2 : 0) + this.volume * 0.15);
+    this.face("browInnerUp", clamp(BROW + s * 0.25 + sad * 0.4 + (this.now === "thinking" ? 0.25 : this.now === "hearing" ? 0.15 : 0) + this.volume * 0.15, 0, 1));
     this.eyeContact(dt);
   }
 
@@ -97,8 +97,11 @@ export class Human implements Avatar {
     const part = 0.72 * Math.max(this.heed, thinking * 0.8); // the head does most of the work, the eyes the rest
     this.turn.yaw = ease(this.turn.yaw, clamp(wantYaw - isYaw, -0.9, 0.9) * part, dt, 0.16); this.turn.pitch = ease(this.turn.pitch, clamp(wantPitch - isPitch, -0.5, 0.5) * part, dt, 0.16);
     const side = new Vector3().crossVectors(UP, face).setY(0).normalize();
+    // the body leans now and then; the head stays nearly upright, with only a hint of a tilt
+    const top = this.crown.clone().applyQuaternion(q), right = new Vector3().crossVectors(face, UP).normalize(), lean = Math.atan2(top.dot(right), top.dot(new Vector3().crossVectors(right, face)));
+    this.turn.roll = ease(this.turn.roll, clamp(-lean, -0.5, 0.5) * 0.72, dt, 0.25);
     const twist = (o: Object3D, share: number) => {
-      const r = new Quaternion().setFromAxisAngle(UP, this.turn.yaw * share).multiply(new Quaternion().setFromAxisAngle(side, -this.turn.pitch * share)), p = o.parent!.getWorldQuaternion(new Quaternion());
+      const r = new Quaternion().setFromAxisAngle(UP, this.turn.yaw * share).multiply(new Quaternion().setFromAxisAngle(side, -this.turn.pitch * share)).multiply(new Quaternion().setFromAxisAngle(face, this.turn.roll * share)), p = o.parent!.getWorldQuaternion(new Quaternion());
       o.quaternion.premultiply(p.clone().invert().multiply(r).multiply(p)); o.updateWorldMatrix(false, true);
     };
     twist(neck, 0.45); twist(skull, 0.55);
@@ -137,7 +140,7 @@ export class Human implements Avatar {
   state(s: State): void {
     const h = this.head, was = this.now;
     this.now = s;
-    if (this.smileFor <= 0) this.smileTo = s === "idle" ? 0.35 : s === "thinking" ? 0.15 : 0.45;
+    if (this.smileFor <= 0) this.smileTo = s === "thinking" ? 0.2 : REST;
     if (s === "hearing" && was !== "hearing") { h.stopGesture(500); this.nextNod = between(1.8, 3); this.glance.left = 0; }
   }
 

@@ -10,3 +10,5 @@ bin/
 packs/voice-kn-indictts/*.onnx
 *.log
 .DS_Store
+desktop/build/
+engine/openavatar/data/THIRD_PARTY.md

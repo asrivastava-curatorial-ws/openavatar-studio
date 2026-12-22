@@ -16,6 +16,7 @@ from .. import languages
 from ..core import Core
 from ..db import new_id
 from ..dialogue.session import Session
+from ..tts.translit import name_in
 from .security import good_host, same_origin
 
 log = logging.getLogger("openavatar.live")
@@ -56,7 +57,7 @@ def public_config(core: Core, stage: dict) -> dict | None:
     g = a["look"].get("gender", "F")
     return {"stage": s, "avatar": {"id": a["id"], "name": a["name"], "look": a["look"], "energy": a["energy"], "updated": a["updated"]},
             "languages": [{"code": c, "native": languages.get(c).native, "name": languages.get(c).name,
-                           "phrases": {k: languages.phrase(c, k, a["name"], g) for k in ("listening", "thinking", "nudge")}} for c in a["languages"]],
+                           "phrases": {k: languages.phrase(c, k, name_in(a, c), g) for k in ("listening", "thinking", "nudge")}} for c in a["languages"]],
             "language": a["default_language"], "version": core.version}
 
 

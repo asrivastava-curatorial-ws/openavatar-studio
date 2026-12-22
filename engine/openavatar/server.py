@@ -53,6 +53,10 @@ class Control:
         self.app = None
         self.ports = {"http": port, "https": port + 1}
 
+    @property
+    def busy_moving(self) -> bool:
+        return self.moving is not None and self.moving["state"] != "failed"
+
     def restart(self, why: str) -> None:
         log.info("%s", why)
         self.again = True

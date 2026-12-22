@@ -9,7 +9,7 @@ import os
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +18,7 @@ import numpy as np
 from .. import languages
 from ..audio import dsp
 from ..lipsync import visemes
+from ..recipes import same
 from .engines import Clone, Speech, TtsEngine, Voice
 from .speakable import speakable
 
@@ -36,6 +37,8 @@ class Utterance:
     voice: str
     made_in: float  # seconds of work; 0 when it came from memory
     spoken: str = ""  # the words as they are said ("nineteen oh seven"), for recognising an echo
+    joined: bool = False  # goes on in the middle of a sentence, right after the part before it
+    whole: int = 0  # length of the whole sentence in ms, when it comes in parts
 
     @property
     def ms(self) -> int:
@@ -66,7 +69,7 @@ class TtsHub:
     # set-up --------------------------------------------------------------------------------------
     def configure(self, makers: dict[str, Callable[[], TtsEngine]], voices: list[Voice]) -> None:
         with self._lock:
-            for name in [n for n in self._engines if n not in makers]:
+            for name in [n for n in self._engines if n not in makers or not same(makers[n], self._makers.get(n))]:
                 del self._engines[name]
             self._makers = makers
             self._catalog = {v.id: v for v in voices}
@@ -146,6 +149,36 @@ class TtsHub:
         u.made_in, u.spoken = time.perf_counter() - t0, spoken
         self._remember(key, u, keep)
         return u
+
+    def say_parts(self, text: str, lang: str, voice: str | None = None, *, speed: float = 1.0, gender: str = "F",
+                  pronounce: list[tuple[str, str]] | None = None, keep: bool = False) -> Iterator[Utterance]:
+        """Like `say`, but a voice that can do it hands out the first second while it works on the rest."""
+        vid = self.pick(voice, lang, gender)
+        spoken = speakable(text, lang, pronounce)
+        key = self._key(spoken, lang, vid, speed)
+        engine = None if vid.startswith("clone:") else self.engine(self._catalog[vid].engine)
+        if not hasattr(engine, "parts") or len(spoken) < 30 or self._recall(key):
+            yield self.say(text, lang, voice, speed=speed, gender=gender, pronounce=pronounce, keep=keep)
+            return
+        t0, gain, sounds, lips, at, given = time.perf_counter(), 0.0, [], [], 0, 0.0
+        stream: dsp.StreamResampler | None = None
+        for s in engine.parts(spoken, lang, self._catalog[vid].ref, speed):  # type: ignore[union-attr]
+            stream = stream or dsp.StreamResampler(s.rate, OUT_RATE)
+            gain = gain or dsp.loudness_gain(s.audio)
+            a, b = s.span
+            last = b >= len(spoken)
+            y = stream.push(s.audio)
+            y = np.concatenate([y, stream.finish()]) if last else y
+            y = dsp.fade_edges(np.clip(y * gain, -0.98, 0.98).astype(np.float32), OUT_RATE, start=a == 0, end=last)
+            late = max(0, round(given * 1000) - at)  # the resampler holds the last few ms back until the next part
+            given += s.seconds
+            mouth = [[t + late, *rest] for t, *rest in visemes.timeline(spoken[a:b], lang, s.audio, s.rate, s.marks)]
+            u = Utterance(text if a == 0 else "", lang, y, mouth, vid, time.perf_counter() - t0, spoken[a:b], a > 0, round(s.whole * 1000))
+            sounds.append(y)
+            lips += [[t + at, *rest] for t, *rest in (mouth if last else mouth[:-1])]
+            at += u.ms
+            yield u
+        self._remember(key, Utterance(text, lang, np.concatenate(sounds), lips, vid, time.perf_counter() - t0, spoken), keep)
 
     def _speak(self, spoken: str, lang: str, vid: str, speed: float) -> Speech:
         if vid.startswith("clone:"):

@@ -18,7 +18,7 @@ export interface LanguageInfo { code: string; native: string; name: string; phra
 export interface StageConfig {
   stage: StageSettings; avatar: { id: string; name: string; look: Look; energy: number; updated: number }; languages: LanguageInfo[]; language: string; version: string;
 }
-export interface SpeechHead { type: "speech"; turn: string; id: number; text: string; lang: string; ms: number; rate: number; lips: Lips; cues: Cue[]; filler?: boolean; voice?: string; made_ms?: number }
+export interface SpeechHead { type: "speech"; turn: string; id: number; text: string; lang: string; ms: number; rate: number; lips: Lips; cues: Cue[]; filler?: boolean; joined?: boolean; voice?: string; made_ms?: number }
 export interface Source { document: string; title: string; page: number; heading: string }
 export interface Metrics { hear_ms?: number; sure?: number; wait_ms?: number; search_ms?: number; think_ms?: number; voice_ms?: number; delay_ms?: number; sound_ms?: number; model?: string }
 

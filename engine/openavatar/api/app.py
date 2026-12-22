@@ -53,6 +53,9 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
             return JSONResponse({"detail": "This address is not allowed."}, 421)
         if request.method not in ("GET", "HEAD") and not same_origin(request.headers.get("origin"), host):
             return JSONResponse({"detail": "This request came from another website."}, 403)
+        path = request.url.path
+        if control.busy_moving and path.startswith("/api/") and path not in ("/api/status", "/api/health", "/api/me"):
+            return JSONResponse({"detail": "The files are being moved. This takes a moment."}, 503)
         r: Response = await call_next(request)
         for h, v in HEADERS.items():
             r.headers.setdefault(h, v)

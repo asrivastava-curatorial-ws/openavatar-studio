@@ -12,6 +12,7 @@ import json
 import logging
 import time
 from collections import deque
+from collections.abc import AsyncIterator
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
@@ -26,6 +27,7 @@ from ..knowledge.store import Found, Hit
 from ..llm import prompts
 from ..llm.providers import ModelError, Usage
 from ..tts.hub import OUT_RATE, Utterance
+from ..tts.translit import name_in
 from . import gestures, manners
 from .hearing import FRAME_MS, Ear, finished, join, patience
 from .segment import Segmenter, split
@@ -147,7 +149,7 @@ class Session:
 
     def _phrase(self, key: str) -> str:
         own = (self.avatar.get("greetings") or {}).get(self.lang, "").strip() if key == "greeting" else ""
-        return own or languages.phrase(self.lang, key, self.avatar["name"], self._gender)
+        return own or languages.phrase(self.lang, key, name_in(self.avatar, self.lang), self._gender)
 
     def _collections(self) -> list[str]:
         return list(self.avatar["answers"].get("knowledge") or [])
@@ -239,6 +241,8 @@ class Session:
         if self.lang != self.avatar["default_language"] and self.avatar["default_language"] in self.langs:
             self.lang = self.avatar["default_language"]
             await self._tell({"type": "lang", "lang": self.lang})
+        if self.stage["listen"] == "tap":  # the next visitor taps again
+            self.listening = False
         await self._tell({"type": "reset"})
         await self._set("idle")
 
@@ -515,6 +519,8 @@ class Session:
         head = {"type": "speech", "turn": d.turn if d else "", "id": pid, "text": u.text, "lang": u.lang, "ms": u.ms, "rate": OUT_RATE, "lips": u.lips, "cues": cues}
         if filler:
             head["filler"] = True
+        if u.joined:
+            head["joined"] = True
         with contextlib.suppress(Exception):
             await self.client.send_speech(head, dsp.float_to_pcm16(u.audio))
 
@@ -536,6 +542,19 @@ class Session:
         return await asyncio.get_running_loop().run_in_executor(
             self._speak_pool, lambda: self.core.tts.say(text, self.lang, v.get(self.lang), speed=float(v.get("speed", 1.0)), gender=self._gender,
                                                          pronounce=[tuple(x) for x in v.get("pronounce", [])], keep=keep))
+
+    async def _speak_early(self, text: str, keep: bool, first: bool, last: bool) -> AsyncIterator[tuple[Utterance, list[dict]]]:
+        """The first sentence of an answer: its beginning is handed out before the rest has been made."""
+        v, loop = self.avatar["voice"], asyncio.get_running_loop()
+        parts = self.core.tts.say_parts(text, self.lang, v.get(self.lang), speed=float(v.get("speed", 1.0)), gender=self._gender,
+                                        pronounce=[tuple(x) for x in v.get("pronounce", [])], keep=keep)
+        cues: list[dict] | None = None
+        at = 0
+        while u := await loop.run_in_executor(self._speak_pool, next, parts, None):
+            if cues is None:
+                cues = gestures.plan(text, u.whole or u.ms, first, last, self.avatar.get("energy", 0.7))
+            yield u, [{**c, "t": c["t"] - at} for c in cues if at <= c["t"] < at + u.ms]
+            at += u.ms
 
     async def _say_ready(self, key: str, keep_state: bool = True) -> None:
         """A fixed line, kept on disk so that it starts at once."""
@@ -566,9 +585,14 @@ class Session:
         ans = self.avatar["answers"]
 
         async def out(text: str, first: bool, last: bool, keep: bool = False) -> None:
-            u = await self._speak(text, keep)
             if first:
-                d.metrics["voice_ms"] = round(u.made_in * 1000)
+                async for u, cues in self._speak_early(text, keep, first, last):
+                    d.metrics.setdefault("voice_ms", round(u.made_in * 1000))
+                    if text not in said:
+                        said.append(text)
+                    d.ready.put_nowait((u, cues))
+                return
+            u = await self._speak(text, keep)
             said.append(text)
             d.ready.put_nowait((u, gestures.plan(text, u.ms, first, last, self.avatar.get("energy", 0.7))))
 

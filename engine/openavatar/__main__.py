@@ -222,7 +222,15 @@ def cmd_restore(a: argparse.Namespace) -> int:
     return 0
 
 
+def _sound_environment() -> None:
+    """A certificate setting that points nowhere would stop every connection, even those inside this PC."""
+    for k in ("SSL_CERT_FILE", "SSL_CERT_DIR"):
+        if (v := os.environ.get(k)) and not os.access(v, os.R_OK):
+            del os.environ[k]
+
+
 def main(argv: list[str] | None = None) -> int:
+    _sound_environment()
     ap = argparse.ArgumentParser(prog="openavatar", description="OpenAvatar Studio: talking avatars for museums and science centres.")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="command")

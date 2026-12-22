@@ -10,6 +10,7 @@ import onnxruntime as ort
 
 from ..paths import PACKAGE
 
+ort.disable_telemetry_events()
 RATE = 16000
 FRAME = 512  # 32 ms, the window Silero was trained on
 

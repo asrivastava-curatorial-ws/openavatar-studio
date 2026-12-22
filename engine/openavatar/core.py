@@ -12,6 +12,7 @@ import secrets
 import shutil
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,7 @@ from .runtime.processes import Program
 from .stt.engines import Nemotron, Omnilingual, RemoteStt, SttHub
 from .tts import engines as voices
 from .tts.hub import NoVoice, TtsHub
+from .tts.translit import name_in
 
 log = logging.getLogger("openavatar")
 
@@ -55,7 +57,7 @@ SERVICES = {
     "custom": {"name": "Another server", "base": ""},
 }
 AVATAR: dict[str, Any] = {
-    "name": "Asha",
+    "name": "Asha", "names": {},  # names: how it is written in other scripts, if the automatic spelling is wrong
     "look": {"kind": "3d", "model": "builtin:asha", "gender": "F", "framing": "upper", "background": "studio", "tint": "#0d1117"},
     "voice": {"speed": 1.0, "pronounce": []},
     "persona": {"role": "a friendly museum guide", "place": "", "audience": "all", "style": "", "instructions": ""},
@@ -209,7 +211,7 @@ class Core:
             raise RuntimeError("Ollama is not installed.")
         big = hardware.profile()["gpu_gb"] >= 12
         return [exe, "serve"], {"OLLAMA_HOST": f"127.0.0.1:{port}", "OLLAMA_MODELS": str(self.paths.ollama_models), "OLLAMA_KEEP_ALIVE": "-1", "OLLAMA_FLASH_ATTENTION": "1",
-                                "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_MAX_LOADED_MODELS": "2", "OLLAMA_NUM_PARALLEL": "2" if big else "1", "OLLAMA_NOHISTORY": "1"}
+                                "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_MAX_LOADED_MODELS": "2", "OLLAMA_NUM_PARALLEL": "2" if big else "1", "OLLAMA_NOHISTORY": "1", "OLLAMA_NO_CLOUD": "1"}
 
     def ollama_url(self) -> str | None:
         if self.settings["ollama"]["mode"] == "existing":
@@ -261,13 +263,13 @@ class Core:
     def _configure_hearing(self) -> None:
         n, makers = hardware.threads(), {}
         if d := self.installer.model_dir("hear-nemotron"):
-            makers["nemotron"] = (("en", "hi"), lambda: Nemotron(d, n))
+            makers["nemotron"] = (("en", "hi"), partial(Nemotron, d, n))
         if o := self.installer.model_dir("hear-omnilingual"):
-            makers["omnilingual"] = (("kn", "hi", "en"), lambda: Omnilingual(o, n))
+            makers["omnilingual"] = (("kn", "hi", "en"), partial(Omnilingual, o, n))
         r = self.settings["hearing"]["remote"]
         if r["url"]:
             langs = tuple(r["languages"]) or ("en", "hi", "kn")
-            makers["remote"] = (langs, lambda: RemoteStt(r["url"], r["model"], self.secret("stt_key"), langs))
+            makers["remote"] = (langs, partial(RemoteStt, r["url"], r["model"], self.secret("stt_key"), langs))
         self.stt.configure(makers, {k: self.settings["hearing"].get(k, "") for k in languages.LANGUAGES})
 
     def _configure_voices(self) -> None:
@@ -276,23 +278,23 @@ class Core:
         known: list[voices.Voice] = []
         if d := self.installer.model_dir("speak-supertonic"):
             steps = int(self.settings["speaking"].get("steps", 5))
-            makers["supertonic"] = lambda: voices.Supertonic(d, n, steps)
+            makers["supertonic"] = partial(voices.Supertonic, d, n, steps)
             known += voices.Supertonic.catalog()
         if k := self.installer.model_dir("speak-kokoro"):
-            makers["kokoro"] = lambda: voices.Kokoro(k, n)
+            makers["kokoro"] = partial(voices.Kokoro, k, n)
             known += voices.Kokoro.catalog()
         for f in self._indic_folders():
             cat = voices.IndicVoice.catalog(f)
-            makers[cat[0].engine] = lambda f=f: voices.IndicVoice(f, n)
+            makers[cat[0].engine] = partial(voices.IndicVoice, f, n)
             known += cat
         if p := self.installer.model_dir("clone-pocket"):
-            makers["pocket"] = lambda: voices.Pocket(p, n)
+            makers["pocket"] = partial(voices.Pocket, p, n)
         if self.installer.model_dir("clone-zonos") and self.paths.bundled_bin("zonos3-server"):
-            makers["zonos"] = lambda: voices.Zonos(self._zonos_base)
+            makers["zonos"] = partial(voices.Zonos, self._zonos_base)
             known += voices.Zonos.catalog()
         r = self.settings["speaking"]["remote"]
         if r["url"]:
-            makers["remote"] = lambda: voices.RemoteTts(r["url"], r["model"], self.secret("tts_key"))
+            makers["remote"] = partial(voices.RemoteTts, r["url"], r["model"], self.secret("tts_key"))
             known += voices.RemoteTts.catalog(r["voices"], tuple(r["languages"]) or ("en", "hi", "kn"))
         self.tts.configure(makers, known)
         for v in self.db.all("SELECT * FROM voices"):
@@ -408,7 +410,7 @@ class Core:
                         g, v = a["look"].get("gender", "F"), a["voice"]
                         for key in ("greeting", "not_heard", "no_answer", "thinking", "trouble"):
                             own = (a.get("greetings") or {}).get(lang, "").strip() if key == "greeting" else ""
-                            for part in split(own or languages.phrase(lang, key, a["name"], g)):
+                            for part in split(own or languages.phrase(lang, key, name_in(a, lang), g)):
                                 await loop.run_in_executor(self.speak_pool, lambda p=part, a=a, v=v, g=g, lang=lang: self.tts.say(
                                     p, lang, v.get(lang), speed=float(v.get("speed", 1.0)), gender=g, pronounce=[tuple(x) for x in v.get("pronounce", [])], keep=True))
                         await loop.run_in_executor(self.speak_pool, self.tts.warm, v.get(lang), lang, g)
@@ -512,7 +514,7 @@ class Core:
             langs[c] = {"name": L.name, "native": L.native, "hear": hear, "speak": speak, "clone": self.tts.clone_engine(c)}
         first = getattr(self.llm, "first", self.llm)
         return {"languages": langs, "answering": {"ready": not isinstance(first, Unavailable), "model": first.model, "local": first.local, "kind": first.kind},
-                "meaning": self.knowledge.embedder.id, "semantic": self.knowledge.embedder.semantic, "busy": self.busy, "problems": self.problems}
+                "meaning": self.knowledge.embedder.id, "semantic": self.knowledge.embedder.semantic, "busy": self.busy or self.installer.summary(), "problems": self.problems}
 
 
 class Unavailable:
@@ -578,6 +580,7 @@ def check_avatar(d: dict) -> dict:
     v["speed"] = _number(v.get("speed"), 0.6, 1.6, 1.0)
     v["pronounce"] = [[_text(x[0], 80), _text(x[1], 160)] for x in v.get("pronounce") or [] if isinstance(x, list | tuple) and len(x) == 2 and str(x[0]).strip()][:300]
     d["energy"] = _number(d["energy"], 0, 1, 0.7)
+    d["names"] = {k: _text(t, 60).strip() for k, t in (d["names"] or {}).items() if k in languages.LANGUAGES and str(t or "").strip()}
     d["greetings"] = {k: _text(t, 600) for k, t in (d["greetings"] or {}).items() if k in languages.LANGUAGES}
     d["vocabulary"] = [_text(x, 80).strip() for x in d["vocabulary"] or [] if str(x).strip()][:500]
     d["blocked"] = [_text(x, 60).strip() for x in d["blocked"] or [] if str(x).strip()][:500]

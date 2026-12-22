@@ -18,7 +18,7 @@ export function Preview({ a }: { a: Avatar }) {
   async function speak() {
     const { speaker } = it.current!; await speaker.unlock(); speaker.stop(60);
     const own = a.greetings[lang]?.trim();
-    const { head, pcm } = unpack(await api.bytes("/api/speak", { text: text || own, lang, voice: a.voice[lang], speed: a.voice.speed, gender: a.look.gender, name: a.name, pronounce: a.voice.pronounce, energy: a.energy }));
+    const { head, pcm } = unpack(await api.bytes("/api/speak", { text: text || own, lang, voice: a.voice[lang], speed: a.voice.speed, gender: a.look.gender, name: a.name, names: a.names, pronounce: a.voice.pronounce, energy: a.energy }));
     speaker.play(head, pcm); setInfo(head.made_ms ? `Voice made in ${(head.made_ms / 1000).toFixed(1)} s for ${(head.ms / 1000).toFixed(1)} s of speech` : "Played from memory");
   }
   const bg = a.look.background, style = bg.startsWith("asset:") ? { backgroundImage: `url(/api/assets/${bg.slice(6)})` } : bg === "plain" ? { background: a.look.tint } : bg === "black" ? { background: "#000" } : { background: `radial-gradient(120% 90% at 50% 34%, color-mix(in oklab, ${a.look.tint} 62%, #6b83a6) 0%, ${a.look.tint} 62%)` };

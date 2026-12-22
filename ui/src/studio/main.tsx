@@ -51,11 +51,12 @@ function Shell() {
   const route = useRoute(), page = route[0] || "home";
   const [status, refresh] = useLoad(() => api.get<Status>("/api/status"), [], 4000);
   const [open] = useLoad(() => api.get<unknown[]>("/api/turns?show=open&limit=99"), [page], 30000);
-  const [skipped, skip] = useState(() => sessionStorage.getItem("skip-welcome") === "1");
+  const [skipped, skip] = useState(() => sessionStorage.getItem("skip-welcome") === "1"), [welcome, setWelcome] = useState(false);
+  // decided once, so that the page does not vanish as soon as the first download is done
+  useEffect(() => { if (status && !welcome && (!status.storage.chosen || (Object.values(status.languages).every((l) => !l.hear) && !status.answering.ready))) setWelcome(true); }, [status]);
   if (!status) return <div class="center"><p class="dim">Loading…</p></div>;
   if (status.storage.job && status.storage.job.state !== "failed") return <Moving job={status.storage.job} />;
-  const nothing = Object.values(status.languages).every((l) => !l.hear) && !status.answering.ready;
-  if (!skipped && (nothing || !status.storage.chosen || route[0] === "welcome")) return <Welcome status={status} refresh={refresh} done={() => { sessionStorage.setItem("skip-welcome", "1"); skip(true); location.hash = "#/home"; }} />;
+  if (!skipped && (welcome || !status.storage.chosen || route[0] === "welcome")) return <Welcome status={status} refresh={refresh} done={() => { sessionStorage.setItem("skip-welcome", "1"); skip(true); location.hash = "#/home"; }} />;
   const props: PageProps = { status, refresh, path: route.slice(1) };
   return <div class="shell">
     <nav class="side" aria-label="Pages"><div class="brand"><img src="/icon.svg" alt="" /><span>OpenAvatar<br />Studio</span></div>

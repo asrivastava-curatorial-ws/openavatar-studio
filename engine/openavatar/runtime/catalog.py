@@ -40,14 +40,14 @@ class Item:
         d = asdict(self)
         d.pop("parts")
         d.pop("extras")
-        return {**d, "bytes": self.bytes}
+        return {**d, "bytes": self.bytes, "urls": [p.url for p in self.parts]}
 
 
 _ZONOS = "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/main/gguf"
 
 ITEMS: tuple[Item, ...] = (
     Item("hear-nemotron", "hear", "Live listening: English and Hindi", "Writes down speech while the visitor is still talking, which makes answers start sooner.", ("en", "hi"),
-         "NVIDIA Open Model License", "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
+         "OpenMDW-1.1", "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b",
          (Part(f"{_SHERPA}/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-160ms-int8-2026-06-11.tar.bz2", 475273363, "a81909a1780d84cff16d73c15e13e67d9d81d8839faf14870d507d8499f7a61a"),),
          ram_gb=1.0),
     Item("hear-omnilingual", "hear", "Listening: Kannada", "Meta's recogniser for 1600 languages, limited here to Kannada script. Also a spare for Hindi and English.", ("kn", "hi", "en"),

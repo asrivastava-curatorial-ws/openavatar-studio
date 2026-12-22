@@ -30,17 +30,18 @@ function Stage() {
   const [xr, setXr] = useState<{ vr: boolean; ar: boolean }>({ vr: false, ar: false });
   const [inXr, setInXr] = useState(false);
   const [held, setHeld] = useState(false);
+  const [mute, setMute] = useState(false); // no usable microphone: visitors can type instead
   const node = useRef<HTMLDivElement>(null), meter = useRef<HTMLDivElement>(null), dbg = useRef<HTMLPreElement>(null);
-  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string }>(null!);
+  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean }>(null!);
 
   useEffect(() => {
-    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), query.get("mic") ?? "", () => setProblem("The microphone was disconnected."));
-    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "" });
+    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), query.get("mic") ?? "", () => { setProblem("The microphone was disconnected."); setMute(true); });
+    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false });
     speaker.onCue = (c) => me.show?.avatar?.cue(c.do);
     speaker.onStart = (h) => { link.send({ type: "played", id: h.id, state: "start" }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
     speaker.onEnd = (h) => link.send({ type: "played", id: h.id, state: "end" });
     link.onStatus = setOnline;
-    link.onSpeech = (h, pcm) => { if (h.turn !== me.turn) { me.turn = h.turn; me.a = ""; setAnswer([]); setSources([]); setPage(null); } speaker.play(h, pcm); if (!h.filler) setAnswer((a) => [...a, { id: h.id, text: h.text, on: false }]); };
+    link.onSpeech = (h, pcm) => { if (h.turn !== me.turn) { me.turn = h.turn; me.a = ""; setAnswer([]); setSources([]); setPage(null); } speaker.play(h, pcm); if (!h.filler && h.text) setAnswer((a) => [...a, { id: h.id, text: h.text, on: false }]); };
     link.onMessage = (m) => {
       switch (m.type) {
         case "ready": void begin(m); break;
@@ -51,8 +52,8 @@ function Stage() {
         case "stop": speaker.stop(m.fade); break;
         case "duck": speaker.duck(m.on); break;
         case "lang": me.lang = m.lang; setLang(m.lang); setQuestion(""); setAnswer([]); setSources([]); setPage(null); break;
-        case "reset": setQuestion(""); setPartial(""); setAnswer([]); setSources([]); setPage(null); me.q = me.a = ""; break;
-        case "wake": void wake(); break;
+        case "reset": setQuestion(""); setPartial(""); setAnswer([]); setSources([]); setPage(null); me.q = me.a = ""; if (me.cfg?.stage.listen === "tap") me.mic.open = false; break;
+        case "wake": void wake().then((ok) => { if (ok && me.cfg?.stage.listen === "tap") listen(true); }); break; // a sensor counts as a tap
         case "reload": location.reload(); break;
         case "metrics": setMetrics(m); break;
         case "error": setProblem(m.message); if (m.code === "maintenance") setTimeout(() => setProblem(""), 20000); break;
@@ -74,24 +75,27 @@ function Stage() {
         if (await speaker.unlock()) void wake(); // a kiosk is allowed to start with sound
       } else if (mic.open) link.send({ type: "listen", on: true }); // after a lost connection
     }
+    // a microphone that was unplugged, or was not ready yet when the PC started, is used as soon as it is there
+    const again = () => { if (me.cfg && me.wanted && !mic.ready) void wake(); };
+    navigator.mediaDevices?.addEventListener?.("devicechange", again);
     link.open();
     if (debug) (window as unknown as { stage: unknown }).stage = me;
-    return () => { link.close(); mic.stop(); me.show?.dispose(); };
+    return () => { navigator.mediaDevices?.removeEventListener?.("devicechange", again); link.close(); mic.stop(); me.show?.dispose(); };
   }, []);
 
   async function wake(): Promise<boolean> {
-    const me = it.current;
+    const me = it.current; me.wanted = true;
     await me.speaker.unlock();
-    try { await me.mic.start(); } catch (e) { setProblem(micProblem(e)); setAwake(me.speaker.running); return false; }
-    setAwake(true); setProblem("");
-    if (me.cfg?.stage.listen !== "hold") listen(true);
+    try { await me.mic.start(); } catch (e) { setProblem(micProblem(e)); setMute(true); setAwake(me.speaker.running); return false; }
+    setAwake(true); setMute(false); setProblem("");
+    if ((me.cfg?.stage.listen ?? "open") === "open") listen(true);
     return true;
   }
   function listen(on: boolean) { const me = it.current; me.mic.open = on; me.link.send({ type: "listen", on }); }
 
   async function tap() {
     const me = it.current;
-    if (!awake) { if (await wake()) me.link.send({ type: "greet" }); return; }
+    if (!awake || !me.mic.ready) { if (await wake()) { listen(true); me.link.send({ type: "greet" }); } return; }
     if (me.state === "speaking" || me.state === "thinking") me.link.send({ type: "interrupt" });
     else if (me.state === "idle") { listen(true); me.link.send({ type: "greet" }); }
   }
@@ -139,10 +143,10 @@ function Stage() {
             {showQ && (partial || question) && <p class={`q ${partial ? "live" : ""}`} lang={lang} aria-live="polite">{partial || question}</p>}
             {showA && said.length > 0 && <p class="a" lang={lang}>{said.map((a) => a.text).join(" ")}</p>}
             <div class="bar">
-              {s!.type_box && <TypeBox lang={lang} send={(t) => { void it.current.speaker.unlock(); it.current.link.send({ type: "text", text: t }); }} />}
+              {(s!.type_box || mute) && <TypeBox lang={lang} send={(t) => { void it.current.speaker.unlock(); it.current.link.send({ type: "text", text: t }); }} />}
               {s!.listen === "hold"
                 ? <button class={`talk ${held ? "held" : ""}`} onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); hold(true); }} onPointerUp={() => hold(false)} onPointerCancel={() => hold(false)}><Dot refMeter={meter} state={state} />{held ? now?.phrases.listening : word(lang, "hold")}</button>
-                : <button class="talk" onClick={() => void tap()}><Dot refMeter={meter} state={awake ? state : "idle"} />{!awake ? word(lang, "start") : hint(cfg, lang, state)}</button>}
+                : <button class="talk" onClick={() => void tap()}><Dot refMeter={meter} state={awake ? state : "idle"} />{!awake || mute || (s!.listen === "tap" && state === "idle") ? word(lang, "start") : hint(cfg, lang, state)}</button>}
             </div>
           </footer>
         </>

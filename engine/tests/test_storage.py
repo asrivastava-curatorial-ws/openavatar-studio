@@ -71,7 +71,7 @@ def test_move_keeps_every_file(tmp_path, monkeypatch, other_drive):
     d = Database(tmp_path / "b" / "projects" / "openavatar.db")
     assert d.get("hello") == "world" and seen[-1] == 1.0
     d.close()
-    assert not list((tmp_path / "a" / "projects").rglob("*.pdf"))
+    assert not (tmp_path / "a" / "projects").exists()  # nothing is left behind
 
 
 def test_failed_copy_changes_nothing(tmp_path, monkeypatch):

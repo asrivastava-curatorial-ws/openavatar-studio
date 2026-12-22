@@ -33,6 +33,7 @@ class Installer:
         self.jobs: dict[str, dict] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._turn = asyncio.Semaphore(1)  # one big download at a time is fastest and kindest to a museum's line
+        self._unpacking = asyncio.Semaphore(1)
         self.ollama_names: set[str] = set()
 
     # what is there -------------------------------------------------------------------------------
@@ -63,6 +64,15 @@ class Installer:
         except (httpx.HTTPError, ValueError):
             self.ollama_names = set()
 
+    def summary(self) -> str:
+        """One line for the Home page while something is being downloaded."""
+        going = [i for i, j in self.jobs.items() if j["state"] in ("waiting", "working")]
+        now = next((i for i in going if self.jobs[i]["state"] == "working"), None)
+        if not now:
+            return ""
+        j, rest = self.jobs[now], len(going) - 1
+        return f"{'Unpacking' if 'npack' in j['text'] else 'Downloading'} {BY_ID[now].title}, {round(j['fraction'] * 100)} %" + (f" ({rest} more to come)" if rest else "")
+
     def status(self, iid: str) -> dict:
         return {"installed": self.installed(iid), "job": self.jobs.get(iid)}
 
@@ -88,12 +98,18 @@ class Installer:
     async def _run(self, iid: str) -> None:
         item, job = BY_ID[iid], self.jobs[iid]
         try:
+            if item.ollama:  # these need the program first; the wait must not hold up its own download
+                program = self._tasks.get("program-ollama")
+                if program and not program.done():
+                    await asyncio.wait([program])
             async with self._turn:
                 job.update(state="working", text="Starting")
-                if item.ollama:
-                    await self._pull(item, job)
-                else:
-                    await self._fetch(item, job)
+                files = await self._pull(item, job) if item.ollama else await self._fetch(item, job)
+            if files:  # the next download runs while this one is unpacked
+                job.update(fraction=0.93, text="Waiting to be unpacked")
+                async with self._unpacking:
+                    job.update(text="Unpacking")
+                    await self._put(item, files)
             job.update(state="done", fraction=1.0, text="Installed")
             log.info("installed %s", iid)
             r = self._changed(iid)
@@ -107,7 +123,7 @@ class Installer:
             log.exception("installing %s failed", iid)
             job.update(state="failed", error=f"{type(e).__name__}: {e}"[:300], text="")
 
-    async def _fetch(self, item: Item, job: dict) -> None:
+    async def _fetch(self, item: Item, job: dict) -> list[tuple[Part, Path]]:
         final = self.folder(item)
         work = final.with_name(f".{item.id}.partial")
         work.mkdir(parents=True, exist_ok=True)
@@ -127,7 +143,11 @@ class Installer:
                 size = await download(c, p, dst, tell)
                 before += size
                 files.append((p, dst))
-        job.update(fraction=0.93, text="Unpacking")
+        return files
+
+    async def _put(self, item: Item, files: list[tuple[Part, Path]]) -> None:
+        """Unpack beside the final place, then swap it in, so that a half-finished model is never used."""
+        final = self.folder(item)
         ready = final.with_name(f".{item.id}.ready")
         await asyncio.to_thread(_assemble, files, ready)
         atomic_write(ready / MARK, json.dumps({"id": item.id, "license": item.license, "source": item.source, "at": time.time()}))
@@ -137,7 +157,7 @@ class Installer:
             final.rename(old)
         ready.rename(final)
         shutil.rmtree(old, ignore_errors=True)
-        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(final.with_name(f".{item.id}.partial"), ignore_errors=True)
 
     async def _pull(self, item: Item, job: dict) -> None:
         r = self._ensure_ollama()

@@ -29,6 +29,7 @@ from ..runtime import catalog, hardware
 from ..runtime.benchmark import benchmark
 from ..runtime.installer import InstallError
 from ..tts.hub import OUT_RATE, NoVoice
+from ..tts.translit import name_in, spell_name
 from .live import pack
 from .security import Gate, addresses
 
@@ -66,8 +67,16 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         return x
 
     # ------------------------------------------------------------ overview
+    last: dict[str, Any] = {}
+
     @r.get("/status")
     async def status():
+        if last and control.busy_moving:  # the database is closed for a moment
+            return {**last, "storage": storage_info()}
+        last.update(await overview())
+        return last
+
+    async def overview() -> dict[str, Any]:
         return {"version": core.version, "hardware": hardware.profile(), "threads": hardware.threads(), **core.readiness(), "uptime": round(time.time() - core.started),
                 "displays": [{"stage": s.stage.get("id"), "state": s.state, "lang": s.lang, "awake": s.awake} for s in core.sessions.values()],
                 "storage": storage_info(), "programs": {p.name: {"state": p.state, "detail": p.detail} for p in (core.ollama, core.zonos)},
@@ -293,12 +302,17 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         core.delete_clone(vid.removeprefix("clone:"))
         return {"ok": True}
 
+    @r.get("/spell")
+    async def spell(name: str = ""):
+        """How the avatar's name is written in each script, unless the curator decides otherwise."""
+        return {c: spell_name(name[:60], c) for c in languages.LANGUAGES}
+
     @r.post("/speak")
     async def speak(request: Request):
         """Hear a voice, or see an avatar speak, inside the Studio."""
         d = await body(request)
         text, lang = str(d.get("text", ""))[:400], languages.get(str(d.get("lang", "en"))).code
-        text = text or languages.phrase(lang, "greeting", str(d.get("name") or "Asha"), str(d.get("gender", "F")))
+        text = text or languages.phrase(lang, "greeting", name_in({"name": str(d.get("name") or "Asha")[:60], "names": d.get("names") if isinstance(d.get("names"), dict) else {}}, lang), str(d.get("gender", "F")))
         try:
             u = await asyncio.get_running_loop().run_in_executor(core.speak_pool, lambda: core.tts.say(
                 text, lang, d.get("voice"), speed=float(d.get("speed") or 1.0), gender=str(d.get("gender", "F")), pronounce=[(str(a), str(b)) for a, b in d.get("pronounce") or []]))

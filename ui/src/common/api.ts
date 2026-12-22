@@ -35,7 +35,7 @@ export const api = {
 export interface Voice { id: string; name: string; gender: string; languages: string[]; engine: string }
 export interface CloneInfo { id: string; name: string; language: string; quality: { seconds: number; problems: string[] }; consent: { speaker: string; date: string; purpose: string }; speaks: string[] }
 export interface Avatar {
-  id: string; name: string; look: import("./protocol").Look; voice: Record<string, unknown> & { speed: number; pronounce: [string, string][] };
+  id: string; name: string; names?: Record<string, string>; look: import("./protocol").Look; voice: Record<string, unknown> & { speed: number; pronounce: [string, string][] };
   persona: { role: string; place: string; audience: string; style: string; instructions: string }; answers: { mode: string; max_sentences: number; temperature: number; knowledge: string[]; show_sources: boolean };
   languages: string[]; default_language: string; greetings: Record<string, string>; energy: number; vocabulary: string[]; blocked: string[]; updated: number;
 }
@@ -49,7 +49,7 @@ export interface Status {
 }
 export interface Storage { projects: string; models: string; projects_free_gb: number; models_free_gb: number; chosen: boolean; job: Job | null; projects_bytes?: number; models_bytes?: number; suggestions?: { folder: string; free_gb: number }[] }
 export interface Job { state: string; fraction: number; text: string; error: string }
-export interface Item { id: string; kind: string; title: string; about: string; languages: string[]; license: string; source: string; bytes: number; gpu_gb: number; ram_gb: number; note: string; ollama: string; installed: boolean; job: Job | null }
+export interface Item { id: string; kind: string; title: string; about: string; languages: string[]; license: string; source: string; bytes: number; gpu_gb: number; ram_gb: number; note: string; ollama: string; urls: string[]; installed: boolean; job: Job | null }
 export interface Collection { id: string; name: string; description: string; documents: number; faqs: number }
 export interface Doc { id: string; title: string; filename: string; kind: string; size: number; pages: number; status: string; detail: string; progress: { fraction: number; text: string } | null }
 export interface Faq { id: string; lang: string; question: string; variants: string[]; answer: string }
