@@ -220,6 +220,32 @@ async def test_a_display_talks(core, web):
     assert not core.sessions
 
 
+async def test_the_studio_learns_that_a_display_cannot_hear(core, web):
+    stage = core.stages()[0]
+    area = f"mic {stage['id']}"
+
+    async def shown(yes):
+        for _ in range(200):
+            if (area in core.problems) is yes:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError(core.problems)
+
+    async with websockets.connect(f"ws://127.0.0.1:{web.port}/ws/stage/{stage['id']}") as ws:
+        await ws.send(json.dumps({"type": "hello", "token": stage["token"]}))
+        assert json.loads(await ws.recv())["type"] == "ready"
+        await ws.send(json.dumps({"type": "mic", "why": "missing"}))
+        await shown(True)
+        assert core.problems[area]["message"].startswith(f"{stage['name']}: No microphone")
+        await ws.send(json.dumps({"type": "mic", "why": ""}))
+        await shown(False)
+        await ws.send(json.dumps({"type": "mic", "why": "<b>anything</b>"}))  # only known reasons are shown
+        await ws.send(json.dumps({"type": "mic", "why": "lost"}))
+        await shown(True)
+        assert "disconnected" in core.problems[area]["message"]
+    await shown(False)  # a closed display needs no microphone
+
+
 async def test_settings_keep_keys_secret(core, web, monkeypatch):
     await sign_in(web)
     r = await web.put("/api/settings", json={"answering": {"use": "cloud", "cloud": {"service": "openai", "model": "x"}}, "secrets": {"cloud_key": "sk-very-secret"}})

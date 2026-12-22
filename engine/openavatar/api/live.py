@@ -142,6 +142,8 @@ def routes(core: Core, lan) -> APIRouter:
             log.debug("display %s left: %r", sid, e)
         finally:
             core.sessions.pop(cid, None)
+            if not any(s.stage.get("id") == sid for s in core.sessions.values()):
+                core.problems.pop(f"mic {sid}", None)
             if session:
                 await session.close()
             with contextlib.suppress(Exception):
@@ -183,8 +185,28 @@ async def _serve(ws: WebSocket, s: Session) -> None:
             await s.greet()
         elif kind == "reset":
             await s.reset()
+        elif kind == "mic":
+            _microphone(s, str(d.get("why", "")))
         elif kind == "ping":
             await s.client.send({"type": "pong", "t": d.get("t")})
+
+
+MIC = {
+    "missing": "No microphone was found. It is used as soon as you connect one.",
+    "lost": "The microphone was disconnected. It is used again as soon as it is back.",
+    "blocked": "The page may not use the microphone. Allow it, then tap the display.",
+    "busy": "The microphone is used by another program. Close that program, then tap the display.",
+    "failed": "The microphone could not be started. Check it in the sound settings, then tap the display.",
+}
+
+
+def _microphone(s: Session, why: str) -> None:
+    """A display tells whether it can hear, so that the Studio shows it and not the avatar's face."""
+    area = f"mic {s.stage['id']}"
+    if why in MIC:
+        s.core.report_problem(area, f"{s.stage.get('name') or 'A display'}: {MIC[why]}")
+    else:
+        s.core.problems.pop(area, None)
 
 
 def page_picture(core: Core, doc: dict, page: int, heading: str = "") -> bytes:

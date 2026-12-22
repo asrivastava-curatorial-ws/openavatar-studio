@@ -32,11 +32,11 @@ function Stage() {
   const [held, setHeld] = useState(false);
   const [mute, setMute] = useState(false); // no usable microphone: visitors can type instead
   const node = useRef<HTMLDivElement>(null), meter = useRef<HTMLDivElement>(null), dbg = useRef<HTMLPreElement>(null);
-  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean }>(null!);
+  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string }>(null!), fade = useRef(0);
 
   useEffect(() => {
-    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), query.get("mic") ?? "", () => { setProblem("The microphone was disconnected."); setMute(true); });
-    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false });
+    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), query.get("mic") ?? "", () => deaf("lost", "The microphone was disconnected."));
+    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "" });
     speaker.onCue = (c) => me.show?.avatar?.cue(c.do);
     speaker.onStart = (h) => { link.send({ type: "played", id: h.id, state: "start" }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
     speaker.onEnd = (h) => link.send({ type: "played", id: h.id, state: "end" });
@@ -64,6 +64,7 @@ function Stage() {
       try { const r = await fetch(`/api/stage/${encodeURIComponent(id)}/page/${s.document}/${s.page}?h=${encodeURIComponent(s.heading ?? "")}`, { headers: { "x-stage-token": token } }); if (r.ok) setPage(URL.createObjectURL(await r.blob())); } catch { /* the text of the source is enough */ }
     }
     async function begin(c: StageConfig) {
+      if (me.deaf) link.send({ type: "mic", why: me.deaf }); // the engine has started again
       const fresh = !me.cfg; me.cfg = c; me.lang = c.language; setLang(c.language); setCfg(c); setProblem("");
       document.documentElement.style.setProperty("--accent", c.stage.accent);
       if (fresh) {
@@ -83,10 +84,17 @@ function Stage() {
     return () => { navigator.mediaDevices?.removeEventListener?.("devicechange", again); link.close(); mic.stop(); me.show?.dispose(); };
   }, []);
 
+  /** Meant for the staff: it leaves the avatar's face after a while, and the Studio goes on showing it. */
+  function deaf(why: string, text: string) {
+    const me = it.current; me.deaf = why; me.link.send({ type: "mic", why });
+    setProblem(text); setMute(true); clearTimeout(fade.current); fade.current = window.setTimeout(() => setProblem((p) => (p === text ? "" : p)), 12000);
+  }
+
   async function wake(): Promise<boolean> {
     const me = it.current; me.wanted = true;
     await me.speaker.unlock();
-    try { await me.mic.start(); } catch (e) { setProblem(micProblem(e)); setMute(true); setAwake(me.speaker.running); return false; }
+    try { await me.mic.start(); } catch (e) { deaf(...micProblem(e)); setAwake(me.speaker.running); return false; }
+    if (me.deaf) { me.deaf = ""; me.link.send({ type: "mic", why: "" }); }
     setAwake(true); setMute(false); setProblem("");
     if ((me.cfg?.stage.listen ?? "open") === "open") listen(true);
     return true;
@@ -178,12 +186,12 @@ function hint(c: StageConfig, lang: string, s: State): string {
   const p: LanguageInfo["phrases"] = c.languages.find((l) => l.code === lang)?.phrases ?? {};
   return s === "resting" ? p.resting : s === "listening" || s === "hearing" ? p.listening : s === "thinking" ? p.thinking : s === "speaking" ? word(lang, "stop") : word(lang, "ask");
 }
-function micProblem(e: unknown): string {
+function micProblem(e: unknown): [string, string] {
   const n = (e as DOMException)?.name;
-  if (n === "NotAllowedError") return "Please allow the microphone for this page, then tap again.";
-  if (n === "NotFoundError") return "No microphone was found. Connect one, then tap again.";
-  if (n === "NotReadableError") return "The microphone is used by another program.";
-  return e instanceof Error ? e.message : "The microphone could not be started.";
+  if (n === "NotAllowedError") return ["blocked", "Please allow the microphone for this page, then tap again."];
+  if (n === "NotFoundError") return ["missing", "No microphone was found. Connect one, then tap again."];
+  if (n === "NotReadableError") return ["busy", "The microphone is used by another program."];
+  return ["failed", e instanceof Error ? e.message : "The microphone could not be started."];
 }
 const background = (c: StageConfig | null) => { const b = c?.avatar.look.background ?? "studio"; return b.startsWith("asset:") ? "picture" : b; };
 const picture = (c: StageConfig | null, layout: string) => { const b = c?.avatar.look.background ?? ""; return b.startsWith("asset:") && layout === "screen" ? { backgroundImage: `url(/api/assets/${b.slice(6)})` } : {}; };

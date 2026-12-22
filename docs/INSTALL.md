@@ -138,7 +138,7 @@ rm -r ~/.config/openavatar-studio "$HOME/.config/OpenAvatar Studio"
 
 | What you see | What to do |
 |---|---|
-| "No microphone was found" | `wpctl status` lists sound devices; `wpctl set-default NUMBER` chooses one. The display notices a new microphone by itself. |
+| "No microphone was found" | `wpctl status` lists sound devices; `wpctl set-default NUMBER` chooses one. The display notices a new microphone by itself. The message leaves the display after a few seconds; the Home page of the Studio goes on naming the display that cannot hear. |
 | The avatar answers itself or stops in the middle of a sentence | The microphone hears the speaker. Turn the sound down, move the microphone away from it, or set Interrupting to "By tapping". |
 | Answers take many seconds | Run `openavatar doctor --speed`. If the graphics memory is full, choose a smaller model. |
 | "The engine did not start" | The dialog shows the reason. The log is in `logs/engine.log` in the projects folder. |
