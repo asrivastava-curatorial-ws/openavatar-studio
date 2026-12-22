@@ -65,8 +65,15 @@ def atomic_write(path: Path, data: bytes | str, mode: int = 0o644) -> None:
         raise
 
 
+def _there(p: Path) -> bool:
+    try:
+        return p.exists()
+    except OSError:  # behind a folder that is closed to us, such as another person's USB stick
+        return False
+
+
 def _existing(p: Path) -> Path:
-    while not p.exists() and p != p.parent:
+    while not _there(p) and p != p.parent:
         p = p.parent
     return p
 
@@ -217,11 +224,11 @@ def inspect(folder: str, need_gb: float = 0.0, other: Path | None = None) -> dic
     out["folder"], out["free_gb"] = str(p), free_gb(p)
     if p in (Path("/"), Path.home()) or (len(p.parts) == 2 and p.parts[1] in ("etc", "usr", "bin", "boot", "dev", "proc", "sys", "lib", "var", "root", "run", "sbin", "tmp", "snap")) or (len(p.parts) > 1 and p.parts[1] in ("dev", "proc", "sys")):
         return {**out, "message": "Please choose a folder of its own, for example " + str(Path.home() / "OpenAvatar-Studio") + "."}
-    if p.exists() and not p.is_dir():
+    if _there(p) and not p.is_dir():
         return {**out, "message": "This is a file, not a folder."}
     if other and (p == other or p.is_relative_to(other) or other.is_relative_to(p)):
         return {**out, "message": "The models and projects folders must not sit inside each other. Use two separate folders."}
-    if not os.access(_existing(p), os.W_OK | os.X_OK):
+    if not os.access(_existing(p), os.R_OK | os.W_OK | os.X_OK):
         return {**out, "message": "You do not have permission to write here."}
     if need_gb and out["free_gb"] < need_gb:
         return {**out, "message": f"Only {out['free_gb']:g} GB are free here, and about {need_gb:g} GB are needed."}

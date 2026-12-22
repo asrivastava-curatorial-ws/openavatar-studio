@@ -122,3 +122,24 @@ def test_pointer_survives_nonsense(tmp_path):
     assert not paths.Paths().chosen
     (tmp_path / "config" / "storage.json").write_text(json.dumps({"projects": 5}))
     assert not paths.Paths().chosen
+
+
+def test_a_drive_that_is_closed_to_us_is_left_out(tmp_path, monkeypatch):
+    """Another person's USB stick is in the list of drives, but not even its name may be looked up."""
+    import psutil
+
+    mine, theirs = tmp_path / "mine", tmp_path / "media" / "other" / "STICK"
+    mine.mkdir()
+    real = Path.exists
+
+    def exists(self, **kw):
+        if self.is_relative_to(theirs):
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, **kw)
+
+    monkeypatch.setattr(Path, "exists", exists)
+    part = psutil.disk_partitions(all=True)[0]._replace(fstype="ext4", opts="rw")
+    monkeypatch.setattr(psutil, "disk_partitions", lambda all=False: [part._replace(mountpoint=str(m)) for m in (mine, theirs)])
+    monkeypatch.setattr(paths.os, "access", lambda p, _m: Path(p).is_relative_to(mine))
+    assert [d["folder"] for d in paths.suggest()] == [str(mine / "OpenAvatar-Studio")]
+    assert paths.inspect(str(theirs / "OpenAvatar-Studio"))["message"] == "You do not have permission to write here."
