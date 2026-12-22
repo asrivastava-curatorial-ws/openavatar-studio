@@ -37,6 +37,18 @@ def test_every_command_in_the_guides_exists(capsys):
     capsys.readouterr()
 
 
+def test_every_command_of_the_runner_exists(capsys, monkeypatch):
+    monkeypatch.setenv("OPENAVATAR_APP", "runner")
+    text = "\n".join(g.read_text("utf-8") for g in GUIDES)
+    used = set(re.findall(r"openavatar-runner ([a-z]+)", text))
+    assert {"doctor", "models", "storage", "run"} <= used
+    for c in used:
+        with pytest.raises(SystemExit) as e:
+            main([c, "--help"])
+        assert e.value.code == 0, c
+    capsys.readouterr()
+
+
 def test_nothing_is_missing_from_the_licences():
     text = (ROOT / "docs/THIRD_PARTY.md").read_text("utf-8")
     for name in ("Nemotron", "Omnilingual", "Supertonic", "Kokoro", "Pocket TTS", "ZONOS3-Mini", "Ollama", "Gemma 4", "Qwen 3.5", "BGE-M3", "TalkingHead", "MediaPipe", "JetBrains", "SCOWL", "Electron"):
