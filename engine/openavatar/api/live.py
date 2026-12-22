@@ -17,6 +17,7 @@ from fastapi.responses import Response
 from .. import languages
 from ..core import Core
 from ..db import new_id
+from ..dialogue import manners
 from ..dialogue.session import Session
 from ..tts.translit import name_in
 from .security import good_host, same_origin
@@ -56,10 +57,13 @@ def public_config(core: Core, stage: dict) -> dict | None:
     if a is None:
         return None
     s = {k: v for k, v in stage.items() if k not in ("token", "created", "updated")}
-    g = a["look"].get("gender", "F")
-    return {"stage": s, "avatar": {"id": a["id"], "name": a["name"], "look": a["look"], "energy": a["energy"], "updated": a["updated"]},
+    who = a["portrays"]["name"]  # a real person: the label says so and cannot be switched off
+    return {"stage": {**s, "ai_label": bool(who) or s["ai_label"]}, "avatar": {"id": a["id"], "name": a["name"], "look": a["look"], "energy": a["energy"], "updated": a["updated"]},
             "languages": [{"code": c, "native": languages.get(c).native, "name": languages.get(c).name,
-                           "phrases": {k: languages.phrase(c, k, name_in(a, c), g) for k in ("listening", "thinking", "nudge")}} for c in a["languages"]],
+                           "quick": a["quick"].get(c, []),
+                           "phrases": {**{k: manners.line(a, c, k) for k in ("listening", "thinking", "nudge", "resting")},
+                                       "label": languages.phrase(c, "label_portrait", who if c == "en" else name_in({"name": who, "names": a["names"] if who == a["name"] else {}}, c)) if who
+                                       else languages.phrase(c, "label")}} for c in a["languages"]],
             "language": a["default_language"], "version": core.version}
 
 

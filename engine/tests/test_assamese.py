@@ -3,6 +3,7 @@
 import unicodedata
 
 import pytest
+
 from openavatar import languages
 from openavatar.stt import assamese
 from openavatar.tts.speakable import speakable

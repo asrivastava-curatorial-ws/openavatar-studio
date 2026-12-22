@@ -22,6 +22,7 @@ import numpy as np
 from . import __version__, languages
 from .audio import dsp
 from .db import Database, new_id
+from .dialogue import desk, guard, manners
 from .dialogue.segment import split
 from .knowledge.embed import LetterGroups, OllamaEmbedder, OpenAIEmbedder
 from .knowledge.store import KnowledgeStore
@@ -33,7 +34,6 @@ from .runtime.processes import Program
 from .stt.engines import Nemotron, Omnilingual, RemoteStt, SttHub
 from .tts import engines as voices
 from .tts.hub import NoVoice, TtsHub
-from .tts.translit import name_in
 
 log = logging.getLogger("openavatar")
 
@@ -63,7 +63,12 @@ AVATAR: dict[str, Any] = {
     "persona": {"role": "a friendly museum guide", "place": "", "audience": "all", "style": "", "instructions": ""},
     "answers": {"mode": "guided", "max_sentences": 3, "temperature": 0.3, "knowledge": [], "show_sources": True},
     "languages": ["en", "hi", "kn"], "default_language": "en", "greetings": {}, "energy": 0.7, "vocabulary": [], "blocked": [],
+    "guard": dict(guard.DEFAULT),  # what it does not talk about
+    "portrays": {"name": "", "speaks": "as", "until": "", "permission": "", "own": []},  # a real person; own: documents that person wrote
+    "desk": dict(desk.DEFAULT),  # opening hours, tickets, shows, places
+    "quick": {},  # questions to tap on the display, for each language
 }
+WHOLE = ("voice", "greetings", "names", "guard", "portrays", "desk", "quick")  # their entries are replaced one by one, not mixed with the old ones
 STAGE: dict[str, Any] = {
     "avatar": "", "layout": "screen", "flip": False, "rotate": 0, "listen": "open", "interrupt": "voice", "pace": 1.0, "captions": "both", "sources": True,
     "language_buttons": True, "type_box": False, "ai_label": True, "filler": True, "reset_after": 45, "scale": 1.0, "offset": [0.0, 0.0], "gap": 0.0, "accent": "#58a6ff", "sleep_after": 0,
@@ -75,7 +80,7 @@ def merged(base: dict, over: dict | None) -> dict:
     out = copy.deepcopy(base)
     for k, v in (over or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = {**out[k], **v} if not out[k] or k in ("voice", "greetings") else merged_loose(out[k], v)
+            out[k] = {**out[k], **v} if not out[k] or k in WHOLE else merged_loose(out[k], v)
         else:
             out[k] = copy.deepcopy(v)
     return out
@@ -382,6 +387,20 @@ class Core:
         first = getattr(self.llm, "first", self.llm)
         return isinstance(first, Ollama)
 
+    def can_judge(self, strict: bool) -> bool:
+        """Is there room for a second, very short question to the model while it writes its answer?"""
+        first = getattr(self.llm, "first", self.llm)
+        if isinstance(first, Unavailable):
+            return False
+        return strict or not isinstance(first, Ollama) or hardware.profile()["gpu_gb"] >= 12
+
+    async def short_answer(self, messages: list[dict]) -> str:
+        """A word or two, without streaming."""
+        reply = ""
+        async for t in self.llm.stream(messages, max_tokens=5, temperature=0.0):
+            reply += t
+        return reply
+
     async def prime(self, messages: list[dict]) -> None:
         try:
             await self.llm.prime(messages)  # type: ignore[attr-defined]
@@ -408,9 +427,8 @@ class Core:
                         await loop.run_in_executor(self.hear_pool, lambda e=e, lang=lang: _exercise(e, lang))
                     for a in {x["id"]: x for x in avatars}.values():
                         g, v = a["look"].get("gender", "F"), a["voice"]
-                        for key in ("greeting", "not_heard", "no_answer", "thinking", "trouble"):
-                            own = (a.get("greetings") or {}).get(lang, "").strip() if key == "greeting" else ""
-                            for part in split(own or languages.phrase(lang, key, name_in(a, lang), g)):
+                        for key in ("greeting", "not_heard", "no_answer", "thinking", "trouble", "blocked", "declined", "care", "pause"):
+                            for part in split(manners.line(a, lang, key)):
                                 await loop.run_in_executor(self.speak_pool, lambda p=part, a=a, v=v, g=g, lang=lang: self.tts.say(
                                     p, lang, v.get(lang), speed=float(v.get("speed", 1.0)), gender=g, pronounce=[tuple(x) for x in v.get("pronounce", [])], keep=True))
                         await loop.run_in_executor(self.speak_pool, self.tts.warm, v.get(lang), lang, g)
@@ -584,6 +602,13 @@ def check_avatar(d: dict) -> dict:
     d["greetings"] = {k: _text(t, 600) for k, t in (d["greetings"] or {}).items() if k in languages.LANGUAGES}
     d["vocabulary"] = [_text(x, 80).strip() for x in d["vocabulary"] or [] if str(x).strip()][:500]
     d["blocked"] = [_text(x, 60).strip() for x in d["blocked"] or [] if str(x).strip()][:500]
+    g = {**guard.DEFAULT, **(d["guard"] or {})}
+    d["guard"] = {**{t: bool(g.get(t, True)) for t in guard.TOPICS}, "also": _text(g.get("also"), 600).strip(), "pause_after": int(_number(g.get("pause_after"), 0, 10, 3)), "strict": bool(g.get("strict"))}
+    w = d["portrays"] or {}
+    d["portrays"] = {"name": _text(w.get("name"), 80).strip(), "speaks": "about" if w.get("speaks") == "about" else "as", "until": _text(w.get("until"), 20).strip(),
+                     "permission": _text(w.get("permission"), 600).strip(), "own": [str(x)[:40] for x in w.get("own") or []][:200]}
+    d["desk"] = desk.check(d["desk"])
+    d["quick"] = {k: [_text(x, 80).strip() for x in v if str(x).strip()][:6] for k, v in (d["quick"] or {}).items() if k in languages.LANGUAGES and isinstance(v, list)}
     return d
 
 

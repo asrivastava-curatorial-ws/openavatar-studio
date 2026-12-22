@@ -25,6 +25,10 @@ ENGLISH = Language(
                   "which", "um", "uh", "er", "hmm", "like", "about", "my", "your", "if", "when", "from", "into", "than", "then", "how", "what"),
     phrases={
         "greeting": "Hello! I'm {name}. Ask me anything about this place.",
+        "portrait": "Hello! I am an AI portrayal of {name}. Ask me about my life and my work.",
+        "label": "AI guide",
+        "label_portrait": "AI portrayal of {name}",
+        "resting": "Back in a moment",
         "listening": "I'm listening",
         "thinking": "Let me think",
         "not_heard": "Sorry, I didn't catch that. Could you say it again?",
@@ -43,6 +47,10 @@ HINDI = Language(
     done_endings=("है", "हैं", "था", "थी", "थे", "हूँ", "हूं", "क्या", "बताओ", "बताइए", "बताइये", "दीजिए", "गा", "गी", "गे", "कौन", "कहाँ", "कहां", "कब"),
     phrases={
         "greeting": "नमस्ते! मैं {name} हूँ। इस जगह के बारे में मुझसे कुछ भी पूछिए।",
+        "portrait": "नमस्ते! मैं {name} का एआई चित्रण हूँ। मेरे जीवन और मेरे काम के बारे में पूछिए।",
+        "label": "एआई गाइड",
+        "label_portrait": "{name} का एआई चित्रण",
+        "resting": "थोड़ी देर में वापस",
         "listening": "मैं सुन «रही|रहा» हूँ",
         "thinking": "एक पल सोचने दीजिए",
         "not_heard": "माफ़ कीजिए, मैं ठीक से सुन नहीं «पाई|पाया»। क्या आप दोबारा बोलेंगे?",
@@ -61,6 +69,10 @@ KANNADA = Language(
     done_endings=("ದೆ", "ವೆ", "ತ್ತೆ", "ದು", "ಏನು", "ಯಾರು", "ಎಲ್ಲಿ", "ಯಾವಾಗ", "ಹೇಗೆ", "ಯಾಕೆ", "ಏಕೆ", "ಎಷ್ಟು", "ಹೇಳಿ", "ತಿಳಿಸಿ", "ದರು", "ದನು", "ತ್ತಾರೆ", "ಇದೆಯೇ", "ಇದೆಯಾ", "ತ್ತದಾ"),
     phrases={
         "greeting": "ನಮಸ್ಕಾರ! ನಾನು {name}. ಈ ಜಾಗದ ಬಗ್ಗೆ ನನ್ನನ್ನು ಏನು ಬೇಕಾದರೂ ಕೇಳಿ.",
+        "portrait": "ನಮಸ್ಕಾರ! ನಾನು {name} ಅವರ ಎಐ ರೂಪ. ನನ್ನ ಜೀವನ ಮತ್ತು ಕೆಲಸದ ಬಗ್ಗೆ ಕೇಳಿ.",
+        "label": "ಎಐ ಗೈಡ್",
+        "label_portrait": "{name} ಅವರ ಎಐ ರೂಪ",
+        "resting": "ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲಿ ಬರುತ್ತೇನೆ",
         "listening": "ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ",
         "thinking": "ಒಂದು ಕ್ಷಣ ಯೋಚಿಸುತ್ತೇನೆ",
         "not_heard": "ಕ್ಷಮಿಸಿ, ನನಗೆ ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೊಮ್ಮೆ ಹೇಳುತ್ತೀರಾ?",
@@ -80,6 +92,10 @@ ASSAMESE = Language(
     done_endings=("আছে", "নাই", "হয়", "নহয়", "কি", "ক'ত", "কত", "কেতিয়া", "কেনেকৈ", "কিমান", "কিয়", "কওক", "কোৱা", "আছিল", "হ'ল", "নে", "নেকি", "লাগে", "লাগিব", "কৰে", "যায়", "পাৰি"),
     phrases={
         "greeting": "নমস্কাৰ! মই {name}। এই ঠাইৰ বিষয়ে মোক যিকোনো কথা সুধিব পাৰে।",
+        "portrait": "নমস্কাৰ! মই {name}ৰ এআই ৰূপ। মোৰ জীৱন আৰু কামৰ বিষয়ে সোধক।",
+        "label": "এআই গাইড",
+        "label_portrait": "{name}ৰ এআই ৰূপ",
+        "resting": "অলপ পিছত আহিম",
         "listening": "মই শুনি আছোঁ",
         "thinking": "এক মুহূৰ্ত, ভাবি চাওঁ",
         "not_heard": "ক্ষমা কৰিব, মই ভালকৈ শুনা নাপালোঁ। অনুগ্ৰহ কৰি আকৌ এবাৰ ক'বনে?",

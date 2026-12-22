@@ -27,8 +27,8 @@ from ..knowledge.store import Found, Hit
 from ..llm import prompts
 from ..llm.providers import ModelError, Usage
 from ..tts.hub import OUT_RATE, Utterance
-from ..tts.translit import name_in
 from . import gestures, manners
+from .guard import AT_ONCE, CARE, DECLINE, REST, Declined, Guard, Verdict, phrase_for
 from .hearing import FRAME_MS, Ear, finished, join, patience
 from .segment import Segmenter, split
 
@@ -108,7 +108,9 @@ class Session:
         self._conversation: str | None = None
         self._last_activity = time.monotonic()
         self._misheard = 0
-        self._rude = manners.RudeWords(avatar.get("blocked"))
+        self._guard = Guard(avatar)
+        self._blocked = 0  # questions stopped in a row
+        self._rest_until = 0.0  # after too many of them the avatar takes a break
         self._primed: tuple[int, ...] = ()
         self._primed_hits: list[Hit] = []
         self._prime_task: asyncio.Task | None = None
@@ -120,6 +122,10 @@ class Session:
     @property
     def _gender(self) -> str:
         return self.avatar["look"].get("gender", "F")
+
+    @property
+    def resting(self) -> bool:
+        return time.monotonic() < self._rest_until
 
     @property
     def speaking(self) -> bool:
@@ -148,8 +154,7 @@ class Session:
             await self._tell({"type": "state", "state": state})
 
     def _phrase(self, key: str) -> str:
-        own = (self.avatar.get("greetings") or {}).get(self.lang, "").strip() if key == "greeting" else ""
-        return own or languages.phrase(self.lang, key, name_in(self.avatar, self.lang), self._gender)
+        return manners.line(self.avatar, self.lang, key)
 
     def _collections(self) -> list[str]:
         return list(self.avatar["answers"].get("knowledge") or [])
@@ -166,7 +171,7 @@ class Session:
             self._pre.clear()
             self._run = 0
             self._last_activity = time.monotonic()
-            if self.state == "idle":
+            if self.state == "idle" and not self.resting:
                 await self._set("listening")
         else:
             if self._ear and not self._barge and self.stage["listen"] == "hold":
@@ -190,6 +195,8 @@ class Session:
 
     async def greet(self) -> None:
         """Someone has arrived: a tap, a sensor, or the first word."""
+        if self.resting:
+            return
         self.awake = True
         self._last_activity = time.monotonic()
         if not self.speaking:
@@ -198,7 +205,7 @@ class Session:
     async def ask(self, text: str) -> None:
         """A typed question."""
         text = " ".join(text.split())[:600]
-        if not text:
+        if not text or self.resting:
             return
         self.awake = True
         await self.interrupt("new question")
@@ -221,7 +228,8 @@ class Session:
             d.cancel()
             heard = " ".join(p.text for p in self._pieces.values() if p.started)
             if heard and d.outcome != "continued":
-                self._remember(d.question or d.heard, heard + " …")
+                if d.outcome not in ("blocked", "care"):
+                    self._remember(d.question or d.heard, heard + " …")
                 d.outcome = "interrupted" if d.outcome == "answered" else d.outcome
                 self._record(d, heard)
         self._pieces.clear()
@@ -237,7 +245,7 @@ class Session:
         self._carry = ""
         self._end_conversation()
         self.awake = False
-        self._misheard = 0
+        self._misheard = self._blocked = 0
         if self.lang != self.avatar["default_language"] and self.avatar["default_language"] in self.langs:
             self.lang = self.avatar["default_language"]
             await self._tell({"type": "lang", "lang": self.lang})
@@ -276,7 +284,7 @@ class Session:
 
     # ---------------------------------------------------------------- hearing
     async def audio(self, raw: bytes) -> None:
-        if not self.listening or self._closed:
+        if not self.listening or self._closed or self.resting:
             return
         for frame, p in self._vad.push(dsp.pcm16_to_float(raw)):
             await self._frame(frame, p)
@@ -344,7 +352,7 @@ class Session:
     def _heard_partly(self, text: str) -> None:
         if self._barge or not text:
             return
-        self._spawn(self._tell({"type": "partial", "text": join(self._carry, text)}))
+        self._spawn(self._tell({"type": "partial", "text": self._guard.mask(join(self._carry, text))}))
         if len(languages.words(text)) >= 4 and self.core.can_prime and (self._prime_task is None or self._prime_task.done()):
             self._prime_task = self._spawn(self._prime_notes(text))
 
@@ -380,7 +388,7 @@ class Session:
                     d.outcome = "continued"
                 await self.interrupt("the visitor spoke")
                 await self._set("hearing")
-                await self._tell({"type": "partial", "text": join(self._carry, text)})
+                await self._tell({"type": "partial", "text": self._guard.mask(join(self._carry, text))})
             elif ear.quiet >= SOFT_END or ear.seconds > 6:  # noise without words
                 await self._drop_ear()
                 await self._duck(False)
@@ -477,7 +485,7 @@ class Session:
         self._active = d
         self._last_activity = time.monotonic()
         await self._set("thinking")
-        await self._tell({"type": "final", "turn": d.turn, "text": d.question or d.heard, "lang": d.lang})
+        await self._tell({"type": "final", "turn": d.turn, "text": self._guard.mask(d.question or d.heard), "lang": d.lang})
         self._pump_task = asyncio.create_task(self._pump(d), name="pump")
         self._pump_task.add_done_callback(self._done)
 
@@ -507,12 +515,37 @@ class Session:
             await self._tell({"type": "sources", "turn": d.turn, "items": [_source(h) for h in d.hits]})
         await self._tell({"type": "done", "turn": d.turn, "outcome": d.outcome})
         await self._until_quiet()
-        self._remember(d.question or d.heard, d.text)
+        if d.outcome not in ("blocked", "care"):
+            self._remember(d.question or d.heard, d.text)
         self._record(d, d.text)
+        if d.outcome == "care":
+            self.core.report_problem("care", f"{time.strftime('%d %B, %H:%M')}, {self.stage.get('name') or 'a display'}: a visitor may have said that they want to harm themselves. Please see to them. What was said is not kept.")
         self._active = None
         self._pieces.clear()
         self._last_activity = time.monotonic()
+        if d.heard and d.outcome != "care":
+            self._blocked = self._blocked + 1 if d.outcome == "blocked" else 0
+        if self._guard.pause_after and self._blocked >= self._guard.pause_after:
+            self._blocked = 0
+            await self._rest()
+            return
         await self._set("hearing" if self._ear else "listening" if self.listening else "idle")
+
+    async def _rest(self) -> None:
+        """Somebody only wants to provoke: stop listening for a while, then start afresh."""
+        self._rest_until = time.monotonic() + REST
+        await self._drop_ear()
+        await self._set("resting")
+
+        async def wake() -> None:
+            await asyncio.sleep(max(0.0, self._rest_until - time.monotonic()))
+            self._history.clear()
+            self._vad.reset()
+            self._pre.clear()
+            if self.state == "resting":
+                await self._set("listening" if self.listening else "idle")
+
+        self._spawn(wake())
 
     async def _send_piece(self, d: Draft | None, u: Utterance, cues: list[dict], filler: bool = False) -> None:
         pid, self._next_piece = self._next_piece, self._next_piece + 1
@@ -586,11 +619,15 @@ class Session:
         started = time.monotonic()
         said: list[str] = []
         ans = self.avatar["answers"]
+        judge: asyncio.Task[Verdict | None] | None = None  # the verdict that still has to be waited for
+        judging: asyncio.Task[Verdict | None] | None = None
 
         async def out(text: str, first: bool, last: bool, keep: bool = False) -> None:
             if first:
                 async for u, cues in self._speak_early(text, keep, first, last):
                     d.metrics.setdefault("voice_ms", round(u.made_in * 1000))
+                    if judge and not said:
+                        await self._await_judgement(d, judge)  # nothing is heard before the question has been judged
                     if text not in said:
                         said.append(text)
                     d.ready.put_nowait((u, cues))
@@ -605,31 +642,42 @@ class Session:
                 await out(t, not said, i == len(parts) - 1, keep=True)
 
         try:
-            if self._rude(d.heard):
-                d.outcome = "blocked"
-                d.question = d.heard
-                await fixed(self._phrase("blocked"))
-                return
+            stop = self._guard.quick(d.heard)
+            if stop and stop.topic in AT_ONCE:
+                raise Declined(stop)
             cols = self._collections()
             chat = manners.small_talk(d.heard, d.lang)
+            if not chat and not stop and self.core.can_judge(self._guard.strict):
+                judge = judging = asyncio.create_task(self._judge(d), name="judge")
             d.question = d.heard if chat else self.core.knowledge.repair(cols, [self.avatar["name"], *self.avatar.get("vocabulary", [])], d.heard)
             faq = await self.core.knowledge.prepared(cols, d.question, d.lang) if cols else None
             if faq:
                 d.outcome = "prepared"
                 d.metrics["think_ms"] = round((time.monotonic() - started) * 1000)
+                judge = None  # a person has written this answer
                 await fixed(faq.answer)
                 return
+            if stop:
+                raise Declined(stop)
             found = Found()
             if cols and not chat:
                 found = await self._search(cols, d.question)
             d.metrics["search_ms"] = round((time.monotonic() - started) * 1000)
-            if ans["mode"] == "strict" and not chat and found.confidence < 0.15:
+            if ans["mode"] == "strict" and not chat and found.confidence < 0.15 and not self.avatar["desk"]["on"]:
                 d.outcome = "unanswered"
                 await fixed(self._phrase("no_answer"))
                 return
             await self._write_with_model(d, found, out, started)
         except asyncio.CancelledError:
             raise
+        except Declined as e:
+            judge = None
+            d.question = d.question or d.heard
+            d.metrics.update(why=e.verdict.topic, by=e.verdict.by)
+            d.hits = []
+            d.outcome = "care" if e.verdict.topic == "care" else "blocked"
+            enough = d.outcome == "blocked" and self._guard.pause_after and self._blocked + 1 >= self._guard.pause_after
+            await fixed(self._phrase("pause" if enough else phrase_for(e.verdict.topic)))
         except ModelError as e:
             log.warning("no answer from the model: %s", e)
             d.outcome = "failed"
@@ -645,8 +693,30 @@ class Session:
             with contextlib.suppress(Exception):
                 await fixed(self._phrase("trouble"))
         finally:
+            if judging:
+                judging.cancel()
+                await asyncio.gather(judging, return_exceptions=True)
             d.text = " ".join(said)
             d.ready.put_nowait(None)
+
+    async def _judge(self, d: Draft) -> Verdict | None:
+        """One word from the model about the question. Runs beside the answer, so it usually costs no time."""
+        t0 = time.monotonic()
+        before = self._history[-1][0] if self._history and manners.follow_up(d.heard, d.lang) else ""
+        reply = await self.core.short_answer(self._guard.question_for_judge(d.heard, before))
+        d.metrics["judge_ms"] = round((time.monotonic() - t0) * 1000)
+        return self._guard.read_judgement(reply)
+
+    async def _await_judgement(self, d: Draft, judge: asyncio.Task) -> None:
+        verdict = None
+        try:
+            verdict = await asyncio.wait_for(asyncio.shield(judge), 8.0 if self._guard.strict else 2.0)
+        except (ModelError, OSError, TimeoutError) as e:
+            log.warning("the question could not be judged: %s", e or "no reply in time")
+            if self._guard.strict:
+                raise ModelError("The question could not be checked in time.") from e
+        if verdict:
+            raise Declined(verdict)
 
     async def _write_with_model(self, d: Draft, found: Found, out, started: float) -> None:
         ans = self.avatar["answers"]
@@ -666,8 +736,10 @@ class Session:
                     if not opened:  # look for the "not sure" mark before anything is spoken
                         head += t
                         lead = head.lstrip()
-                        if len(lead) < len(prompts.UNSURE) and prompts.UNSURE.startswith(lead):
+                        if any(len(lead) < len(m) and m.startswith(lead.lower()) for m in (prompts.UNSURE, DECLINE, CARE)):
                             continue
+                        if lead.lower().startswith((DECLINE, CARE)):
+                            raise Declined(Verdict("care" if lead.lower().startswith(CARE) else "model", "model"))
                         if lead.startswith(prompts.UNSURE):
                             d.outcome = "unsure"
                             lead = lead[len(prompts.UNSURE) :].lstrip(" .:-")
@@ -688,8 +760,8 @@ class Session:
         said = ""
         try:
             while (p := await pieces.get()) is not None:
-                p = p.replace(prompts.UNSURE, "").strip()
-                if not p or self._rude(p) or p in said:
+                p = p.replace(prompts.UNSURE, "").replace(DECLINE, "").replace(CARE, "").strip()
+                if not p or p in said or not self._guard.may_be_said(p):
                     continue
                 if n >= limit * 2:
                     break
@@ -701,6 +773,8 @@ class Session:
             reader.cancel()
             await asyncio.gather(reader, return_exceptions=True)
         if n == 0:
+            if no := next((e for e in problem if isinstance(e, Declined)), None):
+                raise no
             real = next((e for e in problem if not isinstance(e, asyncio.CancelledError)), None)
             raise real if isinstance(real, ModelError) else ModelError("The model gave an empty answer." if real is None else f"{type(real).__name__}: {real}")
         d.metrics.update(model=getattr(self.core.llm, "used", self.core.llm.model), prompt_tokens=usage.prompt_tokens, answer_tokens=usage.answer_tokens)
@@ -757,7 +831,7 @@ class Session:
         if not self._conversation:
             self._conversation = new_id()
             self.core.db.run("INSERT INTO conversations VALUES(?,?,?,?,NULL)", (self._conversation, self.avatar["id"], self.stage.get("id"), time.time()))
-        keep = privacy["keep_text"]
+        keep = privacy["keep_text"] and d.outcome != "care"  # nobody's worst moment is kept in a list
         m = {k: v for k, v in d.metrics.items() if k != "first_piece"}
         self.core.db.run("INSERT INTO turns(conversation_id,at,lang,heard,question,answer,sources,metrics,outcome) VALUES(?,?,?,?,?,?,?,?,?)",
                          (self._conversation, time.time(), d.lang, d.heard if keep else "", d.question if keep else "", answer if keep else "",

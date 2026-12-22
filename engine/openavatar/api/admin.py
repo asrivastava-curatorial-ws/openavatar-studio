@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import csv
 import io
 import json
@@ -21,8 +22,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
 from .. import characters, languages, paths
-from ..core import DEFAULTS, SERVICES, Core
-from ..dialogue import gestures
+from ..core import AVATAR, DEFAULTS, SERVICES, Core, check_avatar
+from ..dialogue import gestures, guard, manners
 from ..knowledge.parse import ParseError
 from ..llm.providers import ModelError
 from ..runtime import catalog, hardware
@@ -182,6 +183,27 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         for s in list(core.sessions.values()):
             if which(s):
                 await s.client.send({"type": "reload"})
+
+    @r.get("/guard")
+    async def guard_topics():
+        return {"topics": {t: name for t, (name, _) in guard.TOPICS.items()}, "judge": core.can_judge(False)}
+
+    @r.post("/guard/try")
+    async def guard_try(request: Request):
+        """Would this question be answered? With the settings as they are on the page, saved or not."""
+        d = await body(request)
+        text, lang = " ".join(str(d.get("text", "")).split())[:600], languages.get(str(d.get("lang", "en"))).code
+        if not text:
+            raise HTTPException(400, "Write a question first.")
+        a = check_avatar({**copy.deepcopy(AVATAR), **{k: v for k, v in (d.get("avatar") or {}).items() if k in AVATAR}})
+        g = guard.Guard(a)
+        v, checked = g.quick(text), "words"
+        if not v and core.can_judge(True):
+            try:
+                v, checked = g.read_judgement(await core.short_answer(g.question_for_judge(text))), "judge"
+            except ModelError as e:
+                return {"topic": "", "by": "", "says": "", "note": f"The words are fine. The answering model could not be asked: {e}"}
+        return {"topic": v.topic if v else "", "by": v.by if v else checked, "says": manners.line(a, lang, guard.phrase_for(v.topic)) if v else ""}
 
     @r.get("/avatars/{aid}/export")
     async def export_avatar(aid: str):
@@ -486,7 +508,8 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         return Response(buf.getvalue(), media_type="image/svg+xml")
 
     # ------------------------------------------------------------ what visitors asked
-    WHERE = {"all": "1=1", "open": "reviewed=0 AND outcome IN ('unsure','unanswered','failed')", "answered": "outcome IN ('answered','prepared')", "interrupted": "outcome='interrupted'"}
+    WHERE = {"all": "1=1", "open": "reviewed=0 AND outcome IN ('unsure','unanswered','failed')", "answered": "outcome IN ('answered','prepared')", "interrupted": "outcome='interrupted'",
+             "blocked": "outcome IN ('blocked','care')"}
 
     @r.get("/turns")
     async def turns(show: str = "all", q: str = "", before: float = 0, limit: int = 60):

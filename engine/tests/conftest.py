@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from openavatar.audio import vad
+from openavatar.dialogue import guard
 from openavatar.paths import Paths
 from openavatar.tts.engines import Speech, Voice
 
@@ -86,8 +87,14 @@ class FakeModel:
     def __init__(self):
         self.answer = "The engine was built in 1907. It weighs 38 tonnes."
         self.delay, self.calls, self.cancelled, self.error = 0.02, [], 0, None
+        self.verdict, self.verdict_after, self.judged = "ok", 0.01, []
 
     async def stream(self, messages, *, max_tokens, temperature, usage=None):
+        if messages[0]["content"].startswith(guard.JUDGE):
+            self.judged.append(messages[-1]["content"])
+            await asyncio.sleep(self.verdict_after)
+            yield self.verdict
+            return
         self.calls.append(messages)
         try:
             await asyncio.sleep(self.delay)

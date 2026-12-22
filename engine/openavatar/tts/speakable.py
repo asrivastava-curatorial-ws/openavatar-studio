@@ -233,7 +233,8 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
     t = t.replace("&", _AND.get(lang, " and ")).replace("+", {"en": " plus ", "hi": " प्लस ", "kn": " ಪ್ಲಸ್ ", "as": " প্লাছ "}.get(lang, " ")).replace("=", {"en": " equals ", "hi": " बराबर ", "kn": " ಸಮ ", "as": " সমান "}.get(lang, " "))
     t = _initials(t, lang)
     if lang in LETTERS:
-        t = re.sub(r"\b(Dr|Mr|Mrs|Ms|Prof|Smt)\.", r"\1", t)
+        t = re.sub(r"\b(Mr|Mrs|Ms|Prof|Smt)\.", r"\1", re.sub(r"\bDr\b\.?", "Doctor", t))
+        t = t.replace("डॉ.", "डॉक्टर").replace("ಡಾ.", "ಡಾಕ್ಟರ್").replace("ড°", "ডক্টৰ").replace("ড০", "ডক্টৰ")
         t = re.sub(r"[A-Za-z][A-Za-z'’]*", lambda m: latin_to_indic(m[0], lang), t)
         if lang == "kn":
             t = re.sub(r"ು\s+(ನೇ|ನೆಯ|ರ(?:ಲ್ಲಿ|ಂದು|ಿಂದ|ವರೆಗೆ)?)(?![\w\u0CBC-\u0CD6])", r"\1", t.replace("।", "."))  # 1908 ರಲ್ಲಿ is said as one word

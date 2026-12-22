@@ -48,9 +48,7 @@ def test_gestures_fit_and_stay_inside_the_piece():
     assert gestures.plan("Same text.", 2000, False, False) == gestures.plan("Same text.", 2000, False, False)
 
 
-def test_rude_words_and_small_talk():
-    r = manners.RudeWords(["dhakkan"])
-    assert r("तुम चूतिये हो") and r("Dhakkan!") and not r("The Scunthorpe pump house")
+def test_small_talk_and_follow_up_questions():
     assert manners.small_talk("Hello there!", "en") and manners.small_talk("ನಮಸ್ಕಾರ", "kn") and not manners.small_talk("Hello, when was the steam engine built and by whom?", "en")
     assert manners.follow_up("How heavy is it?", "en") and not manners.follow_up("When was the Harrowgate steam engine built?", "en")
 
@@ -81,7 +79,7 @@ def test_the_part_read_ahead_is_the_start_of_the_real_prompt():
 
     from openavatar.llm import prompts
 
-    hits = [Hit(title="Guide", page=2, heading="Engine", text="It was built in 1907."), Hit(title="Guide", page=3, heading="", text="It weighs 38 tonnes.")]
-    early, real = prompts.with_notes("when was the", hits, "en"), prompts.with_notes("When was the engine built?", hits, "en")
+    hits = [Hit(title="Guide", page=2, heading="Engine", document="d1", text="It was built in 1907."), Hit(title="Guide", page=3, heading="", document="d1", text="It weighs 38 tonnes.")]
+    early, real = prompts.with_notes({}, "when was the", hits, "en"), prompts.with_notes({}, "When was the engine built?", hits, "en")
     ahead = prompts.before_the_question(early)
     assert real.startswith(ahead) and "1907" in ahead and "38 tonnes" in ahead and "Visitor asks" not in ahead

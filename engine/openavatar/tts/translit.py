@@ -36,7 +36,7 @@ _KNOWN: dict[str, tuple[str, str]] = {
 # Names that visitors of an Indian museum are likely to hear. Roman spelling hides long vowels, so rules alone get many of them wrong.
 _NAMES: dict[str, tuple[str, str]] = {
     # titles
-    "dr": ("डॉक्टर", "ಡಾಕ್ಟರ್"), "mr": ("मिस्टर", "ಮಿಸ್ಟರ್"), "mrs": ("मिसेज़", "ಮಿಸೆಸ್"), "ms": ("मिस", "ಮಿಸ್"), "prof": ("प्रो.", "ಪ್ರೊ."), "professor": ("प्रोफ़ेसर", "ಪ್ರೊಫೆಸರ್"),
+    "dr": ("डॉ.", "ಡಾ."), "doctor": ("डॉक्टर", "ಡಾಕ್ಟರ್"), "mr": ("मिस्टर", "ಮಿಸ್ಟರ್"), "mrs": ("मिसेज़", "ಮಿಸೆಸ್"), "ms": ("मिस", "ಮಿಸ್"), "prof": ("प्रो.", "ಪ್ರೊ."), "professor": ("प्रोफ़ेसर", "ಪ್ರೊಫೆಸರ್"),
     "shri": ("श्री", "ಶ್ರೀ"), "sri": ("श्री", "ಶ್ರೀ"), "smt": ("श्रीमती", "ಶ್ರೀಮತಿ"), "guide": ("गाइड", "ಗೈಡ್"),
     # first names
     "asha": ("आशा", "ಆಶಾ"), "arjun": ("अर्जुन", "ಅರ್ಜುನ್"), "arjuna": ("अर्जुन", "ಅರ್ಜುನ"), "meera": ("मीरा", "ಮೀರಾ"), "mira": ("मीरा", "ಮೀರಾ"), "rao": ("राव", "ರಾವ್"), "ravi": ("रवि", "ರವಿ"),
@@ -75,7 +75,7 @@ _AS: dict[str, str] = {
     "minute": "মিনিট", "app": "এপ", "wifi": "ৱাই ফাই", "phone": "ফোন", "mobile": "ম'বাইল", "website": "ৱেবচাইট", "online": "অনলাইন", "map": "মেপ", "gate": "গেট", "bus": "বাছ", "train": "ট্ৰেইন", "car": "কাৰ",
     "help": "হেল্প", "desk": "ডেস্ক", "office": "অফিচ", "ok": "অ'কে", "sorry": "ছৰি", "please": "প্লিজ", "the": "দ্য", "of": "অৱ", "and": "এণ্ড", "in": "ইন", "on": "অন", "gravity": "গ্ৰেভিটি", "laser": "লেজাৰ", "light": "লাইট",
     "sound": "চাউণ্ড", "technology": "টেকনলজি", "industrial": "ইণ্ডাষ্ট্ৰিয়েল", "national": "নেশ্বনেল", "council": "কাউঞ্চিল", "museums": "মিউজিয়ামছ", "hall": "হল", "park": "পাৰ্ক", "dome": "ডোম", "x-ray": "এক্স ৰে",
-    "guide": "গাইড", "sir": "ছাৰ", "madam": "মেডাম", "dr": "ডক্টৰ", "mr": "মিষ্টাৰ", "mrs": "মিচেছ", "ms": "মিছ", "prof": "প্ৰফেচৰ", "shri": "শ্ৰী", "sri": "শ্ৰী", "smt": "শ্ৰীমতী",
+    "guide": "গাইড", "sir": "ছাৰ", "madam": "মেডাম", "dr": "ড°", "doctor": "ডক্টৰ", "mr": "মিষ্টাৰ", "mrs": "মিচেছ", "ms": "মিছ", "prof": "প্ৰফেচৰ", "shri": "শ্ৰী", "sri": "শ্ৰী", "smt": "শ্ৰীমতী",
     # places
     "assam": "অসম", "guwahati": "গুৱাহাটী", "sonapur": "সোণাপুৰ", "tepesia": "টেপেচিয়া", "kamrup": "কামৰূপ", "brahmaputra": "ব্ৰহ্মপুত্ৰ", "kaziranga": "কাজিৰঙা", "majuli": "মাজুলী", "dibrugarh": "ডিব্ৰুগড়", "jorhat": "যোৰহাট",
     "tezpur": "তেজপুৰ", "silchar": "শিলচৰ", "nagaon": "নগাঁও", "bongaigaon": "বঙাইগাঁও", "tinsukia": "তিনিচুকীয়া", "sivasagar": "শিৱসাগৰ", "shillong": "শ্বিলং", "meghalaya": "মেঘালয়", "dispur": "দিছপুৰ", "kamakhya": "কামাখ্যা",

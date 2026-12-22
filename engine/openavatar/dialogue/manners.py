@@ -1,4 +1,4 @@
-"""Small talk, rude words and echoes: what to answer without a model, and what not to answer at all."""
+"""Small talk, echoes and follow-up questions: what the words themselves tell."""
 
 from __future__ import annotations
 
@@ -7,14 +7,8 @@ from difflib import SequenceMatcher
 
 from .. import languages
 from ..knowledge import phonetic
+from ..tts.translit import name_in
 
-# A short starter list. Curators add their own words in Settings.
-_RUDE = {
-    "en": "fuck fucking fucker motherfucker shit bullshit bitch bastard asshole dick pussy slut whore cunt wanker",
-    "hi": "मादरचोद बहनचोद भोसडीके भोसड़ी चूतिया चूतिये गांडू रंडी हरामी हरामज़ादे कुत्ते कमीने madarchod behenchod bhenchod chutiya bhosdike gandu randi harami",
-    "as": "কেলা কেলাহঁত কেলাটো চুদা চোদা চুদিব চুদি মাগী বেশ্যা ৰেণ্ডী হাৰামী হাৰামজাদা হাৰামি বাস্টাৰ্ড",
-    "kn": "ಸೂಳೆ ಬೋಳಿಮಗ ಬೋಳಿಮಗನೆ ತುಲ್ಲು sulemaga bolimaga thullu",
-}
 _SMALL = {
     "en": r"^(hi|hello|hey|good (morning|afternoon|evening)|thanks?( you)?( so much)?|thank you very much|bye|goodbye|ok(ay)?|how are you|who are you|what('s| is) your name|nice to meet you|yes|no|please)\b[\s\w,!.?']{0,24}$",
     "hi": r"^(नमस्ते|नमस्कार|हेलो|हैलो|हाय|धन्यवाद|शुक्रिया|अलविदा|बाय|ठीक है|आप कैसे हैं|आप कैसी हैं|तुम कौन हो|आप कौन हैं|आपका नाम क्या है|तुम्हारा नाम क्या है|हाँ|नहीं)[\s\w,!.?\u0900-\u097F]{0,24}$",
@@ -24,12 +18,15 @@ _SMALL = {
 _SMALL_RX = {k: re.compile(v, re.I) for k, v in _SMALL.items()}
 
 
-class RudeWords:
-    def __init__(self, extra: list[str] | None = None):
-        self._w = {w.lower() for v in _RUDE.values() for w in v.split()} | {w.strip().lower() for w in extra or [] if w.strip()}
-
-    def __call__(self, text: str) -> bool:
-        return any(w.lower() in self._w for w in languages.words(text))
+def line(avatar: dict, lang: str, key: str) -> str:
+    """A fixed line of this avatar. The curator's own greeting comes first; a portrayal says what it is."""
+    if key == "greeting":
+        if own := (avatar.get("greetings") or {}).get(lang, "").strip():
+            return own
+        who = avatar.get("portrays") or {}
+        if who.get("name") and who.get("speaks") != "about":
+            key = "portrait"
+    return languages.phrase(lang, key, name_in(avatar, lang), avatar["look"].get("gender", "F"))
 
 
 def small_talk(text: str, lang: str) -> bool:
