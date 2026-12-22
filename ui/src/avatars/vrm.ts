@@ -6,12 +6,16 @@ import type { State } from "../common/protocol";
 import { between, Blink, clamp, drift, ease, type Avatar, type Frame } from "./types";
 
 type Pose = Partial<Record<VRMHumanBoneName, [number, number, number]>>;
-const REST: Pose = { leftUpperArm: [0.04, 0, -1.24], rightUpperArm: [0.04, 0, 1.24], leftLowerArm: [0, -0.22, 0], rightLowerArm: [0, 0.22, 0], leftHand: [0, 0, -0.08], rightHand: [0, 0, 0.08] };
+/** Closed fingers of the right hand, for pointing up and for a raised thumb. */
+const curl = (fingers: string[]): Pose => Object.fromEntries(fingers.flatMap((f) => [[`right${f}Proximal`, [0, 0, 1.35]], [`right${f}Intermediate`, [0, 0, 1.7]], [`right${f}Distal`, [0, 0, 0.9]]])) as Pose;
+/** Hands at rest are a little curved. */
+const loose = Object.fromEntries((["left", "right"] as const).flatMap((s) => ["Index", "Middle", "Ring", "Little"].flatMap((f, i) => ["Proximal", "Intermediate", "Distal"].map((j) => [`${s}${f}${j}`, [0, 0, (s === "left" ? -1 : 1) * (0.14 + i * 0.05)]])))) as Pose;
+const REST: Pose = { ...loose, leftUpperArm: [0.04, 0, -1.31], rightUpperArm: [0.04, 0, 1.31], leftLowerArm: [0, -0.22, 0], rightLowerArm: [0, 0.22, 0], leftHand: [0, 0, -0.08], rightHand: [0, 0, 0.08] };
 const POSES: Record<string, { p: Pose; hold: number }> = {
-  namaste: { hold: 1.9, p: { leftUpperArm: [0.35, -0.55, -1.12], rightUpperArm: [0.35, 0.55, 1.12], leftLowerArm: [0.2, -2.12, 0.35], rightLowerArm: [0.2, 2.12, -0.35], leftHand: [0, 0, 0.65], rightHand: [0, 0, -0.65] } },
+  namaste: { hold: 1.9, p: { leftUpperArm: [-0.29, -0.74, -1.01], rightUpperArm: [-0.29, 0.74, 1.01], leftLowerArm: [-0.07, -1.83, -0.19], rightLowerArm: [-0.07, 1.83, 0.19], leftHand: [0.3, -0.4, 1.06], rightHand: [0.3, 0.4, -1.06] } },
   wave: { hold: 1.9, p: { rightUpperArm: [0, 0.2, 0.35], rightLowerArm: [0, 0.4, -1.75], rightHand: [0, 0, 0] } },
-  index: { hold: 1.7, p: { rightUpperArm: [0.3, 0.75, 0.95], rightLowerArm: [0, 1.35, -0.5], rightHand: [0, 0, 0] } },
-  thumbs: { hold: 1.7, p: { rightUpperArm: [0.3, 0.7, 1.02], rightLowerArm: [0, 1.5, -0.25] } },
+  index: { hold: 1.7, p: { rightUpperArm: [-0.21, 0.54, 0.83], rightLowerArm: [-0.1, 1.68, -0.32], rightHand: [0.87, -0.04, -0.79], ...curl(["Middle", "Ring", "Little"]) } },
+  thumbs: { hold: 1.7, p: { rightUpperArm: [-0.68, 0.39, 1.26], rightLowerArm: [0.18, 1, -0.13], rightHand: [-0.6, -0.06, 0.28], ...curl(["Index", "Middle", "Ring", "Little"]) } },
   side: { hold: 1.7, p: { rightUpperArm: [0.15, 0.3, 0.98], rightLowerArm: [-0.8, 1.15, 0], rightHand: [-0.35, 0, 0] } },
   shrug: { hold: 1.8, p: { leftUpperArm: [0.1, -0.2, -0.98], rightUpperArm: [0.1, 0.2, 0.98], leftLowerArm: [-1.0, -1.35, 0], rightLowerArm: [-1.0, 1.35, 0], leftHand: [-0.4, 0, 0], rightHand: [-0.4, 0, 0], leftShoulder: [0, 0, 0.18], rightShoulder: [0, 0, -0.18] } },
   wide: { hold: 1.6, p: { leftUpperArm: [0.1, -0.35, -0.8], rightUpperArm: [0.1, 0.35, 0.8], leftLowerArm: [-0.8, -0.8, 0], rightLowerArm: [-0.8, 0.8, 0] } },

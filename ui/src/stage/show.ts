@@ -1,7 +1,7 @@
 /** Draws the avatar: on a screen, for hologram pyramids and fans, or in a headset. */
 import {
   ACESFilmicToneMapping, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoToneMapping,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type WebGLRenderTarget,
+  PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadAvatar, type Avatar } from "../avatars";
@@ -96,9 +96,20 @@ export class Show {
     for (const [x, y, k] of at) {
       this.camera.rotation.z = Math.PI - (k * Math.PI) / 2 - (this.set.rotate === 180 ? Math.PI : 0); // heads point outwards, or inwards when turned
       if (this.set.layout === "sides" && this.avatar && !this.avatar.flat) this.holder.rotation.y = ((this.set.flip ? k : -k) * Math.PI) / 2;
+      this.wedge(k, 1 + gap / a);
       r.setViewport(x, y, a, a); r.setScissor(x, y, a, a); r.render(this.scene, this.camera);
     }
-    r.autoClear = true; this.holder.rotation.y = 0; this.camera.rotation.z = 0;
+    r.clippingPlanes = []; r.autoClear = true; this.holder.rotation.y = 0; this.camera.rotation.z = 0;
+  }
+
+  private cuts = [new Plane(), new Plane()];
+  /** Each pane mirrors only the wedge below it: cut every picture along the diagonals, so that no arm reaches into the next one. */
+  private wedge(k: number, away: number): void {
+    const c = this.camera, u = [[0, -1], [1, 0], [0, 1], [-1, 0]][k], at = (x: number, y: number) => new Vector3(x, y, 0.5).unproject(c), q = Math.SQRT1_2;
+    c.updateMatrixWorld();
+    const mid = at(0, 0), x = -u[0] * away, y = -u[1] * away; // where the four pictures meet, seen from this one
+    this.cuts.forEach((p, i) => { const t = i ? -q : q; p.setFromCoplanarPoints(c.getWorldPosition(new Vector3()), at(x, y), at(x + u[0] * q - u[1] * t, y + u[1] * q + u[0] * t)); if (p.distanceToPoint(mid) < 0) p.negate(); });
+    this.renderer.clippingPlanes = this.cuts;
   }
 
   /** Slower PCs get fewer pixels rather than a jerky picture. */

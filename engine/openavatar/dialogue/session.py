@@ -301,6 +301,8 @@ class Session:
             await self._maybe_barge(ear)
             return
         if self.stage["listen"] == "hold" and ear.seconds < LONGEST:
+            if ear.quiet == 14 and ear.voiced * FRAME_MS > 250 and self._live(ear):
+                self._spawn(ear.settle())  # write the words down during the pause, so that letting go is answered at once
             return
         if ear.quiet >= SOFT_END and self._closing is None:
             if ear.voiced * FRAME_MS < 130:
@@ -441,9 +443,10 @@ class Session:
         text = join(self._carry, text)
         p = 1.0 if now else await asyncio.get_running_loop().run_in_executor(self._hear_pool, finished, text, self.lang, ear.recording())
         wait = 0.0 if now else patience(p, self.stage.get("pace", 1.0))
+        voice_end = max(ear.last_voice, t0) if now and self.stage["listen"] == "hold" else ear.last_voice
         d: Draft | None = None
         if p >= 0.3:
-            d = self._start_draft(text, ear.last_voice)
+            d = self._start_draft(text, voice_end)
             d.metrics.update(hear_ms=heard_ms, sure=round(p, 2))
             self._draft = d
         rest = ear.last_voice + wait - time.monotonic()
@@ -452,7 +455,7 @@ class Session:
         if self._ear is not ear:
             return
         if d is None:
-            d = self._start_draft(text, ear.last_voice)
+            d = self._start_draft(text, voice_end)
             d.metrics.update(hear_ms=heard_ms, sure=round(p, 2))
         self._draft = None
         self._closing = None
