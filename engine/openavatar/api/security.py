@@ -27,6 +27,7 @@ class Gate:
         self.token = os.environ.get("OPENAVATAR_TOKEN") or self._load()
         self._pin_file = paths.projects / "admin.pin"
         self._tries: dict[str, list[float]] = {}
+        self.at_home = False  # in the Runner's browser mode: whoever sits at this PC may open the set-up while there is no PIN
 
     def _load(self) -> str:
         try:
@@ -59,6 +60,9 @@ class Gate:
     @property
     def has_pin(self) -> bool:
         return self._pin_file.exists()
+
+    def is_home(self, request: Request) -> bool:
+        return self.at_home and not self.has_pin and request.client is not None and request.client.host in ("127.0.0.1", "::1")
 
     def set_pin(self, pin: str) -> None:
         if not pin:

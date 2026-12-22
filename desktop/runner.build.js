@@ -26,7 +26,7 @@ module.exports = {
   },
   deb: {
     ...studio.deb, recommends: ["libvulkan1"],
-    desktop: { entry: { Keywords: "kiosk;avatar;hologram;museum;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
+    desktop: { entry: { Keywords: "kiosk;avatar;hologram;museum;", Actions: "Setup;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
     afterInstall: "resources/after-install-runner.sh", afterRemove: "resources/after-remove-runner.sh",
   },
   win: { ...studio.win, icon: "resources/icons-runner/512x512.png" },

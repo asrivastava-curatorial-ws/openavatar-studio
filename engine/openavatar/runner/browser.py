@@ -70,3 +70,17 @@ async def show(url: str, home: Path, screen: dict, number: int, kiosk: bool) -> 
         falls = falls + 1 if time.monotonic() - began < 5 else 0
         log.warning("the browser window closed (code %s); opening it again", p.returncode)
         await asyncio.sleep(min(20, 1 + falls * 2))
+
+
+def start_with_pc(on: bool) -> None:
+    """The kiosk program has its own way to start with the PC; this is the same for the browser mode."""
+    if sys.platform != "linux":
+        return
+    f = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "autostart" / "openavatar-runner.desktop"
+    if not on:
+        f.unlink(missing_ok=True)
+        return
+    ours = shutil.which("openavatar-runner")
+    command = f"{ours} --browser" if ours else f'env OPENAVATAR_APP=runner "{sys.executable}" -m openavatar run --browser'
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(f"[Desktop Entry]\nType=Application\nName=OpenAvatar Runner\nExec={command}\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=5\n")

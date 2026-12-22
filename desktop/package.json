@@ -103,6 +103,10 @@
     "tesseract-ocr-kan",
     "tesseract-ocr-asm"
    ],
+   "fpm": [
+    "--deb-compression-level",
+    "9"
+   ],
    "afterInstall": "resources/after-install.sh",
    "afterRemove": "resources/after-remove.sh"
   },

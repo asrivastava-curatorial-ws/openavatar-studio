@@ -13,6 +13,7 @@ from openavatar import core as studio_core
 from openavatar import project, runners
 from openavatar.api.app import create_app
 from openavatar.api.security import Gate, certificate
+from openavatar.runner import browser
 from openavatar.runner.core import RunnerCore
 from openavatar.runner.library import RunnerPaths
 from openavatar.runner.pairing import Door, identity, proof, stretch
@@ -107,6 +108,33 @@ async def playing(kiosk, file):
 
 
 # ---------------------------------------------------------------- a kiosk by itself
+async def test_in_a_browser_the_set_up_opens_on_the_kiosk_itself_only_without_a_pin(kiosk, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    async with httpx.AsyncClient(base_url=str(kiosk.web.base_url)) as visitor:
+        assert (await visitor.post("/api/login", json={"here": True})).status_code == 401  # the Runner's own window brings a key
+        kiosk.gate.at_home = True
+        assert (await visitor.post("/api/login", json={"here": True})).status_code == 200
+        kiosk.control.desk.autostart = browser.start_with_pc
+        assert (await visitor.put("/api/runner", json={"autostart": True})).status_code == 200
+        entry = tmp_path / "config/autostart/openavatar-runner.desktop"
+        assert "--browser" in entry.read_text()
+        await visitor.put("/api/runner", json={"autostart": False})
+        assert not entry.exists()
+        kiosk.gate.set_pin("246810")
+        visitor.cookies.clear()
+        assert (await visitor.post("/api/login", json={"here": True})).status_code == 401
+
+
+async def test_leaving_the_set_up_ends_the_session(kiosk):
+    kiosk.gate.set_pin("246810")
+    await kiosk.web.post("/api/login", json={"pin": "246810"})
+    assert (await kiosk.web.get("/api/me")).json()["admin"]
+    await kiosk.web.post("/api/runner/do/start", json={})  # from a phone: stays
+    assert (await kiosk.web.get("/api/me")).json()["admin"]
+    await kiosk.web.post("/api/runner/do/start", json={"bye": True})
+    assert not (await kiosk.web.get("/api/me")).json()["admin"] and kiosk.words[-2:] == ["start", "start"]
+
+
 async def test_another_project_takes_over_the_monitors(published, kiosk, tmp_path):
     core, _, file = published
     await playing(kiosk, file)

@@ -58,6 +58,26 @@ def test_everything_arrives_and_is_used(shelf, tmp_path):
     assert seen[-1] == 1.0 and seen == sorted(seen) and not list(p.models.glob(".incoming*"))
 
 
+def test_models_in_the_new_way_of_ollama_travel_in_the_old_one(shelf, tmp_path):
+    """Since 0.40 the name of a model is a link to a blob. An older version of the same model on the other side must give way."""
+    old = shelf.paths.ollama_models / carry.OLD / "library/gemma4/12b"
+    text = old.read_text()
+    blob = shelf.paths.ollama_models / "blobs" / f"sha256-{hashlib.sha256(text.encode()).hexdigest()}"
+    blob.write_text(text)
+    new = shelf.paths.ollama_models / carry.NEW / "library/gemma4/12b"
+    new.parent.mkdir(parents=True)
+    new.symlink_to(f"../../../../blobs/{blob.name}")
+    old.unlink()
+    raw, files = pack(shelf, ["answer-gemma4-12b"])
+    assert files["answer-gemma4-12b"][0][1] == f"ollama/{carry.OLD}/library/gemma4/12b"
+    p, inst = other(tmp_path)
+    before = p.ollama_models / carry.NEW / "library/gemma4/12b"
+    before.parent.mkdir(parents=True)
+    before.symlink_to("../../../../blobs/sha256-gone")
+    assert carry.unpack(io.BytesIO(raw), p, inst.folder) == ["answer-gemma4-12b"]
+    assert (p.ollama_models / carry.OLD / "library/gemma4/12b").read_text() == text and not before.is_symlink()
+
+
 def test_half_a_file_changes_nothing(shelf, tmp_path):
     raw, _ = pack(shelf, ["hear-omnilingual", "answer-gemma4-12b"])
     p, inst = other(tmp_path)

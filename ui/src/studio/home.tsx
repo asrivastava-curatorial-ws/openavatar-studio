@@ -26,7 +26,7 @@ export function Home({ status, refresh }: PageProps) {
       </Card>
       <Card title="Next steps"><div class="list">
         <a href="#/knowledge" class="step"><Icon name="book" /><span class="grow">Add your own PDFs, so that answers fit your museum</span></a><a href="#/avatars" class="step"><Icon name="avatar" /><span class="grow">Give the avatar its look, voice and character</span></a>
-        <a href="#/voices" class="step"><Icon name="voice" /><span class="grow">Clone a voice, with the speaker's permission</span></a><a href="#/questions" class="step"><Icon name="chat" /><span class="grow">Read what visitors asked, and fill the gaps</span></a></div></Card>
+        <a href="#/voices" class="step"><Icon name="voice" /><span class="grow">Clone a voice, with the speaker's permission</span></a><a href="#/questions" class="step"><Icon name="chat" /><span class="grow">Read what visitors asked, and fill the gaps</span></a><a href="#/publish" class="step"><Icon name="up" /><span class="grow">Put it on a kiosk with the small OpenAvatar Runner</span></a></div></Card>
     </div></div></>;
 }
 interface Example { id: string; title: string; about: string; picture: string; languages: string[]; next: [string, string, string][]; avatar: string | null }

@@ -21,6 +21,10 @@ jobs:
           openavatar models list
           timeout 20 openavatar serve --port 8790 --port-fixed > serve.log 2>&1 &
           sleep 12; curl -fsS http://127.0.0.1:8790/api/health; cat serve.log
+          openavatar project new Hall && openavatar project save Hall "$HOME/hall.oav"
+          openavatar-runner open "$HOME/hall.oav"
+          timeout 20 openavatar-runner serve --port 8795 --port-fixed > runner.log 2>&1 &
+          sleep 12; curl -fsS http://127.0.0.1:8795/api/health; cat runner.log
       - name: Draft the release
         run: gh release create "$GITHUB_REF_NAME" release/*.deb release/*.AppImage release/SHA256SUMS --draft --title "OpenAvatar Studio ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
         env: { GH_TOKEN: "${{ github.token }}" }

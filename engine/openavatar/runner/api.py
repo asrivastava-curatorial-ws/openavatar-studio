@@ -49,6 +49,7 @@ class Desk:
         cert, _ = certificate(core.paths.tls)
         self.door = Door(cert)
         self.monitors: list[dict] = []  # told by the kiosk program
+        self.autostart = None  # the kiosk program sees to that itself; in browser mode we do
 
     def free(self) -> dict | None:
         """A monitor on which nothing is shown yet."""
@@ -123,6 +124,8 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
                 await s.client.send({"type": "sound", "sound": core.sound(s.stage.get("id"))})
         if "hours" in new:
             await core.look_at_the_clock()
+        if "autostart" in new and desk.autostart:
+            desk.autostart(site["autostart"])
         control.tell_shell("apply")
         return desk.about()
 

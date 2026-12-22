@@ -83,7 +83,7 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
     @app.post("/api/login")
     async def login(request: Request):
         d = await shared.body(request)
-        if gate.valid_key(d.get("key")) or (d.get("pin") and gate.check_pin(str(d["pin"]), request.client.host if request.client else "?")):
+        if gate.valid_key(d.get("key")) or (d.get("here") and gate.is_home(request)) or (d.get("pin") and gate.check_pin(str(d["pin"]), request.client.host if request.client else "?")):
             return signed_in(JSONResponse({"admin": True}), request)
         raise HTTPException(401, "That PIN is not right." if gate.has_pin else f"Open {name} on the PC it runs on, and set a PIN there first.")
 

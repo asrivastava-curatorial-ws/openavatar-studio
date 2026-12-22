@@ -46,16 +46,20 @@ def _stores(core: Core) -> list[Path]:
     return [core.paths.ollama_models, Path.home() / ".ollama" / "models", Path("/usr/share/ollama/.ollama/models")]
 
 
+NEW, OLD = "manifests-v2/ollama.com", "manifests/registry.ollama.ai"  # since 0.40, Ollama keeps a link to a blob where it used to keep a file; it still reads the old way
+
+
 def _ollama_files(core: Core, name: str) -> list[tuple[Path, str]]:
+    """A model as Ollama has it. It always travels in the old way, which every version can read."""
     base, _, tag = name.partition(":")
     space, _, model = base.rpartition("/")
-    rel = f"manifests/registry.ollama.ai/{space or 'library'}/{model}/{tag or 'latest'}"
-    for store in _stores(core):
+    at = f"{space or 'library'}/{model}/{tag or 'latest'}"
+    for f, store in ((store / way / at, store) for store in _stores(core) for way in (NEW, OLD)):
         try:
-            m = json.loads((store / rel).read_text())
+            m = json.loads(f.read_text())
             blobs = [store / "blobs" / str(x["digest"]).replace(":", "-") for x in (m["config"], *m["layers"])]
             if all(b.is_file() for b in blobs):
-                return [(store / rel, f"ollama/{rel}")] + [(b, f"ollama/blobs/{b.name}") for b in dict.fromkeys(blobs)]
+                return [(f.resolve(), f"ollama/{OLD}/{at}")] + [(b, f"ollama/blobs/{b.name}") for b in dict.fromkeys(blobs)]
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return []
@@ -227,6 +231,8 @@ def unpack(source: BinaryIO, paths: Paths, folder: Callable[[Item], Path], tell:
                 to.parent.mkdir(parents=True, exist_ok=True)
                 if f.parent.name != "blobs" or not to.exists():
                     f.replace(to)
+                if to.is_relative_to(paths.ollama_models / OLD):  # what was there under this name must not win over the one that has just come
+                    (paths.ollama_models / NEW / to.relative_to(paths.ollama_models / OLD)).unlink(missing_ok=True)
         tell(1.0, "Installed")
         return placed
     finally:

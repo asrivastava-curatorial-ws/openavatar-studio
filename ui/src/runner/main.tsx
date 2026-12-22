@@ -25,7 +25,7 @@ function App() {
     void (async () => {
       const said = new URLSearchParams(location.hash.slice(1)), key = said.get("key");
       if (key) { history.replaceState(null, "", `${location.pathname}#${said.get("go") ?? "/overview"}`); await api.post("/api/login", { key }).catch(() => {}); }
-      for (let i = 0; i < 90; i++) { try { setAdmin((await api.get<{ admin: boolean }>("/api/me")).admin); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } }
+      for (let i = 0; i < 90; i++) { try { const me = await api.get<{ admin: boolean; has_pin: boolean }>("/api/me"); setAdmin(me.admin || (local && !me.has_pin && (await api.post("/api/login", { here: true }).then(() => true, () => false)))); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } }
     })();
     return () => removeEventListener("signed-out", out);
   }, []);

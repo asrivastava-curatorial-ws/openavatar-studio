@@ -107,6 +107,8 @@ def cmd_run(a: argparse.Namespace) -> int:
 
     def ready(control) -> None:
         core = control.core
+        control.desk.gate.at_home = True
+        control.desk.autostart = browser.start_with_pc
         screens = [s for s in core.site["screens"] if not s["display"].startswith("link:")] or [{"display": s["id"], "monitor": None, "area": None} for s in core.stages()[:1]]
         for i, x in enumerate(screens):
             if s := core.stage(x["display"]):
@@ -365,7 +367,8 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         line(paths.Paths.ui() is not None, "User interface", str(paths.Paths.ui() or "not built"))
         z = paths.Paths.bundled_bin("zonos3-server")
         line(bool(z) or None, "Cloning voice server", str(z or "not bundled"))
-        line(bool(shutil.which("tesseract")) or None, "Tesseract", "reads scanned PDFs" if shutil.which("tesseract") else "not installed; scanned PDFs cannot be read (sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-kan)")
+        if core.app == "studio":  # the Runner gets documents that were read already
+            line(bool(shutil.which("tesseract")) or None, "Tesseract", "reads scanned PDFs" if shutil.which("tesseract") else "not installed; scanned PDFs cannot be read (sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-kan)")
         r = core.readiness()
         line(bool(core.ollama_url()) or core._existing_ollama["running"], "Ollama", core.ollama.detail or (core.ollama_url() or "not installed"))
         if APP == "runner":
