@@ -1,0 +1,31 @@
+{
+  "name": "openavatar-ui",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.1.0",
+    "@fontsource/noto-sans-devanagari": "^5.1.0",
+    "@fontsource/noto-sans-kannada": "^5.1.0",
+    "@mediapipe/face_mesh": "0.4.1633559619",
+    "@met4citizen/talkinghead": "1.8.2",
+    "@pixiv/three-vrm": "3.6.1",
+    "preact": "^10.24.0 || ^11.0.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.0",
+    "@types/three": "^0.188.0",
+    "typescript": "^5.7.0",
+    "vite": "^7.0.0 || ^8.0.0"
+  },
+  "overrides": {
+    "three": "$three"
+  }
+}

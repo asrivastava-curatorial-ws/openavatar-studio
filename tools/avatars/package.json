@@ -1,0 +1,2 @@
+{"name": "openavatar-avatar-tools", "private": true, "type": "module", "license": "GPL-3.0-or-later",
+ "dependencies": {"@gltf-transform/core": "^4.2.0", "@gltf-transform/extensions": "^4.2.0", "@gltf-transform/functions": "^4.2.0", "sharp": "^0.34.0"}}

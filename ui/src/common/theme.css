@@ -1,0 +1,19 @@
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/noto-sans-devanagari/400.css";
+@import "@fontsource/noto-sans-devanagari/600.css";
+@import "@fontsource/noto-sans-kannada/400.css";
+@import "@fontsource/noto-sans-kannada/600.css";
+
+:root {
+  color-scheme: dark;
+  --bg: #0d1117; --panel: #161b22; --raised: #1c2128; --line: #30363d; --soft: #21262d;
+  --text: #e6edf3; --dim: #9198a1; --faint: #6e7681;
+  --blue: #58a6ff; --blue-deep: #1f6feb; --green: #3fb950; --green-deep: #238636; --amber: #d29922; --red: #f85149; --violet: #a371f7;
+  --font: "JetBrains Mono", "Noto Sans Devanagari", "Noto Sans Kannada", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 400 14px/1.55 var(--font); font-variant-ligatures: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }

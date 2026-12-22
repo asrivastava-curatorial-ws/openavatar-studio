@@ -1,0 +1,67 @@
+{
+ "id": "rao",
+ "name": "Dr Rao",
+ "gender": "M",
+ "about": "Senior engineer in a field jacket",
+ "macro": {
+  "gender": 1.0,
+  "age": 0.78,
+  "muscle": 0.45,
+  "weight": 0.58,
+  "proportions": 0.55,
+  "height": 0.48,
+  "cupsize": 0.5,
+  "firmness": 0.5,
+  "race": {
+   "asian": 0.2,
+   "caucasian": 0.6,
+   "african": 0.2
+  }
+ },
+ "targets": {},
+ "skin": {
+  "from": "old_lightskinned_male_diffuse.png",
+  "to": "old_darkskinned_male_diffuse.png",
+  "mix": 0.46,
+  "tint": [
+   1.08,
+   1.0,
+   0.92
+  ]
+ },
+ "eyebrows": "eyebrow001",
+ "eyelashes": "eyelashes01",
+ "brows": {
+  "dark": [
+   0.3,
+   0.29,
+   0.28
+  ],
+  "light": [
+   0.62,
+   0.61,
+   0.6
+  ]
+ },
+ "hair": {
+  "asset": "short02",
+  "dark": [
+   0.3,
+   0.295,
+   0.29
+  ],
+  "light": [
+   0.93,
+   0.92,
+   0.91
+  ]
+ },
+ "clothes": [
+  {
+   "asset": "male_casualsuit05"
+  },
+  {
+   "asset": "shoes01"
+  }
+ ]
+}

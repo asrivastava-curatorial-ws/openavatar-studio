@@ -1,0 +1,91 @@
+{
+ "id": "meera",
+ "name": "Meera",
+ "gender": "F",
+ "about": "Senior curator in a blue striped shirt",
+ "macro": {
+  "gender": 0.0,
+  "age": 0.62,
+  "muscle": 0.42,
+  "weight": 0.56,
+  "proportions": 0.65,
+  "height": 0.42,
+  "cupsize": 0.5,
+  "firmness": 0.45,
+  "race": {
+   "asian": 0.22,
+   "caucasian": 0.58,
+   "african": 0.2
+  }
+ },
+ "targets": {},
+ "skin": {
+  "from": "middleage_lightskinned_female_diffuse.png",
+  "to": "middleage_darkskinned_female_diffuse.png",
+  "mix": 0.48,
+  "tint": [
+   1.07,
+   1.0,
+   0.93
+  ]
+ },
+ "eyebrows": "eyebrow012",
+ "eyelashes": "eyelashes02",
+ "brows": {
+  "dark": [
+   0.07,
+   0.055,
+   0.05
+  ],
+  "light": [
+   0.14,
+   0.11,
+   0.1
+  ]
+ },
+ "hair": {
+  "asset": "ponytail01",
+  "dark": [
+   0.05,
+   0.043,
+   0.04
+  ],
+  "light": [
+   0.52,
+   0.48,
+   0.46
+  ],
+  "gamma": 1.5
+ },
+ "clothes": [
+  {
+   "asset": "male_casualsuit03",
+   "edit": {
+    "how": "shirt",
+    "swap": [
+     [
+      0.95,
+      [
+       0.2,
+       0.36,
+       0.6
+      ],
+      0.12
+     ],
+     [
+      0.58,
+      [
+       0.1,
+       0.1,
+       0.12
+      ],
+      0.2
+     ]
+    ]
+   }
+  },
+  {
+   "asset": "shoes03"
+  }
+ ]
+}

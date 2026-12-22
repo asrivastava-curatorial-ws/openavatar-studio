@@ -1,0 +1,8 @@
+{
+ "name": "Dr Rao",
+ "kind": "3d",
+ "gender": "M",
+ "about": "Senior engineer in a field jacket",
+ "file": "rao.glb",
+ "license": "CC0-1.0 (made with MakeHuman and MPFB; skeleton and face shapes from TalkingHead, MIT)"
+}

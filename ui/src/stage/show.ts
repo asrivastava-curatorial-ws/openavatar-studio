@@ -1,0 +1,165 @@
+/** Draws the avatar: on a screen, for hologram pyramids and fans, or in a headset. */
+import {
+  ACESFilmicToneMapping, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoToneMapping,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type WebGLRenderTarget,
+} from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { loadAvatar, type Avatar } from "../avatars";
+import type { Look, StageSettings, State } from "../common/protocol";
+
+export interface Voice { now(): { lips: Float32Array | null; loud: number } }
+const FOV = 18;
+
+export class Show {
+  readonly canvas: HTMLCanvasElement;
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
+  avatar: Avatar | null = null;
+  fps = 0;
+  private holder = new Group(); private last = 0; private env: WebGLRenderTarget; private room: Group | null = null; private board: Board | null = null;
+  private look: Look | null = null; private set: StageSettings; private loading = 0; private quality = 1; private slow = 0; private seen = 0; private xrPlace = false; private state: State = "idle";
+  onFrame: (dt: number) => void = () => {};
+
+  constructor(private node: HTMLElement, settings: StageSettings, private voice: Voice) {
+    this.set = settings;
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.canvas = this.renderer.domElement;
+    this.renderer.toneMapping = ACESFilmicToneMapping; this.renderer.outputColorSpace = SRGBColorSpace; this.renderer.setClearColor(0, 0);
+    this.renderer.xr.enabled = true;
+    node.append(this.canvas);
+    const pm = new PMREMGenerator(this.renderer); this.env = pm.fromScene(new RoomEnvironment(), 0.04); pm.dispose();
+    this.scene.environment = this.env.texture;
+    this.light();
+    this.scene.add(this.holder);
+    new ResizeObserver(() => this.resize()).observe(node);
+    this.canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setTimeout(() => location.reload(), 1500); }); // a kiosk must come back by itself
+    this.resize();
+    this.renderer.setAnimationLoop((t) => this.frame(t));
+  }
+
+  private lights: DirectionalLight[] = [];
+  private light(): void {
+    const key = new DirectionalLight(0xfff0df, 2.3), fill = new DirectionalLight(0xcfe0ff, 0.5), rim = new DirectionalLight(0xbcd6ff, 1.8);
+    key.position.set(1.3, 2.6, 2.5); fill.position.set(-2, 1.6, 2); rim.position.set(-1.4, 2.4, -2.2);
+    this.scene.add(key, fill, rim, new HemisphereLight(0xffffff, 0x404858, 0.25)); this.lights = [key, fill, rim];
+    this.scene.environmentIntensity = 0.5;
+  }
+
+  async load(look: Look, energy: number): Promise<void> {
+    const turn = ++this.loading, next = await loadAvatar(look, energy, new Scene(), this.camera, this.node);
+    if (turn !== this.loading) { next.dispose(); return; }
+    this.avatar?.root.removeFromParent(); this.avatar?.dispose();
+    this.avatar = next; this.look = look; this.holder.add(next.root); next.state(this.state);
+    this.renderer.toneMapping = next.flat ? NoToneMapping : ACESFilmicToneMapping;
+    this.place();
+  }
+  apply(settings: StageSettings): void { this.set = settings; this.resize(); }
+  setState(s: State): void { this.state = s; this.avatar?.state(s); }
+
+  private get views(): number { return this.set.layout === "pyramid" || this.set.layout === "sides" ? 4 : 1; }
+  resize(): void {
+    const w = this.node.clientWidth || 1, h = this.node.clientHeight || 1;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * this.quality);
+    this.renderer.setSize(w, h, false);
+    this.place();
+  }
+  /** Point the camera so that the chosen part of the avatar fills the picture. */
+  private place(): void {
+    if (this.renderer.xr.isPresenting) return;
+    const f = this.avatar?.frames[this.look?.framing ?? "upper"] ?? { y: 1.4, h: 0.9 }, w = this.node.clientWidth || 1, h = this.node.clientHeight || 1;
+    this.camera.aspect = this.views === 4 ? 1 : w / h; this.camera.fov = FOV;
+    const s = this.set.scale, narrow = Math.max(1, (this.avatar?.flat ? 0.8 : 0.66) / this.camera.aspect); // tall narrow screens step back a little
+    const dist = (f.h * narrow) / s / 2 / Math.tan((FOV * Math.PI) / 360), [ox, oy] = this.set.offset;
+    this.camera.position.set(-ox * f.h, f.y - oy * f.h, dist); this.camera.rotation.set(0, 0, 0); this.camera.updateProjectionMatrix();
+  }
+
+  private frame(ms: number): void {
+    const dt = Math.min(0.25, this.last ? (ms - this.last) / 1000 : 0.016); this.last = ms;
+    const v = this.voice.now();
+    this.onFrame(dt);
+    const xr = this.renderer.xr.isPresenting;
+    if (xr) this.inHeadset(dt);
+    this.avatar?.update(dt, v.lips, v.loud);
+    if (xr || this.views === 1) { this.renderer.setScissorTest(false); if (!xr) this.renderer.setViewport(0, 0, this.node.clientWidth, this.node.clientHeight); this.renderer.render(this.scene, this.camera); }
+    else this.four();
+    this.adapt(dt);
+  }
+
+  /** Four pictures around the middle, for a pyramid of acrylic glass. "sides" shows the avatar from its real left, back and right. */
+  private four(): void {
+    const w = this.node.clientWidth, h = this.node.clientHeight, size = Math.min(w, h), gap = this.set.gap * size, a = (size - gap) / 2, r = this.renderer, cx = w / 2, cy = h / 2;
+    r.setScissorTest(false); r.setViewport(0, 0, w, h); r.clear();
+    r.setScissorTest(true);
+    const at: [number, number, number][] = [[cx - a / 2, cy - gap / 2 - a, 0], [cx + gap / 2, cy - a / 2, 1], [cx - a / 2, cy + gap / 2, 2], [cx - gap / 2 - a, cy - a / 2, 3]]; // bottom, right, top, left
+    r.autoClear = false;
+    for (const [x, y, k] of at) {
+      this.camera.rotation.z = Math.PI - (k * Math.PI) / 2 - (this.set.rotate === 180 ? Math.PI : 0); // heads point outwards, or inwards when turned
+      if (this.set.layout === "sides" && this.avatar && !this.avatar.flat) this.holder.rotation.y = ((this.set.flip ? k : -k) * Math.PI) / 2;
+      r.setViewport(x, y, a, a); r.setScissor(x, y, a, a); r.render(this.scene, this.camera);
+    }
+    r.autoClear = true; this.holder.rotation.y = 0; this.camera.rotation.z = 0;
+  }
+
+  /** Slower PCs get fewer pixels rather than a jerky picture. */
+  private adapt(dt: number): void {
+    this.fps = this.fps ? this.fps * 0.95 + (1 / Math.max(dt, 0.001)) * 0.05 : 60;
+    if (this.renderer.xr.isPresenting || document.hidden || (this.seen += dt) < 4) return;
+    if (this.fps < 24 && this.quality > 0.5) { if ((this.slow += dt) > 2.5) { this.quality = Math.max(0.5, this.quality - 0.2); this.slow = 0; this.resize(); } } else this.slow = 0;
+  }
+
+  // ---------------------------------------------------------------- headset
+  async enterHeadset(mode: "immersive-vr" | "immersive-ar", onSelect: (down: boolean) => void, onEnd: () => void): Promise<void> {
+    const session = await navigator.xr!.requestSession(mode, { requiredFeatures: ["local-floor"], optionalFeatures: ["hand-tracking"] });
+    this.renderer.xr.setReferenceSpaceType("local-floor");
+    if (mode === "immersive-vr") { this.room = gallery(this.set.accent); this.scene.add(this.room); this.scene.background = new Color("#0b1017"); }
+    this.board = new Board(); this.scene.add(this.board.mesh);
+    this.xrPlace = true;
+    session.addEventListener("selectstart", () => onSelect(true)); session.addEventListener("selectend", () => onSelect(false));
+    session.addEventListener("end", () => {
+      this.room?.removeFromParent(); this.board?.mesh.removeFromParent(); this.room = this.board = null; this.scene.background = null;
+      this.holder.position.set(0, 0, 0); this.holder.rotation.set(0, 0, 0); this.avatar?.look(null); this.resize(); onEnd();
+    });
+    await this.renderer.xr.setSession(session);
+  }
+  private inHeadset(dt: number): void {
+    const eye = this.renderer.xr.getCamera().getWorldPosition(new Vector3());
+    if (this.xrPlace && eye.lengthSq() > 0) { // stand in front of the visitor, a conversation's distance away
+      this.xrPlace = false; const f = new Vector3(0, 0, -1).applyQuaternion(this.renderer.xr.getCamera().quaternion).setY(0).normalize();
+      this.holder.position.set(eye.x + f.x * 1.45, 0, eye.z + f.z * 1.45); this.holder.rotation.y = Math.atan2(-f.x, -f.z); this.room?.position.set(this.holder.position.x, 0, this.holder.position.z);
+    }
+    const d = eye.clone().sub(this.holder.position), want = Math.atan2(d.x, d.z); let turn = want - this.holder.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (this.avatar?.flat || Math.abs(turn) > 0.55) this.holder.rotation.y += turn * (1 - Math.exp(-dt / (this.avatar?.flat ? 0.1 : 0.7))); // turn the whole body when the visitor walks around
+    this.avatar?.look(this.avatar.flat ? null : eye);
+    if (this.board) { const s = this.holder.rotation.y; this.board.mesh.position.set(this.holder.position.x + Math.cos(s) * 0.78, 1.42, this.holder.position.z - Math.sin(s) * 0.78); this.board.mesh.lookAt(eye.x, 1.42, eye.z); }
+  }
+  /** Captions beside the avatar, readable in the headset. */
+  caption(question: string, answer: string, hint: string): void { this.board?.write(question, answer, hint, this.set.accent); }
+
+  dispose(): void { this.renderer.setAnimationLoop(null); this.avatar?.dispose(); this.env.dispose(); this.renderer.dispose(); this.canvas.remove(); void this.lights; }
+}
+
+class Board {
+  readonly mesh: Mesh; private c = document.createElement("canvas"); private tex: CanvasTexture; private last = "";
+  constructor() { this.c.width = 1024; this.c.height = 768; this.tex = new CanvasTexture(this.c); this.tex.colorSpace = SRGBColorSpace; this.mesh = new Mesh(new PlaneGeometry(0.8, 0.6), new MeshBasicMaterial({ map: this.tex, transparent: true, toneMapped: false })); this.write("", "", "", "#58a6ff"); }
+  write(q: string, a: string, hint: string, accent: string): void {
+    const key = q + "|" + a + "|" + hint; if (key === this.last) return; this.last = key;
+    const g = this.c.getContext("2d")!; g.clearRect(0, 0, 1024, 768);
+    if (!q && !a && !hint) { this.tex.needsUpdate = true; return; }
+    g.fillStyle = "rgba(13,17,23,.88)"; g.beginPath(); g.roundRect(8, 8, 1008, 752, 44); g.fill(); g.strokeStyle = accent; g.lineWidth = 3; g.stroke();
+    let y = 92; const font = '"Noto Sans Kannada","Noto Sans Devanagari","JetBrains Mono",sans-serif';
+    const put = (t: string, size: number, col: string, max: number) => { g.font = `${size}px ${font}`; g.fillStyle = col; let line = "", n = 0; for (const w of t.split(" ")) { if (g.measureText(line + w).width > 900 && line) { if (++n > max) return; g.fillText(line, 60, y); y += size * 1.45; line = ""; } line += w + " "; } if (line.trim()) { g.fillText(line, 60, y); y += size * 1.45; } };
+    if (q) { put(q, 38, "#8b949e", 3); y += 22; }
+    put(a || hint, 48, a ? "#e6edf3" : "#8b949e", 9);
+    this.tex.needsUpdate = true;
+  }
+}
+
+/** A quiet round gallery for virtual reality. */
+function gallery(accent: string): Group {
+  const g = new Group(), floor = new Mesh(new CircleGeometry(6, 64), new MeshStandardMaterial({ color: "#161c26", roughness: 0.85, metalness: 0.05 })); floor.rotation.x = -Math.PI / 2; g.add(floor);
+  for (const [a, b, o] of [[0.62, 0.65, 0.9], [2.9, 2.92, 0.35], [5.9, 5.96, 0.5]] as const) { const r = new Mesh(new RingGeometry(a, b, 96), new MeshBasicMaterial({ color: accent, transparent: true, opacity: o })); r.rotation.x = -Math.PI / 2; r.position.y = 0.004; g.add(r); }
+  const wall = new MeshStandardMaterial({ color: "#1b2431", roughness: 0.95 });
+  for (let i = 0; i < 12; i++) { const p = new Mesh(new PlaneGeometry(1.7, 3.2), wall), a = (i / 12) * Math.PI * 2; p.position.set(Math.sin(a) * 6, 1.6, Math.cos(a) * 6); p.lookAt(0, 1.6, 0); g.add(p); const s = new Mesh(new PlaneGeometry(0.02, 3.2), new MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.35 })); s.position.set(Math.sin(a + 0.26) * 5.97, 1.6, Math.cos(a + 0.26) * 5.97); s.lookAt(0, 1.6, 0); g.add(s); }
+  return g;
+}
