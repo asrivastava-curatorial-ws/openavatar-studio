@@ -20,7 +20,7 @@ import httpx
 import numpy as np
 
 from . import __version__, languages
-from .audio import dsp
+from .audio import dsp, restore
 from .db import Database, new_id
 from .dialogue import desk, guard, manners
 from .dialogue.segment import split
@@ -493,8 +493,33 @@ class Core:
         self.db.run("UPDATE stages SET token=? WHERE id=?", (secrets.token_urlsafe(18), sid))
 
     # ---------------------------------------------------------------- cloned voices
-    def save_clone(self, name: str, language: str, transcript: str, raw: bytes, consent: dict) -> dict:
+    def keep_recording(self, raw: bytes) -> dict:
+        """An existing recording, kept for a day while the curator picks a piece of it and tries the cleaning."""
         audio, rate = dsp.read_wav(raw)
+        if audio.size < rate:
+            raise ValueError("This recording is shorter than a second.")
+        folder = self.paths.cache / "recordings"
+        folder.mkdir(parents=True, exist_ok=True)
+        for f in folder.glob("*.wav"):
+            if f.stat().st_mtime < time.time() - 86400:
+                f.unlink(missing_ok=True)
+        rid = new_id()
+        atomic_write(folder / f"{rid}.wav", dsp.write_wav(audio, rate), 0o600)
+        n = max(1, audio.size // 400)
+        return {"id": rid, **restore.describe(audio, rate), "wave": [round(float(v), 3) for v in np.abs(audio[: audio.size // n * n]).reshape(-1, n).max(1)]}
+
+    def recording(self, rid: str, start: float, end: float, amount: float) -> tuple[np.ndarray, int]:
+        f = self.paths.cache / "recordings" / f"{rid}.wav"
+        if not rid.isalnum() or not f.is_file():
+            raise ValueError("This recording is no longer here. Choose the file again.")
+        audio, rate = dsp.read_wav(f.read_bytes())
+        return restore.piece(audio, rate, start, min(end, start + 30), amount), rate
+
+    def forget_recording(self, rid: str) -> None:
+        if rid.isalnum():
+            (self.paths.cache / "recordings" / f"{rid}.wav").unlink(missing_ok=True)
+
+    def save_clone(self, name: str, language: str, transcript: str, audio: np.ndarray, rate: int, consent: dict) -> dict:
         audio = dsp.trim_silence(audio, rate)[: rate * 30]
         report = dsp.describe_recording(audio, rate)
         if report["seconds"] < 3:

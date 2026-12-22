@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
 from .. import characters, languages, paths
+from ..audio import dsp
 from ..core import AVATAR, DEFAULTS, SERVICES, Core, check_avatar
 from ..dialogue import gestures, guard, manners
 from ..knowledge.parse import ParseError
@@ -254,7 +255,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
                         characters.check_file(new, raw)
                         (core.paths.assets / new).write_bytes(raw)
                         renamed[f"{m[1]}.{m[2]}"] = new
-                cols = []
+                cols, own = [], {}
                 for cid in dict.fromkeys(i.filename.split("/")[1] for i in z.infolist() if i.filename.startswith("knowledge/") and i.filename.count("/") >= 2):
                     c = json.loads(z.read(f"knowledge/{cid}/collection.json"))
                     nid = k.create_collection(str(c.get("name", "Imported")), str(c.get("description", "")))
@@ -264,7 +265,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
                     for i in z.infolist():
                         if re.fullmatch(rf"knowledge/{re.escape(cid)}/\w+/[^/]+", i.filename):
                             try:
-                                k.add_document(nid, i.filename.rsplit("/", 1)[1], z.read(i))
+                                own[i.filename.split("/")[2]] = k.add_document(nid, i.filename.rsplit("/", 1)[1], z.read(i))
                             except ParseError:
                                 continue
                 text = json.dumps(meta)
@@ -273,6 +274,8 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
                 meta = json.loads(text)
                 who = meta.pop("_who", None)
                 meta.setdefault("answers", {})["knowledge"] = cols
+                if isinstance(who_is := meta.get("portrays"), dict):  # the books this person wrote have new numbers now
+                    who_is["own"] = [own[x] for x in who_is.get("own") or [] if x in own]
                 a = core.avatar(core.save_avatar(None, meta))
                 model = a["look"].get("model", "")
                 if re.fullmatch(r"asset:[\w\-]+\.(glb|vrm)", model):
@@ -339,17 +342,70 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         return {"voices": [{"id": v.id, "name": v.name, "gender": v.gender, "languages": v.languages, "engine": v.engine} for v in core.tts.voices()], "clones": core.clones(),
                 "cloning": {c: core.tts.clone_engine(c) for c in languages.LANGUAGES}}
 
-    @r.post("/voices/clone")
-    async def clone(file: UploadFile = File(...), name: str = Form(...), language: str = Form(...), transcript: str = Form(""), speaker: str = Form(...),
-                    agreed: str = Form(...), purpose: str = Form(""), statement: str = Form("")):
-        if agreed != "yes" or not speaker.strip():
-            raise HTTPException(400, "A voice can only be copied with the speaker's permission. Fill in their name and tick the box.")
+    @r.post("/voices/recordings")
+    async def add_recording(file: UploadFile = File(...)):
+        """An existing recording, perhaps an old one: how good it is, and where its clearest part lies."""
         raw = await take(file, 60 * MB)
-        consent = {"speaker": speaker.strip()[:120], "purpose": purpose.strip()[:300], "statement": statement.strip()[:600], "date": time.strftime("%Y-%m-%d"), "agreed": True}
         try:
-            return await asyncio.to_thread(core.save_clone, name.strip()[:60] or speaker.strip()[:60], languages.get(language).code, transcript, raw, consent)
+            return await asyncio.to_thread(core.keep_recording, raw)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
+
+    async def chosen(d: dict, rid: str) -> tuple:
+        try:
+            return await asyncio.to_thread(core.recording, rid, float(d.get("start") or 0), float(d.get("end") or 20), float(d.get("amount") or 0))
+        except (TypeError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+
+    @r.post("/voices/recordings/{rid}/sound")
+    async def recording_sound(rid: str, request: Request):
+        """Listen to the chosen part, cleaned or as it is."""
+        audio, rate = await chosen(await body(request), rid)
+        return Response(dsp.write_wav(dsp.match_loudness(audio, -20), rate), media_type="audio/wav")
+
+    @r.post("/voices/recordings/{rid}/text")
+    async def recording_text(rid: str, request: Request):
+        """What is said in the chosen part, written down for the curator to correct."""
+        d = await body(request)
+        lang = languages.get(str(d.get("lang", "en"))).code
+        audio, rate = await chosen(d, rid)
+
+        def hear() -> str:
+            e = core.stt.engine(lang)
+            if not e:
+                raise HTTPException(409, f"Listening in {languages.get(lang).name} is not installed. Type what is said.")
+            st = e.stream(lang)
+            y = dsp.resample(dsp.match_loudness(audio, -20), rate, 16000)
+            for i in range(0, y.size, 1600):
+                st.feed(y[i : i + 1600])
+            return st.text(final=True)
+
+        return {"text": await asyncio.get_running_loop().run_in_executor(core.hear_pool, hear)}
+
+    @r.post("/voices/clone")
+    async def clone(file: UploadFile | None = File(None), recording: str = Form(""), start: float = Form(0), end: float = Form(20), amount: float = Form(0),
+                    name: str = Form(...), language: str = Form(...), transcript: str = Form(""), speaker: str = Form(...), agreed: str = Form(...),
+                    purpose: str = Form(""), statement: str = Form(""), given_by: str = Form(""), reference: str = Form("")):
+        """`given_by`: for a speaker who has died, the family, trust or archive that allowed the use of the voice."""
+        if agreed != "yes" or not speaker.strip():
+            raise HTTPException(400, "A voice can only be copied with permission. Fill in the speaker's name and tick the box.")
+        consent = {"speaker": speaker.strip()[:120], "purpose": purpose.strip()[:300], "statement": statement.strip()[:600], "date": time.strftime("%Y-%m-%d"), "agreed": True,
+                   **({"given_by": given_by.strip()[:200], "reference": reference.strip()[:200]} if given_by.strip() else {})}
+        if recording:
+            audio, rate = await chosen({"start": start, "end": end, "amount": amount}, recording)
+        elif file:
+            try:
+                audio, rate = await asyncio.to_thread(dsp.read_wav, await take(file, 60 * MB))
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from e
+        else:
+            raise HTTPException(400, "There is no recording.")
+        try:
+            done = await asyncio.to_thread(core.save_clone, name.strip()[:60] or speaker.strip()[:60], languages.get(language).code, transcript, audio, rate, consent)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        core.forget_recording(recording)
+        return done
 
     @r.delete("/voices/{vid}")
     async def delete_voice(vid: str):
@@ -374,9 +430,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
             raise HTTPException(409, str(e)) from e
         head = {"type": "speech", "turn": "", "id": 0, "text": text, "lang": lang, "ms": u.ms, "rate": OUT_RATE, "lips": u.lips, "voice": u.voice, "made_ms": round(u.made_in * 1000),
                 "cues": gestures.plan(text, u.ms, True, True, float(d.get("energy", 0.7)))}
-        from ..audio.dsp import float_to_pcm16
-
-        return Response(pack(head, float_to_pcm16(u.audio)), media_type="application/octet-stream")
+        return Response(pack(head, dsp.float_to_pcm16(u.audio)), media_type="application/octet-stream")
 
     # ------------------------------------------------------------ knowledge
     @r.get("/collections")
