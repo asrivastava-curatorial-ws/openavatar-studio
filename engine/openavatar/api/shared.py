@@ -208,7 +208,8 @@ def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
     async def shelf():
         hw = hardware.profile()
         await core.installer.refresh_ollama()
-        return {"items": [{**i.public(), **core.installer.status(i.id)} for i in catalog.ITEMS], "recommended": catalog.recommend(hw["gpu_gb"], hw["ram_gb"]),
+        items, recommended = core.shelf()
+        return {"items": [{**catalog.BY_ID[i].public(), **core.installer.status(i)} for i in items], "recommended": recommended,
                 "hardware": hw, "free_gb": paths.free_gb(core.paths.models), "folder": str(core.paths.models), "ollama_ready": bool(core.ollama_binary()) or core.settings["ollama"]["mode"] == "existing"}
 
     @r.post("/catalog/{iid}/install")

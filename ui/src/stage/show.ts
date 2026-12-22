@@ -6,6 +6,7 @@ import {
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadAvatar, type Avatar } from "../avatars";
 import type { Look, StageSettings, State } from "../common/protocol";
+import { Eyes } from "./eyes";
 
 export interface Voice { now(): { lips: Float32Array | null; loud: number } }
 const FOV = 18;
@@ -18,7 +19,7 @@ export class Show {
   avatar: Avatar | null = null;
   fps = 0;
   private holder = new Group(); private last = 0; private env: WebGLRenderTarget; private room: Group | null = null; private board: Board | null = null;
-  private look: Look | null = null; private set: StageSettings; private loading = 0; private quality = 1; private slow = 0; private seen = 0; private xrPlace = false; private state: State = "idle";
+  private look: Look | null = null; private set: StageSettings; private loading = 0; private quality = 1; private slow = 0; private seen = 0; private xrPlace = false; private state: State = "idle"; private eyes = new Eyes(); private card: TestCard | null = null; private far = 3;
   onFrame: (dt: number) => void = () => {};
 
   constructor(private node: HTMLElement, settings: StageSettings, private voice: Voice) {
@@ -55,7 +56,17 @@ export class Show {
     this.place();
   }
   apply(settings: StageSettings): void { this.set = settings; this.resize(); }
-  setState(s: State): void { this.state = s; this.avatar?.state(s); }
+  setState(s: State): void {
+    this.state = s;
+    if (s === "asleep") { this.renderer.setScissorTest(false); this.renderer.clear(); } else this.avatar?.state(s);
+  }
+  /** Lines and letters instead of the avatar, for setting up holograms and projectors. */
+  test(on: boolean): void {
+    if (on === !!this.card) return;
+    if (this.card) { this.scene.remove(this.card.group); this.card.dispose(); this.card = null; } else { this.card = new TestCard(); this.scene.add(this.card.group); }
+    this.holder.visible = !on; if (this.board) this.board.mesh.visible = !on;
+    this.place();
+  }
 
   private get views(): number { return this.set.layout === "pyramid" || this.set.layout === "sides" ? 4 : 1; }
   resize(): void {
@@ -67,21 +78,30 @@ export class Show {
   /** Point the camera so that the chosen part of the avatar fills the picture. */
   private place(): void {
     if (this.renderer.xr.isPresenting) return;
-    const f = this.avatar?.frames[this.look?.framing ?? "upper"] ?? { y: 1.4, h: 0.9 }, w = this.node.clientWidth || 1, h = this.node.clientHeight || 1;
+    const f = this.avatar?.frames[this.look?.framing ?? "upper"] ?? { y: 1.4, h: 0.9 }, w = this.node.clientWidth || 1, h = this.node.clientHeight || 1, solid = this.set.layout === "stereo";
     this.camera.aspect = this.views === 4 ? 1 : w / h; this.camera.fov = FOV;
-    const s = this.set.scale, narrow = Math.max(1, (this.avatar?.flat ? 0.8 : 0.66) / this.camera.aspect); // tall narrow screens step back a little
+    const wide = solid && this.set.stereo === "sbs-full" ? this.camera.aspect / 2 : this.camera.aspect; // what one eye sees
+    const s = this.set.scale, narrow = Math.max(1, (this.avatar?.flat ? 0.8 : 0.66) / wide); // tall narrow screens step back a little
     const dist = (f.h * narrow) / s / 2 / Math.tan((FOV * Math.PI) / 360), [ox, oy] = this.set.offset;
-    this.camera.position.set(-ox * f.h, f.y - oy * f.h, dist); this.camera.rotation.set(0, 0, 0); this.camera.updateProjectionMatrix();
+    this.camera.position.set(-ox * f.h, f.y - oy * f.h, dist); this.camera.rotation.set(0, 0, 0); this.camera.updateProjectionMatrix(); this.far = dist;
+    const high = 2 * dist * Math.tan((FOV * Math.PI) / 360), across = high * wide; // the picture at the avatar's distance, in metres
+    this.card?.fit(this.camera.position.x, this.camera.position.y, across, high, this.views === 4);
+    // a 3D picture has no ordinary captions, so they stand in the scene, a hand's breadth in front of the avatar
+    if (solid && !this.board) { this.board = new Board(1536, 300); this.scene.add(this.board.mesh); this.board.mesh.visible = !this.card; } else if (!solid && this.board) this.unboard();
+    if (solid && this.board) { const near = (dist - 0.18) / dist, bw = Math.min(across * 0.92, high * 1.5) * near; this.board.mesh.scale.setScalar(bw); this.board.mesh.position.set(this.camera.position.x, this.camera.position.y - (high / 2) * near + (bw * 300) / 1536 / 2 + high * 0.03, 0.18); this.board.mesh.rotation.set(0, 0, 0); }
   }
+  private unboard(): void { this.board?.mesh.removeFromParent(); this.board = null; }
 
   private frame(ms: number): void {
     const dt = Math.min(0.25, this.last ? (ms - this.last) / 1000 : 0.016); this.last = ms;
+    if (this.state === "asleep") return; // nothing to see, nothing to compute
     const v = this.voice.now();
     this.onFrame(dt);
     const xr = this.renderer.xr.isPresenting;
     if (xr) this.inHeadset(dt);
     this.avatar?.update(dt, v.lips, v.loud);
-    if (xr || this.views === 1) { this.renderer.setScissorTest(false); if (!xr) this.renderer.setViewport(0, 0, this.node.clientWidth, this.node.clientHeight); this.renderer.render(this.scene, this.camera); }
+    if (!xr && this.set.layout === "stereo") this.eyes.draw(this.renderer, this.scene, this.camera, this.set, this.node.clientWidth, this.node.clientHeight, this.far);
+    else if (xr || this.views === 1) { this.renderer.setScissorTest(false); if (!xr) this.renderer.setViewport(0, 0, this.node.clientWidth, this.node.clientHeight); this.renderer.render(this.scene, this.camera); }
     else this.four();
     this.adapt(dt);
   }
@@ -124,11 +144,11 @@ export class Show {
     const session = await navigator.xr!.requestSession(mode, { requiredFeatures: ["local-floor"], optionalFeatures: ["hand-tracking"] });
     this.renderer.xr.setReferenceSpaceType("local-floor");
     if (mode === "immersive-vr") { this.room = gallery(this.set.accent); this.scene.add(this.room); this.scene.background = new Color("#0b1017"); }
-    this.board = new Board(); this.scene.add(this.board.mesh);
+    this.unboard(); this.board = new Board(1024, 768, 0.8); this.scene.add(this.board.mesh);
     this.xrPlace = true;
     session.addEventListener("selectstart", () => onSelect(true)); session.addEventListener("selectend", () => onSelect(false));
     session.addEventListener("end", () => {
-      this.room?.removeFromParent(); this.board?.mesh.removeFromParent(); this.room = this.board = null; this.scene.background = null;
+      this.room?.removeFromParent(); this.unboard(); this.room = null; this.scene.background = null;
       this.holder.position.set(0, 0, 0); this.holder.rotation.set(0, 0, 0); this.avatar?.look(null); this.resize(); onEnd();
     });
     await this.renderer.xr.setSession(session);
@@ -159,20 +179,54 @@ export class Show {
   dispose(): void { this.renderer.setAnimationLoop(null); this.avatar?.dispose(); this.env.dispose(); this.renderer.dispose(); this.canvas.remove(); void this.lights; }
 }
 
+const FONT = '"Noto Sans Kannada","Noto Sans Bengali","Noto Sans Devanagari","JetBrains Mono",sans-serif';
 class Board {
   readonly mesh: Mesh; private c = document.createElement("canvas"); private tex: CanvasTexture; private last = "";
-  constructor() { this.c.width = 1024; this.c.height = 768; this.tex = new CanvasTexture(this.c); this.tex.colorSpace = SRGBColorSpace; this.mesh = new Mesh(new PlaneGeometry(0.8, 0.6), new MeshBasicMaterial({ map: this.tex, transparent: true, toneMapped: false })); this.write("", "", "", "#58a6ff"); }
+  constructor(private w: number, private h: number, size = 1) { this.c.width = w; this.c.height = h; this.tex = new CanvasTexture(this.c); this.tex.colorSpace = SRGBColorSpace; this.mesh = new Mesh(new PlaneGeometry(size, (size * h) / w), new MeshBasicMaterial({ map: this.tex, transparent: true, toneMapped: false, depthWrite: false })); this.mesh.renderOrder = 9; this.write("", "", "", "#58a6ff"); }
   write(q: string, a: string, hint: string, accent: string): void {
     const key = q + "|" + a + "|" + hint; if (key === this.last) return; this.last = key;
-    const g = this.c.getContext("2d")!; g.clearRect(0, 0, 1024, 768);
+    const g = this.c.getContext("2d")!, { w, h } = this; g.clearRect(0, 0, w, h);
     if (!q && !a && !hint) { this.tex.needsUpdate = true; return; }
+    if (h < 500) { this.strip(g, a || q || hint, !!(a || q)); this.tex.needsUpdate = true; return; }
     g.fillStyle = "rgba(13,17,23,.88)"; g.beginPath(); g.roundRect(8, 8, 1008, 752, 44); g.fill(); g.strokeStyle = accent; g.lineWidth = 3; g.stroke();
-    let y = 92; const font = '"Noto Sans Kannada","Noto Sans Bengali","Noto Sans Devanagari","JetBrains Mono",sans-serif';
+    let y = 92; const font = FONT;
     const put = (t: string, size: number, col: string, max: number) => { g.font = `${size}px ${font}`; g.fillStyle = col; let line = "", n = 0; for (const w of t.split(" ")) { if (g.measureText(line + w).width > 900 && line) { if (++n > max) return; g.fillText(line, 60, y); y += size * 1.45; line = ""; } line += w + " "; } if (line.trim()) { g.fillText(line, 60, y); y += size * 1.45; } };
     if (q) { put(q, 38, "#8b949e", 3); y += 22; }
     put(a || hint, 48, a ? "#e6edf3" : "#8b949e", 9);
     this.tex.needsUpdate = true;
   }
+  /** Up to three centred lines, the newest words if there are more. */
+  private strip(g: CanvasRenderingContext2D, text: string, bright: boolean): void {
+    const { w, h } = this, size = 62, lines: string[] = []; let line = ""; g.font = `600 ${size}px ${FONT}`;
+    for (const x of text.split(" ")) { if (line && g.measureText(line + x).width > w - 110) { lines.push(line.trim()); line = ""; } line += x + " "; }
+    if (line.trim()) lines.push(line.trim());
+    const show = lines.slice(-3), top = h / 2 - ((show.length - 1) * size * 1.35) / 2; g.textAlign = "center"; g.textBaseline = "middle";
+    const wide = Math.max(...show.map((l) => g.measureText(l).width)) + 90, high = show.length * size * 1.35 + 34;
+    g.fillStyle = "rgba(13,17,23,.72)"; g.beginPath(); g.roundRect((w - wide) / 2, (h - high) / 2, wide, high, 34); g.fill();
+    g.fillStyle = bright ? "#ffffff" : "#b9c4d0"; show.forEach((l, i) => g.fillText(l, w / 2, top + i * size * 1.35));
+  }
+}
+
+/** What an installer needs to see: where the picture ends, what is up, whether it is mirrored, and which eye sees which picture. */
+class TestCard {
+  readonly group = new Group(); private faces: Mesh[] = [];
+  constructor() { for (const [layer, eye] of [[0, ""], [1, "LEFT EYE"], [2, "RIGHT EYE"]] as const) { const m = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ toneMapped: false, transparent: layer > 0 })); m.layers.set(layer); m.renderOrder = layer ? 2 : 1; m.name = eye; this.faces.push(m); this.group.add(m); } }
+  fit(x: number, y: number, w: number, h: number, wedge: boolean): void {
+    this.group.position.set(x, y, 0); this.group.scale.set(w, h, 1);
+    this.faces.forEach((m, i) => { const t = new CanvasTexture(i ? this.eye(m.name, w / h) : this.lines(w / h, wedge)), old = m.material as MeshBasicMaterial; t.colorSpace = SRGBColorSpace; old.map?.dispose(); old.map = t; old.needsUpdate = true; });
+  }
+  private sheet(ratio: number): [HTMLCanvasElement, CanvasRenderingContext2D, number, number] { const c = document.createElement("canvas"), h = ratio > 1 ? 1080 : Math.round(1080 / Math.max(ratio, 0.4)), w = Math.round(h * ratio); c.width = w; c.height = h; const g = c.getContext("2d")!; g.textAlign = "center"; g.textBaseline = "middle"; return [c, g, w, h]; }
+  private lines(ratio: number, wedge: boolean): HTMLCanvasElement {
+    const [c, g, w, h] = this.sheet(ratio), m = Math.min(w, h), line = (...p: number[]) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+    g.strokeStyle = "#30465f"; g.lineWidth = 2; for (let i = 1; i < 16; i++) line((w / 16) * i, 0, (w / 16) * i, h); for (let i = 1; i < 9; i++) line(0, (h / 9) * i, w, (h / 9) * i);
+    g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); g.lineWidth = 4; line(0, 0, w, h); line(w, 0, 0, h); line(w / 2, 0, w / 2, h); line(0, h / 2, w, h / 2);
+    g.strokeStyle = "#58a6ff"; g.beginPath(); g.arc(w / 2, h / 2, m * 0.3, 0, 7); g.stroke();
+    const say = (t: string, x: number, y: number, size: number, col = "#ffffff") => { g.font = `700 ${size}px "JetBrains Mono", monospace`; const l = g.measureText(t).width; g.fillStyle = "#000"; g.fillRect(x - l / 2 - 14, y - size * 0.7, l + 28, size * 1.4); g.fillStyle = col; g.fillText(t, x, y); };
+    say("▲ TOP", w / 2, h * 0.1, m * 0.075); say("ABC 123", w / 2, h / 2, m * 0.11, "#3fb950"); if (!wedge) { say("LEFT", w * 0.1, h / 2, m * 0.045); say("RIGHT", w * 0.9, h / 2, m * 0.045); }
+    return c;
+  }
+  private eye(name: string, ratio: number): HTMLCanvasElement { const [c, g, w, h] = this.sheet(ratio); g.font = `700 ${Math.min(w, h) * 0.07}px "JetBrains Mono", monospace`; g.fillStyle = name[0] === "L" ? "#d29922" : "#a371f7"; g.fillText(name, w * (name[0] === "L" ? 0.28 : 0.72), h * 0.74); return c; }
+  dispose(): void { for (const m of this.faces) { (m.material as MeshBasicMaterial).map?.dispose(); (m.material as MeshBasicMaterial).dispose(); m.geometry.dispose(); } }
 }
 
 /** A quiet round gallery for virtual reality. */

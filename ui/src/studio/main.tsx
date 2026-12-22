@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import "../common/theme.css";
-import "./studio.css";
+import "../common/pages.css";
 import { api, type Status } from "../common/api";
 import { Bar, Button, Icon, NoteProvider, Text, useLoad } from "../common/ui";
 import { Avatars } from "./avatars";
@@ -9,12 +9,13 @@ import { Displays } from "./displays";
 import { Engines } from "./engines";
 import { Home } from "./home";
 import { Knowledge } from "./knowledge";
+import { Publish } from "./publish";
 import { Questions } from "./questions";
 import { Settings } from "./settings";
 import { Voices } from "./voices";
 import { Welcome } from "./welcome";
 
-const PAGES = [["home", "Home", "home"], ["avatars", "Avatars", "avatar"], ["voices", "Voices", "voice"], ["knowledge", "Knowledge", "book"], ["displays", "Displays", "screen"], ["questions", "Questions", "chat"], ["engines", "Engines", "engine"], ["settings", "Settings", "gear"]] as const;
+const PAGES = [["home", "Home", "home"], ["avatars", "Avatars", "avatar"], ["voices", "Voices", "voice"], ["knowledge", "Knowledge", "book"], ["displays", "Displays", "screen"], ["publish", "Publish", "up"], ["questions", "Questions", "chat"], ["engines", "Engines", "engine"], ["settings", "Settings", "gear"]] as const;
 export interface PageProps { status: Status; refresh: () => Promise<void>; path: string[] }
 
 function useRoute(): string[] {
@@ -63,7 +64,7 @@ function Shell() {
     <nav class="side" aria-label="Pages"><div class="brand"><img src="/icon.svg" alt="" /><span>OpenAvatar<br />Studio</span></div>
       {PAGES.map(([id, title, icon]) => <a key={id} href={`#/${id}`} class={page === id ? "on" : ""} aria-current={page === id ? "page" : undefined}><Icon name={icon} />{title}{id === "questions" && open && open.length > 0 && <em title="Waiting for an answer from you">{open.length}</em>}</a>)}
       <footer><p>{status.busy || (status.answering.ready ? "Ready" : "Not set up yet")}</p><p>Version {status.version}</p></footer></nav>
-    <main key={page}><div class="page">{{ home: <Home {...props} />, avatars: <Avatars {...props} />, voices: <Voices {...props} />, knowledge: <Knowledge {...props} />, displays: <Displays {...props} />, questions: <Questions {...props} />, engines: <Engines {...props} />, settings: <Settings {...props} /> }[page] ?? <Home {...props} />}</div></main>
+    <main key={page}><div class="page">{{ home: <Home {...props} />, avatars: <Avatars {...props} />, voices: <Voices {...props} />, knowledge: <Knowledge {...props} />, displays: <Displays {...props} />, publish: <Publish {...props} />, questions: <Questions {...props} />, engines: <Engines {...props} />, settings: <Settings {...props} /> }[page] ?? <Home {...props} />}</div></main>
   </div>;
 }
 

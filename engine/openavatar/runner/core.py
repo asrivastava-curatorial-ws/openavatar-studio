@@ -172,6 +172,11 @@ class RunnerCore(Core):
         items = [i for i in dict.fromkeys(items) if i]
         return {"items": items, "missing": [i for i in items if not self.installer.installed(i)]}
 
+    def shelf(self) -> tuple[list[str], list[str]]:
+        need = self.wanted()["items"]
+        more = [i.id for i in catalog.ITEMS if i.kind in ("answer", "program", "meaning") or self.installer.installed(i.id)]
+        return list(dict.fromkeys([*need, *more])), need
+
     async def warm(self) -> None:
         await super().warm()
         if not getattr(self, "_ahead", False):  # once is enough: the sentences stay on disk

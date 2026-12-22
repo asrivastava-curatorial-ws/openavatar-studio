@@ -2,9 +2,14 @@
 html, body { overflow: hidden; background: #000; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .stage { position: fixed; inset: 0; overflow: hidden; background-size: cover; background-position: center; color: #e6edf3; container-type: size; transform: var(--turn); }
 .stage.turned { inset: auto; left: 50%; top: 50%; width: 100vh; height: 100vw; translate: -50% -50%; }
+.warp { position: fixed; inset: 0; transform-origin: 0 0; }
+.still, .still * { cursor: none !important; }
+.night { position: fixed; inset: 0; background: #000; }
+.door { position: fixed; left: 0; top: 0; width: 84px; height: 84px; touch-action: none; } .door i { position: absolute; left: 22px; top: 22px; width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff0; }
+.door.on i { border-color: #ffffff40; border-top-color: #fff; opacity: 0; animation: spin 1s linear infinite, late 0.3s 1.2s forwards; } @keyframes late { to { opacity: 1; } }
 .bg-studio { background: radial-gradient(120% 90% at 50% 34%, color-mix(in oklab, var(--tint, #0d1117) 62%, #6b83a6) 0%, var(--tint, #0d1117) 62%, color-mix(in oklab, var(--tint, #0d1117) 70%, #000) 100%); }
 .bg-plain { background: var(--tint, #0d1117); }
-.bg-black, .stage.hologram, .stage.pyramid, .stage.sides, .stage.fan { background: #000; }
+.bg-black, .stage.hologram, .stage.pyramid, .stage.sides, .stage.fan, .stage.stereo { background: #000; }
 .stage.transparent { background: transparent; }
 html:has(.stage.transparent), html:has(.stage.transparent) body { background: transparent; }
 .canvas { position: absolute; inset: 0; cursor: pointer; }

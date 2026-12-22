@@ -59,7 +59,7 @@ export interface Turn { id: number; at: number; lang: string; heard: string; que
 
 /** What the desktop app adds when the Studio runs inside it. */
 export interface Desktop {
-  pickFolder(start?: string): Promise<string | null>; screens(): Promise<{ id: number; label: string; primary: boolean }[]>;
+  pickFolder(start?: string): Promise<string | null>; saveAs(name: string, what: string, ending: string): Promise<string | null>; screens(): Promise<{ id: number; label: string; primary: boolean }[]>;
   openStage(url: string, screen: number | null, kiosk: boolean): Promise<void>; startup(): Promise<{ autostart: boolean; stages: { url: string; screen: number | null }[] }>;
   setStartup(s: { autostart: boolean; stages: { url: string; screen: number | null }[] }): Promise<void>; openExternal(url: string): void;
 }

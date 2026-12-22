@@ -28,6 +28,7 @@ from ..runtime import carry, catalog, hardware
 from ..runtime.installer import InstallError
 from .core import RunnerCore
 from .pairing import Door, digest
+from .site import monitor
 
 log = logging.getLogger("openavatar.runner")
 
@@ -43,11 +44,11 @@ async def receive(request: Request, to: Path) -> Path:
 class Desk:
     """The work behind the routes."""
 
-    def __init__(self, core: RunnerCore, control):
-        self.core, self.control = core, control
+    def __init__(self, core: RunnerCore, control, gate: Gate):
+        self.core, self.control, self.gate = core, control, gate
         cert, _ = certificate(core.paths.tls)
         self.door = Door(cert)
-        self._testing: set[str] = set()
+        self.monitors: list[dict] = []  # told by the kiosk program
 
     def incoming(self, suffix: str) -> Path:
         self.core.paths.cache.mkdir(parents=True, exist_ok=True)
@@ -82,7 +83,8 @@ class Desk:
                 "wanted": w["items"], "kiosk": site["kiosk"], "autostart": site["autostart"], "screens": site["screens"], "sound": site["sound"], "hours": site["hours"], "asleep": core.asleep,
                 "links": [{"id": k, "name": v["name"], "from": v["from"]} for k, v in site["links"].items()],
                 "pairs": [{"id": p["id"], "name": p["name"], "since": p["since"], "seen": p["seen"]} for p in site["pairs"]],
-                "pairing": {"code": self.door.code, "left": self.door.left} if self.door.is_open else None, "addresses": addresses(), "ports": self.control.ports, "lan": core.settings["network"]["lan"]}
+                "pairing": {"code": self.door.code, "left": self.door.left} if self.door.is_open else None, "addresses": addresses(), "ports": self.control.ports, "lan": core.settings["network"]["lan"],
+                "monitors": self.monitors, "window": bool(self.monitors), "has_pin": self.gate.has_pin}
 
 
 def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
@@ -116,6 +118,23 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
         core.wake_for(3600)
         await core.look_at_the_clock()
         return {"asleep": core.asleep}
+
+    @r.put("/runner/monitors")
+    async def monitors(request: Request):
+        """The kiosk program tells which monitors are connected, now and whenever that changes."""
+        desk.monitors = [{**m, "primary": bool(x.get("primary")), "number": i + 1} for i, x in enumerate((await body(request)).get("monitors") or []) if (m := monitor(x))][:16]
+        return {"ok": True}
+
+    @r.post("/runner/do/{what}")
+    async def tell(what: str):
+        """Buttons that move windows: open the displays, number the monitors, close the program."""
+        if what not in ("start", "identify", "quit"):
+            raise HTTPException(404, "Unknown.")
+        if what == "start":
+            for sid in list(core.testing):
+                await show_test(sid, False)
+        control.tell_shell(what)
+        return {"window": bool(desk.monitors)}
 
     @r.get("/runner/shell")
     async def shell():
@@ -228,7 +247,7 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
     # ------------------------------------------------------------ displays
     @r.get("/stages")
     async def stages():
-        return [{**s, "changed": core.changed_here(s["id"]), "testing": s["id"] in desk._testing} for s in core.stages()]
+        return [{**s, "changed": core.changed_here(s["id"]), "testing": s["id"] in core.testing, "open": any(x.stage.get("id") == s["id"] for x in core.sessions.values())} for s in core.stages()]
 
     @r.put("/stages/{sid}")
     async def adjust(sid: str, request: Request):
@@ -250,10 +269,13 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
     async def test_picture(sid: str, request: Request):
         """Lines and letters instead of the avatar, to set up a hologram or a projector."""
         on = bool((await body(request)).get("on"))
-        (desk._testing.add if on else desk._testing.discard)(sid)
+        await show_test(sid, on)
+        return {"on": on, "displays": sum(s.stage.get("id") == sid for s in core.sessions.values())}
+
+    async def show_test(sid: str, on: bool) -> None:
+        (core.testing.add if on else core.testing.discard)(sid)
         for s in [s for s in core.sessions.values() if s.stage.get("id") == sid]:
             await s.client.send({"type": "test", "on": on})
-        return {"on": on, "displays": sum(s.stage.get("id") == sid for s in core.sessions.values())}
 
     @r.post("/stages/{sid}/greet")
     async def greet(sid: str):

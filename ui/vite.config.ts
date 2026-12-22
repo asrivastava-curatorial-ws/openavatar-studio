@@ -17,7 +17,7 @@ export default defineConfig({
   resolve: { dedupe: ["three"] }, // two copies of three.js in one page break textures
   build: {
     target: "es2022", assetsDir: "static", assetsInlineLimit: 0, chunkSizeWarningLimit: 2500, sourcemap: false,
-    rollupOptions: { input: { studio: resolve(import.meta.dirname, "studio.html"), stage: resolve(import.meta.dirname, "stage.html") } },
+    rollupOptions: { input: { studio: resolve(import.meta.dirname, "studio.html"), stage: resolve(import.meta.dirname, "stage.html"), setup: resolve(import.meta.dirname, "setup.html") } },
   },
   server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8765", "/avatars": "http://127.0.0.1:8765", "/ws": { target: "ws://127.0.0.1:8765", ws: true } } },
 });

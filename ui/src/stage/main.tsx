@@ -3,16 +3,20 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import "../common/theme.css";
 import "./stage.css";
-import type { LanguageInfo, Metrics, Source, StageConfig, State } from "../common/protocol";
+import type { LanguageInfo, Metrics, Sound, Source, StageConfig, State } from "../common/protocol";
 import { Speaker } from "./audio";
 import { Link } from "./link";
 import { Mic } from "./mic";
 import { Show } from "./show";
+import { straight, warp } from "./warp";
 
 const id = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] ?? "");
 const token = new URLSearchParams(location.hash.slice(1)).get("t") ?? "";
 const query = new URLSearchParams(location.search);
 const debug = query.has("debug");
+const here = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname); // not a tablet or headset on the network
+/** The Runner's window opens its set-up itself; in an ordinary browser that page takes the place of this one. */
+const openSetup = () => { const w = window as unknown as { openavatar?: { openSetup?: () => void } }; if (w.openavatar?.openSetup) w.openavatar.openSetup(); else location.href = "/setup"; };
 
 function Stage() {
   const [cfg, setCfg] = useState<StageConfig | null>(null);
@@ -24,6 +28,7 @@ function Stage() {
   const [sources, setSources] = useState<Source[]>([]);
   const [page, setPage] = useState<string | null>(null);
   const [awake, setAwake] = useState(false); // sound is allowed and the microphone is on
+  const [tried, setTried] = useState(false); // it did not start by itself: somebody has to tap
   const [problem, setProblem] = useState("");
   const [online, setOnline] = useState(true);
   const [metrics, setMetrics] = useState<Metrics>({});
@@ -31,11 +36,12 @@ function Stage() {
   const [inXr, setInXr] = useState(false);
   const [held, setHeld] = useState(false);
   const [mute, setMute] = useState(false); // no usable microphone: visitors can type instead
+  const [size, setSize] = useState([innerWidth, innerHeight]), [testing, setTesting] = useState(false);
   const node = useRef<HTMLDivElement>(null), meter = useRef<HTMLDivElement>(null), dbg = useRef<HTMLPreElement>(null);
   const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string }>(null!), fade = useRef(0);
 
   useEffect(() => {
-    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), query.get("mic") ?? "", () => deaf("lost", "The microphone was disconnected."));
+    const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), null, () => deaf("lost", "The microphone was disconnected."));
     const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "" });
     speaker.onCue = (c) => me.show?.avatar?.cue(c.do);
     speaker.onStart = (h) => { link.send({ type: "played", id: h.id, state: "start" }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
@@ -45,7 +51,15 @@ function Stage() {
     link.onMessage = (m) => {
       switch (m.type) {
         case "ready": void begin(m); break;
-        case "state": me.state = m.state; setState(m.state); me.show?.setState(m.state); if (m.state === "hearing") { setPartial(""); setSources([]); setPage(null); } break;
+        case "state": {
+          const woke = me.state === "asleep" && m.state !== "asleep"; me.state = m.state; setState(m.state); me.show?.setState(m.state);
+          if (m.state === "hearing") { setPartial(""); setSources([]); setPage(null); }
+          if (m.state === "asleep") { me.mic.open = false; me.mic.stop(); setAwake(false); } else if (woke) void wake(); // outside the opening hours the microphone is off
+          break;
+        }
+        case "adjust": if (me.cfg) { me.cfg = { ...me.cfg, stage: { ...me.cfg.stage, ...m.stage } }; setCfg(me.cfg); document.documentElement.style.setProperty("--accent", me.cfg.stage.accent); me.show?.apply(me.cfg.stage); } break;
+        case "test": me.show?.test(m.on); setTesting(m.on); break;
+        case "sound": void newSound(m.sound); break;
         case "partial": setPartial(m.text); me.q = m.text; break;
         case "final": me.turn = m.turn; me.q = m.text; me.a = ""; setQuestion(m.text); setPartial(""); setAnswer([]); setSources([]); setPage(null); break;
         case "sources": if (me.cfg?.stage.sources && m.turn === me.turn) { setSources(m.items); void showPage(m.items[0]); } break;
@@ -63,25 +77,37 @@ function Stage() {
       if (!/pdf$/i.test(s.title) && !s.document) return;
       try { const r = await fetch(`/api/stage/${encodeURIComponent(id)}/page/${s.document}/${s.page}?h=${encodeURIComponent(s.heading ?? "")}`, { headers: { "x-stage-token": token } }); if (r.ok) setPage(URL.createObjectURL(await r.blob())); } catch { /* the text of the source is enough */ }
     }
+    /** Other devices were chosen in the set-up: take them at once. */
+    async function newSound(s: Sound | null) {
+      if (!here) return;
+      if (me.cfg) me.cfg = { ...me.cfg, sound: s };
+      await speaker.use(s);
+      if (JSON.stringify(s?.mic ?? null) === JSON.stringify(mic.device)) return;
+      mic.device = s?.mic ?? null; if (mic.ready) { mic.stop(); void wake(); }
+    }
     async function begin(c: StageConfig) {
       if (me.deaf) link.send({ type: "mic", why: me.deaf }); // the engine has started again
       const fresh = !me.cfg; me.cfg = c; me.lang = c.language; setLang(c.language); setCfg(c); setProblem("");
+      if (here) { mic.device = c.sound?.mic ?? null; await speaker.use(c.sound); }
       document.documentElement.style.setProperty("--accent", c.stage.accent);
       if (fresh) {
         me.show = new Show(node.current!, c.stage, speaker);
-        me.show.onFrame = () => { if (meter.current) meter.current.style.transform = `scaleY(${0.08 + Math.min(1, mic.level * 2.2) * 0.92})`; if (me.show!.renderer.xr.isPresenting) me.show!.caption(me.q, me.a, hint(me.cfg!, me.lang, me.state)); if (dbg.current) dbg.current.textContent = `${me.show!.fps.toFixed(0)} fps`; };
+        me.show.onFrame = () => { if (me.cfg!.stage.layout === "stereo" && me.cfg!.stage.captions !== "off") me.show!.caption(me.q, me.a, ""); if (meter.current) meter.current.style.transform = `scaleY(${0.08 + Math.min(1, mic.level * 2.2) * 0.92})`; if (me.show!.renderer.xr.isPresenting) me.show!.caption(me.q, me.a, hint(me.cfg!, me.lang, me.state)); if (dbg.current) dbg.current.textContent = `${me.show!.fps.toFixed(0)} fps`; };
         try { await me.show.load(c.avatar.look, c.avatar.energy); } catch (e) { setProblem(e instanceof Error ? e.message : String(e)); }
         (window as unknown as { ok: boolean }).ok = true;
         if (navigator.xr) { const ask = (k: XRSessionMode) => navigator.xr!.isSessionSupported(k).catch(() => false); const [vr, ar] = await Promise.all([ask("immersive-vr"), ask("immersive-ar")]); setXr({ vr, ar }); }
-        if (await speaker.unlock()) void wake(); // a kiosk is allowed to start with sound
+        if ((await speaker.unlock()) && (me.state as State) !== "asleep") await wake(); // a kiosk is allowed to start with sound
+        setTried(true);
       } else if (mic.open) link.send({ type: "listen", on: true }); // after a lost connection
     }
     // a microphone that was unplugged, or was not ready yet when the PC started, is used as soon as it is there
-    const again = () => { if (me.cfg && me.wanted && !mic.ready) void wake(); };
-    navigator.mediaDevices?.addEventListener?.("devicechange", again);
+    const again = () => { if (me.cfg && me.wanted && me.state !== "asleep" && (!mic.ready || mic.substitute)) { if (mic.ready) mic.stop(); void wake(); } if (here && me.cfg?.sound) void speaker.use(me.cfg.sound); };
+    let timer = 0; const later = () => { clearTimeout(timer); timer = window.setTimeout(again, 600); }; // devices come in several steps
+    navigator.mediaDevices?.addEventListener?.("devicechange", later);
+    const grown = () => setSize([innerWidth, innerHeight]); addEventListener("resize", grown);
     link.open();
     if (debug) (window as unknown as { stage: unknown }).stage = me;
-    return () => { navigator.mediaDevices?.removeEventListener?.("devicechange", again); link.close(); mic.stop(); me.show?.dispose(); };
+    return () => { clearTimeout(timer); removeEventListener("resize", grown); navigator.mediaDevices?.removeEventListener?.("devicechange", later); link.close(); mic.stop(); me.show?.dispose(); };
   }, []);
 
   /** Meant for the staff: it leaves the avatar's face after a while, and the Studio goes on showing it. */
@@ -94,7 +120,7 @@ function Stage() {
     const me = it.current; me.wanted = true;
     await me.speaker.unlock();
     try { await me.mic.start(); } catch (e) { deaf(...micProblem(e)); setAwake(me.speaker.running); return false; }
-    if (me.deaf) { me.deaf = ""; me.link.send({ type: "mic", why: "" }); }
+    if (me.mic.substitute) { me.deaf = "other"; me.link.send({ type: "mic", why: "other" }); } else if (me.deaf) { me.deaf = ""; me.link.send({ type: "mic", why: "" }); }
     setAwake(true); setMute(false); setProblem("");
     if ((me.cfg?.stage.listen ?? "open") === "open") listen(true);
     return true;
@@ -102,13 +128,13 @@ function Stage() {
   function listen(on: boolean) { const me = it.current; me.mic.open = on; me.link.send({ type: "listen", on }); }
 
   async function tap() {
-    const me = it.current;
+    const me = it.current; if (me.state === "asleep") return;
     if (!awake || !me.mic.ready) { if (await wake()) { listen(true); me.link.send({ type: "greet" }); } return; }
     if (me.state === "speaking" || me.state === "thinking") me.link.send({ type: "interrupt" });
     else if (me.state === "idle") { listen(true); me.link.send({ type: "greet" }); }
   }
   function hold(on: boolean) {
-    const me = it.current;
+    const me = it.current; if (me.state === "asleep") return;
     if (!awake) { if (on) void wake(); return; }
     if (on && (me.state === "speaking" || me.state === "thinking")) me.link.send({ type: "interrupt" });
     setHeld(on); listen(on);
@@ -116,11 +142,18 @@ function Stage() {
   // space bar: the big button for keyboards, foot pedals and arcade buttons wired as keyboards
   useEffect(() => {
     const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement;
-    const down = (e: KeyboardEvent) => { if (e.code !== "Space" || e.repeat || typing(e)) return; e.preventDefault(); if (cfg?.stage.listen === "hold") hold(true); else void tap(); };
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "F10" && cfg?.app === "runner" && here) { e.preventDefault(); openSetup(); return; }
+      const n = typing(e) || e.repeat || e.ctrlKey || e.altKey ? 0 : Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1] ?? 0), chosen = cfg?.languages[n - 1]; // 1, 2 and 3 choose the language: for buttons beside a hologram
+      if (chosen) { it.current.link.send({ type: "lang", lang: chosen.code }); return; }
+      if (e.code !== "Space" || e.repeat || typing(e)) return; e.preventDefault(); if (cfg?.stage.listen === "hold") hold(true); else void tap(); };
     const up = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e) && cfg?.stage.listen === "hold") hold(false); };
     addEventListener("keydown", down); addEventListener("keyup", up);
     return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
   });
+
+  // a pointer in the middle of the face is nothing for visitors
+  useEffect(() => { let t = 0; const root = document.documentElement, move = () => { root.classList.remove("still"); clearTimeout(t); t = window.setTimeout(() => root.classList.add("still"), 4000); }; move(); addEventListener("pointermove", move); return () => { clearTimeout(t); removeEventListener("pointermove", move); }; }, []);
 
   async function headset(mode: "immersive-vr" | "immersive-ar") {
     const me = it.current; await wake();
@@ -129,14 +162,15 @@ function Stage() {
   }
 
   const s = cfg?.stage, now = cfg?.languages.find((l) => l.code === lang), layout = s?.layout ?? "screen";
-  const plain = layout !== "screen" && layout !== "transparent"; // hologram displays show the avatar alone
+  const plain = testing || (layout !== "screen" && layout !== "transparent"); // hologram displays show the avatar alone
   const showQ = s && !plain && (s.captions === "both" || s.captions === "question"), showA = s && !plain && (s.captions === "both" || s.captions === "answer");
   const said = answer.filter((a) => a.on).slice(-3);
   const turned = s && s.rotate % 180 !== 0 && layout !== "pyramid" && layout !== "sides";
   const frame = s && layout !== "pyramid" && layout !== "sides" ? `rotate(${s.rotate}deg)` : "";
 
-  return (
-    <div class={`stage ${layout} ${state} bg-${layout === "screen" ? background(cfg) : "black"} ${turned ? "turned" : ""}`} style={{ "--tint": cfg?.avatar.look.tint, "--turn": frame || "none", ...picture(cfg, layout) }}>
+  return (<>
+    <div class="warp" style={s && !straight(s.corners) ? { transform: warp(s.corners, size[0], size[1]) } : {}}>
+    <div class={`stage ${layout} ${state} bg-${layout === "screen" && !testing ? background(cfg) : "black"} ${turned ? "turned" : ""}`} style={{ "--tint": cfg?.avatar.look.tint, "--turn": frame || "none", ...picture(cfg, layout) }}>
       <div class="canvas" ref={node} style={{ transform: s?.flip ? "scaleX(-1)" : "" }} onClick={() => s?.listen !== "hold" && void tap()} />
       {!cfg && !problem && <div class="wait"><i /><span>Getting ready</span></div>}
       {cfg && !plain && (
@@ -160,12 +194,20 @@ function Stage() {
           </footer>
         </>
       )}
-      {plain && cfg && !awake && <button class="talk corner" onClick={() => void tap()}>{word(lang, "start")}</button>}
+      {plain && cfg && tried && !awake && !testing && state !== "asleep" && <button class="talk corner" onClick={() => void tap()}>{word(lang, "start")}</button>}
       {cfg && (xr.vr || xr.ar) && !inXr && <div class="xr">{xr.vr && <button onClick={() => void headset("immersive-vr")}>Enter VR</button>}{xr.ar && <button onClick={() => void headset("immersive-ar")}>Show in this room</button>}</div>}
       {(problem || !online) && <div class="problem" role="alert">{problem || "Connecting to the engine"}</div>}
       {debug && <div class="debug"><pre ref={dbg} /><pre>{Object.entries(metrics).filter(([k]) => k !== "type" && k !== "turn").map(([k, v]) => `${k.padEnd(10)} ${v}`).join("\n")}</pre></div>}
-    </div>
-  );
+    </div></div>
+    {state === "asleep" && <div class="night" />}
+    {cfg?.app === "runner" && here && <Door />}
+  </>);
+}
+
+/** For touch screens without a keyboard: a finger held in the top left corner opens the set-up. */
+function Door() {
+  const [on, set] = useState(false), t = useRef(0), end = () => { clearTimeout(t.current); set(false); };
+  return <div class={`door ${on ? "on" : ""}`} onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); set(true); t.current = window.setTimeout(() => { set(false); openSetup(); }, 4000); }} onPointerUp={end} onPointerCancel={end}><i /></div>;
 }
 
 function Dot({ refMeter, state }: { refMeter: { current: HTMLDivElement | null }; state: State }) { return <span class={`dot ${state}`} aria-hidden="true"><div ref={refMeter} /></span>; }

@@ -113,7 +113,7 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
     if core.app == "runner":
         from ..runner import api as runner
 
-        control.desk = runner.Desk(core, control)  # type: ignore[arg-type]
+        control.desk = runner.Desk(core, control, gate)  # type: ignore[arg-type]
         app.include_router(runner.remote(core, control))  # type: ignore[arg-type]
         app.include_router(runner.routes(core, gate, control))  # type: ignore[arg-type]
     else:

@@ -1,6 +1,7 @@
 /** Plays the avatar's voice without gaps and says, for every moment, what the mouth should do. */
-import type { Cue, SpeechHead } from "../common/protocol";
+import type { Cue, Sound, SpeechHead } from "../common/protocol";
 import { clamp } from "../avatars/types";
+import { locate } from "./mic";
 
 interface Piece { head: SpeechHead; at: number; end: number; src: AudioBufferSourceNode; started: boolean; cue: number }
 
@@ -32,6 +33,14 @@ export class Speaker {
     return this.ctx.state === "running";
   }
   get running(): boolean { return this.ctx.state === "running"; }
+
+  /** Another loudspeaker and loudness, as set up on this PC. */
+  async use(sound: Sound | null): Promise<void> {
+    this.volume = sound?.volume ?? 1;
+    if (!this.pieces.length) this.gain.gain.value = this.volume;
+    const c = this.ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> };
+    try { await c.setSinkId?.(await locate("audiooutput", sound?.speaker ?? null)); } catch { /* it is gone: the standard one plays */ }
+  }
   get talking(): boolean { return this.pieces.length > 0; }
 
   play(head: SpeechHead, pcm: Int16Array): void {

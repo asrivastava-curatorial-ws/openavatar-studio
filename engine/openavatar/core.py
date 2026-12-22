@@ -77,7 +77,7 @@ STAGE: dict[str, Any] = {
     "stereo": "sbs", "depth": 1.0, "swap_eyes": False,  # for 3D screens and projectors
     "corners": [0.0] * 8,  # how far each corner is moved, for projectors that stand at an angle: x and y of top left, top right, bottom right, bottom left
 }
-LIVE = ("scale", "offset", "gap", "rotate", "flip", "depth", "swap_eyes", "corners", "accent")  # a display takes these over while it is running
+FRESH = ("avatar", "listen")  # when one of these changes, a display begins again; it takes over everything else while it runs
 
 
 def merged(base: dict, over: dict | None) -> dict:
@@ -116,6 +116,7 @@ class Core:
         self.busy: str = ""
         self.sessions: dict[str, Any] = {}  # connection id -> live session
         self.jobs = Jobs(self)
+        self.testing: set[str] = set()  # displays that show the test picture instead of the avatar
         self.ollama = Program("ollama", self._ollama_command, "/api/version", paths.logs, patience=40)
         self.zonos = Program("zonos3", self._zonos_command, "/v2/capabilities", paths.logs, patience=180)
         self.installer = Installer(paths, self.ollama_url, self.ensure_ollama, self._installed)
@@ -604,6 +605,11 @@ class Core:
             out.append({"id": f"clone:{v['id']}", "name": v["name"], "language": d.get("language"), "quality": d.get("quality"), "consent": json.loads(v["consent"]), "created": v["created"],
                         "speaks": [c for c in languages.LANGUAGES if self.tts.clone_engine(c)]})
         return out
+
+    def shelf(self) -> tuple[list[str], list[str]]:
+        """What can be downloaded here, and what of it is recommended."""
+        hw = hardware.profile()
+        return [i.id for i in catalog.ITEMS], catalog.recommend(hw["gpu_gb"], hw["ram_gb"])
 
     # ---------------------------------------------------------------- what is ready
     def readiness(self) -> dict:

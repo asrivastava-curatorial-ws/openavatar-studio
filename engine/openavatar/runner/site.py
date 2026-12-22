@@ -50,7 +50,7 @@ def _num(v: Any, lo: float, hi: float, other: float) -> float:
     return min(hi, max(lo, f)) if f == f else other
 
 
-def _monitor(m: Any) -> dict | None:
+def monitor(m: Any) -> dict | None:
     """How a monitor is recognised again: by its number, else by its name and size, else by its place."""
     if not isinstance(m, dict):
         return None
@@ -67,7 +67,7 @@ def _screen(s: Any) -> dict | None:
     elif isinstance(a, list) and len(a) == 4:
         x, y, w, h = (int(_num(v, -100000, 100000, 0)) for v in a)
         area = [x, y, max(64, w), max(64, h)]
-    return {"display": s["display"], "monitor": _monitor(s.get("monitor")), "area": area}
+    return {"display": s["display"], "monitor": monitor(s.get("monitor")), "area": area}
 
 
 def _device(d: Any) -> dict | None:

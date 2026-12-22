@@ -9,7 +9,7 @@ const GESTURES: Record<string, [string, number]> = {
   namaste: ["namaste", 2.0], wave: ["handup", 1.8], index: ["index", 1.8], thumbs: ["thumbup", 1.8], side: ["side", 1.8], shrug: ["shrug", 2.2],
 };
 // how much of its attention the avatar gives the visitor
-const ATTENTION: Record<State, number> = { idle: 0.7, listening: 0.95, hearing: 1, thinking: 0.12, speaking: 0.88, resting: 0.1 };
+const ATTENTION: Record<State, number> = { idle: 0.7, listening: 0.95, hearing: 1, thinking: 0.12, speaking: 0.88, resting: 0.1, asleep: 0 };
 // The round and open mouth shapes of most models are too shy to be seen across a gallery. These face shapes help: [shape, [[mouth shape, share], ...]]
 const at = (v: (typeof VISEMES)[number]) => VISEMES.indexOf(v);
 const ROUNDER: [string, [number, number][]][] = [["mouthFunnel", [[at("O"), 0.34], [at("CH"), 0.26], [at("U"), 0.1]]], ["mouthPucker", [[at("U"), 0.42], [at("O"), 0.22]]], ["jawOpen", [[at("aa"), 0.12], [at("O"), 0.2], [at("E"), 0.05]]]];

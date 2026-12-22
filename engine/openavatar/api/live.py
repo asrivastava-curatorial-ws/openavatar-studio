@@ -15,7 +15,7 @@ from fastapi import APIRouter, Header, HTTPException, WebSocket, WebSocketDiscon
 from fastapi.responses import Response
 
 from .. import languages
-from ..core import LIVE, STAGE, Core
+from ..core import FRESH, STAGE, Core
 from ..db import new_id
 from ..dialogue import manners
 from ..dialogue.session import Session
@@ -68,14 +68,17 @@ def public_config(core: Core, stage: dict) -> dict | None:
 
 
 async def show_changes(core: Core, before: dict, after: dict) -> None:
-    """Displays pick up changes at once: a moved picture while they run, everything else with a fresh start."""
+    """Displays pick up changes at once, and if possible without a break in the conversation."""
     changed = {k for k in STAGE if before.get(k) != after.get(k)}
+    window = (before.get("layout") == "transparent") != (after.get("layout") == "transparent")  # that takes another kind of window
     for s in [s for s in core.sessions.values() if s.stage.get("id") == after["id"]]:
-        if changed and changed <= set(LIVE):
-            s.stage.update({k: after[k] for k in changed})
-            await s.client.send({"type": "adjust", "stage": {k: after[k] for k in LIVE}})
-        else:
+        shown = public_config(core, after)
+        if window or shown is None or changed & set(FRESH):
             await s.client.send({"type": "reload"})
+        else:
+            s.stage.update({k: after[k] for k in (*changed, "name")})
+            if changed:
+                await s.client.send({"type": "adjust", "stage": shown["stage"]})
 
 
 def stage_for(core: Core, sid: str, token: str | None) -> dict:
@@ -147,6 +150,8 @@ def routes(core: Core, lan) -> APIRouter:
             session = Session(core, stage, avatar, client, core.hear_pool, core.speak_pool)
             core.sessions[cid] = session
             await client.send({"type": "ready", **(public_config(core, stage) or {})})
+            if stage["id"] in core.testing:
+                await client.send({"type": "test", "on": True})
             await session.start()
             await _serve(ws, session)
         except (WebSocketDisconnect, TimeoutError, json.JSONDecodeError, KeyError, RuntimeError) as e:
@@ -203,6 +208,7 @@ async def _serve(ws: WebSocket, s: Session) -> None:
 
 
 MIC = {
+    "other": "The chosen microphone is not connected. The standard one of this PC is used instead.",
     "missing": "No microphone was found. It is used as soon as you connect one.",
     "lost": "The microphone was disconnected. It is used again as soon as it is back.",
     "blocked": "The page may not use the microphone. Allow it, then tap the display.",

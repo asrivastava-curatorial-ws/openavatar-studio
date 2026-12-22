@@ -52,8 +52,8 @@ export function Text({ value, set, area, ...p }: { value: string; set: (v: strin
 export function Select({ value, set, options, ...p }: { value: string; set: (v: string) => void; options: [string, string][] } & Record<string, unknown>) {
   return <select value={value} onChange={(e) => set((e.target as HTMLSelectElement).value)} {...p}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>;
 }
-export function Toggle({ on, set, label, hint }: { on: boolean; set: (v: boolean) => void; label: string; hint?: string }) {
-  return <label class="toggle"><input type="checkbox" role="switch" checked={on} onChange={(e) => set((e.target as HTMLInputElement).checked)} /><i /><span>{label}{hint && <small>{hint}</small>}</span></label>;
+export function Toggle({ on, set, label, hint, fixed }: { on: boolean; set: (v: boolean) => void; label: string; hint?: string; fixed?: boolean }) {
+  return <label class={`toggle ${fixed ? "fixed" : ""}`}><input type="checkbox" role="switch" checked={on} disabled={fixed} onChange={(e) => set((e.target as HTMLInputElement).checked)} /><i /><span>{label}{hint && <small>{hint}</small>}</span></label>;
 }
 export function Slider({ label, value, set, min, max, step, show, hint }: { label: string; value: number; set: (v: number) => void; min: number; max: number; step: number; show?: (v: number) => string; hint?: string }) {
   return <label class="field"><span>{label}<b>{show ? show(value) : value}</b></span><input type="range" min={min} max={max} step={step} value={value} onInput={(e) => set(+(e.target as HTMLInputElement).value)} />{hint && <small>{hint}</small>}</label>;
