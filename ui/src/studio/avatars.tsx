@@ -3,9 +3,11 @@ import { PUPPET_COLOURS, PUPPET_HAIR } from "../avatars/puppet";
 import { api, LANG, type Avatar, type CloneInfo, type Collection, type Voice } from "../common/api";
 import type { Kind, Look } from "../common/protocol";
 import { Button, Card, Choice, DropZone, Empty, Field, Icon, Select, Slider, Sure, Tabs, Tag, Text, Toggle, useLoad, useNote, useRun } from "../common/ui";
+import { DeskTab } from "./desk";
 import { findFace } from "./face";
 import type { PageProps } from "./main";
 import { Characters, type Character } from "./own";
+import { PersonCard, TopicsCard } from "./person";
 import { Preview } from "./preview";
 
 const KINDS: { id: Kind; title: string; text: string; icon: string }[] = [
@@ -23,14 +25,14 @@ export function Avatars({ path }: PageProps) {
 }
 
 function Editor({ first, all, reload, again }: { first: Avatar; all: Character[]; reload: () => Promise<void>; again: () => Promise<void> }) {
-  const [a, set] = useState(first), [saved, setSaved] = useState(JSON.stringify(first)), [tab, setTab] = useState<"look" | "voice" | "character" | "answers">("look"), [busy, run] = useRun(), [del, setDel] = useState(false);
+  const [a, set] = useState(first), [saved, setSaved] = useState(JSON.stringify(first)), [tab, setTab] = useState<"look" | "voice" | "character" | "answers" | "desk">("look"), [busy, run] = useRun(), [del, setDel] = useState(false);
   const dirty = JSON.stringify(a) !== saved, up = (p: Partial<Avatar>) => set((x) => ({ ...x, ...p })), look = (p: Partial<Look>) => set((x) => ({ ...x, look: { ...x.look, ...p } }));
   const save = async () => { const r = await api.put<Avatar>(`/api/avatars/${a.id}`, a); set(r); setSaved(JSON.stringify(r)); await reload(); };
   useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f); }, [dirty]);
   return <><header><div><a href="#/avatars" class="small">Avatars</a><h1>{a.name}</h1></div>{dirty && <Tag tone="warn">not saved</Tag>}
     <a class="btn" href={`/api/avatars/${a.id}/export`} download title="One file with the look, character and documents. Cloned voices stay on this PC."><Icon name="down" />Export</a><Button icon="copy" onClick={() => run(async () => { const c = await api.post<Avatar>(`/api/avatars/${a.id}/copy`); await reload(); location.hash = `#/avatars/${c.id}`; }, "A copy was made.")}>Copy</Button><Button kind="danger" icon="trash" aria-label="Delete avatar" onClick={() => setDel(true)} /><Button kind="main" icon="check" busy={busy} disabled={!dirty} onClick={() => void run(save, "Saved. Displays show it at once.")}>Save</Button></header>
-    <div class="editor"><Preview a={a} /><div style={{ display: "grid", gap: "20px", minWidth: 0 }}><Tabs value={tab} set={setTab} tabs={[["look", "Look"], ["voice", "Voice"], ["character", "Character"], ["answers", "Answers"]]} />
-      {tab === "look" && <LookTab a={a} up={up} look={look} all={all} again={again} />}{tab === "voice" && <VoiceTab a={a} up={up} />}{tab === "character" && <CharacterTab a={a} up={up} />}{tab === "answers" && <AnswersTab a={a} up={up} />}</div></div>
+    <div class="editor"><Preview a={a} /><div style={{ display: "grid", gap: "20px", minWidth: 0 }}><Tabs value={tab} set={setTab} tabs={[["look", "Look"], ["voice", "Voice"], ["character", "Character"], ["answers", "Answers"], ["desk", "Front desk"]]} />
+      {tab === "look" && <LookTab a={a} up={up} look={look} all={all} again={again} />}{tab === "voice" && <VoiceTab a={a} up={up} />}{tab === "character" && <CharacterTab a={a} up={up} />}{tab === "answers" && <AnswersTab a={a} up={up} />}{tab === "desk" && <DeskTab a={a} up={up} />}</div></div>
     {del && <Sure title={`Delete ${a.name}?`} text="The avatar's settings are deleted. Documents, voices and records stay." action="Delete avatar" close={() => setDel(false)} run={async () => { await api.del(`/api/avatars/${a.id}`); location.hash = "#/avatars"; await reload(); }} />}</>;
 }
 type P = { a: Avatar; up: (p: Partial<Avatar>) => void };
@@ -43,7 +45,7 @@ function LookTab({ a, up, look, all, again }: P & { look: (p: Partial<Look>) => 
   const marks = (l.marks ?? (l.gender === "F" ? "bindi,earrings" : "")).split(",").filter(Boolean), col = { ...PUPPET_COLOURS, ...(l.colours ?? {}) } as Record<string, string>;
   return <><Card><div class="form"><Field label="Name"><Text value={a.name} set={(name) => up({ name })} maxLength={60} /></Field><Field label="Speaks as" hint="Changes the wording in Hindi, and the default voice."><Select value={l.gender} set={(g) => look({ gender: g as "F" | "M" })} options={[["F", "a woman"], ["M", "a man"]]} /></Field></div><Choice label="Kind of avatar" value={solid(l.kind) ? "3d" : l.kind} set={kind} options={KINDS} /></Card>
     {solid(l.kind) && <Characters all={all} look={l} choose={wear} reload={again} />}
-    {l.kind === "photo" && <Card title="Photo"><DropZone accept="image/jpeg,image/png,image/webp" onFiles={(x) => void photo(x[0])} busy={busy}><p>{busy ? (f < 1 ? "Copying the photo" : "Finding the face") : "A sharp photo, looking into the camera, mouth closed. For holograms use a PNG with a transparent background."}</p></DropZone><p class="small">Use only pictures of people who agreed to it. Visitors see an “AI guide” label.</p></Card>}
+    {l.kind === "photo" && <Card title="Photo"><DropZone accept="image/jpeg,image/png,image/webp" onFiles={(x) => void photo(x[0])} busy={busy}><p>{busy ? (f < 1 ? "Copying the photo" : "Finding the face") : "A sharp photo, looking into the camera, mouth closed. For holograms use a PNG with a transparent background."}</p></DropZone><p class="small">Use only pictures of people who agreed to it. Visitors see an “AI guide” label. For a person from history, fill in “A real person” under Character as well.</p></Card>}
     {l.kind === "2d" && <Card title="Drawing"><div class="form"><Field label="Hair"><Select value={l.hair || (l.gender === "F" ? "long" : "short")} set={(hair) => look({ hair })} options={PUPPET_HAIR.map((h) => [h, { long: "Long", bun: "Bun", short: "Short", curly: "Curly", "grey-short": "Short, grey" }[h]])} /></Field>
       <div class="full row">{([["skin", "Skin"], ["hair", "Hair"], ["cloth", "Clothes"], ["trim", "Border"], ["lips", "Lips"], ["eyes", "Eyes"]] as const).map(([k, t]) => <label key={k} class="row"><input type="color" value={col[k]} onInput={(e) => look({ colours: { ...(l.colours ?? {}), [k]: (e.target as HTMLInputElement).value } })} />{t}</label>)}</div>
       <div class="full row" style={{ gap: "20px" }}>{(["bindi", "earrings", "glasses", "moustache", "beard"] as const).map((m) => <Toggle key={m} label={m[0].toUpperCase() + m.slice(1)} on={marks.includes(m)} set={(on) => look({ marks: (on ? [...marks, m] : marks.filter((x) => x !== m)).join(",") || "none" })} />)}</div></div></Card>}
@@ -71,7 +73,7 @@ function CharacterTab({ a, up }: P) {
   return <><Card><div class="form"><Field label="Role" hint={`“You are ${a.name}, …”`}><Text value={s.role} set={(role) => set({ role })} placeholder="a friendly museum guide" /></Field><Field label="Place"><Text value={s.place} set={(place) => set({ place })} placeholder="Visvesvaraya Industrial and Technological Museum" /></Field>
     <Choice label="Visitors" value={s.audience as "all"} set={(audience) => set({ audience })} options={[{ id: "all", title: "Everyone", text: "Families, students, tourists" }, { id: "children" as "all", title: "Young children", text: "Short words, playful comparisons" }, { id: "experts" as "all", title: "Specialists", text: "Precise, with technical terms" }]} />
     <Field label="Manner" wide><Text value={s.style} set={(style) => set({ style })} placeholder="Warm and curious, with a light sense of humour" /></Field><Field label="Special instructions" wide hint="For example: always mention the 11 o'clock demonstration when someone asks about the steam engine."><Text area={5} value={s.instructions} set={(instructions) => set({ instructions })} /></Field></div></Card>
-    <Card title="Words"><div class="form"><Field label="Names to listen for" wide hint="One on each line. Helps when names are often misheard. Names from your documents are known already."><Text area={4} value={a.vocabulary.join("\n")} set={(t) => up({ vocabulary: t.split("\n") })} /></Field><Field label="More words to turn away" wide hint="One on each line. Common rude words in all three languages are covered."><Text area={3} value={a.blocked.join("\n")} set={(t) => up({ blocked: t.split("\n") })} /></Field></div></Card></>;
+    <Card title="Words"><div class="form"><Field label="Names to listen for" wide hint="One on each line. Helps when names are often misheard. Names from your documents are known already."><Text area={4} value={a.vocabulary.join("\n")} set={(t) => up({ vocabulary: t.split("\n") })} /></Field></div></Card><PersonCard a={a} up={up} /><TopicsCard a={a} up={up} /></>;
 }
 
 function AnswersTab({ a, up }: P) {

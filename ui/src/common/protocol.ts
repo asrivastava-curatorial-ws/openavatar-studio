@@ -1,6 +1,6 @@
 /** What the engine and the display say to each other. */
 
-export type State = "idle" | "listening" | "hearing" | "thinking" | "speaking";
+export type State = "idle" | "listening" | "hearing" | "thinking" | "speaking" | "resting";
 export type Kind = "3d" | "vrm" | "bust" | "2d" | "photo" | "robot";
 export type Lips = [number, number, number][]; // start in ms, mouth shape, strength
 export interface Cue { t: number; do: string }
@@ -14,7 +14,7 @@ export interface StageSettings {
   listen: "open" | "tap" | "hold"; interrupt: "voice" | "button" | "off"; pace: number; captions: "both" | "answer" | "question" | "off"; sources: boolean;
   language_buttons: boolean; type_box: boolean; ai_label: boolean; filler: boolean; reset_after: number; scale: number; offset: [number, number]; gap: number; accent: string; sleep_after: number;
 }
-export interface LanguageInfo { code: string; native: string; name: string; phrases: Record<string, string> }
+export interface LanguageInfo { code: string; native: string; name: string; phrases: Record<string, string>; quick: string[] }
 export interface StageConfig {
   stage: StageSettings; avatar: { id: string; name: string; look: Look; energy: number; updated: number }; languages: LanguageInfo[]; language: string; version: string;
 }

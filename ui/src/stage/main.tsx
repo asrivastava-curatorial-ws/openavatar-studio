@@ -134,7 +134,7 @@ function Stage() {
       {cfg && !plain && (
         <>
           <header>
-            {s!.ai_label && <span class="ai" title="This voice and face are made by a computer.">AI guide</span>}
+            {s!.ai_label && <span class="ai" title="This voice and face are made by a computer." lang={lang}>{now?.phrases.label ?? "AI guide"}</span>}
             <span class="grow" />
             {s!.language_buttons && cfg.languages.length > 1 && <nav aria-label="Language">{cfg.languages.map((l) => <button key={l.code} lang={l.code} class={l.code === lang ? "on" : ""} aria-pressed={l.code === lang} onClick={() => { it.current.link.send({ type: "lang", lang: l.code }); if (!awake) void wake(); }}>{l.native}</button>)}</nav>}
           </header>
@@ -142,11 +142,12 @@ function Stage() {
           <footer>
             {showQ && (partial || question) && <p class={`q ${partial ? "live" : ""}`} lang={lang} aria-live="polite">{partial || question}</p>}
             {showA && said.length > 0 && <p class="a" lang={lang}>{said.map((a) => a.text).join(" ")}</p>}
+            {(state === "idle" || state === "listening") && !partial && said.length === 0 && (now?.quick.length ?? 0) > 0 && <div class="quick" lang={lang}>{now!.quick.map((x) => <button key={x} onClick={() => { void it.current.speaker.unlock(); it.current.link.send({ type: "text", text: x }); if (!awake) void wake(); }}>{x}</button>)}</div>}
             <div class="bar">
               {(s!.type_box || mute) && <TypeBox lang={lang} send={(t) => { void it.current.speaker.unlock(); it.current.link.send({ type: "text", text: t }); }} />}
               {s!.listen === "hold"
                 ? <button class={`talk ${held ? "held" : ""}`} onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); hold(true); }} onPointerUp={() => hold(false)} onPointerCancel={() => hold(false)}><Dot refMeter={meter} state={state} />{held ? now?.phrases.listening : word(lang, "hold")}</button>
-                : <button class="talk" onClick={() => void tap()}><Dot refMeter={meter} state={awake ? state : "idle"} />{!awake || mute || (s!.listen === "tap" && state === "idle") ? word(lang, "start") : hint(cfg, lang, state)}</button>}
+                : <button class="talk" disabled={state === "resting"} onClick={() => void tap()}><Dot refMeter={meter} state={awake ? state : "idle"} />{state === "resting" ? now?.phrases.resting : !awake || mute || (s!.listen === "tap" && state === "idle") ? word(lang, "start") : hint(cfg, lang, state)}</button>}
             </div>
           </footer>
         </>
@@ -175,7 +176,7 @@ const WORDS: Record<string, Record<string, string>> = {
 const word = (lang: string, key: string) => (WORDS[lang] ?? WORDS.en)[key];
 function hint(c: StageConfig, lang: string, s: State): string {
   const p: LanguageInfo["phrases"] = c.languages.find((l) => l.code === lang)?.phrases ?? {};
-  return s === "listening" || s === "hearing" ? p.listening : s === "thinking" ? p.thinking : s === "speaking" ? word(lang, "stop") : word(lang, "ask");
+  return s === "resting" ? p.resting : s === "listening" || s === "hearing" ? p.listening : s === "thinking" ? p.thinking : s === "speaking" ? word(lang, "stop") : word(lang, "ask");
 }
 function micProblem(e: unknown): string {
   const n = (e as DOMException)?.name;

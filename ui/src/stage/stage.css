@@ -24,6 +24,9 @@ footer p { margin: 0; text-wrap: balance; }
 .q { font-size: clamp(15px, 2.5cqmin, 32px); color: #b9c4d0; }
 .q.live { color: #fff; }
 .a { font-size: clamp(19px, 3.6cqmin, 48px); line-height: 1.4; font-weight: 600; max-height: 5.7em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.quick { display: flex; flex-wrap: wrap; justify-content: center; gap: max(8px, 1cqmin); }
+.quick button { font-size: clamp(15px, 2.2cqmin, 28px); min-height: 48px; padding: 0.4em 1.1em; border-radius: 14px; border: 1.5px solid #ffffff2e; background: #0d1117c7; color: #e6edf3; cursor: pointer; }
+.quick button:active { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 24%, #0d1117); }
 .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; }
 .talk { display: inline-flex; align-items: center; gap: 0.7em; min-height: 56px; font-size: clamp(17px, 2.7cqmin, 34px); padding: 0.5em 1.5em; border-radius: 99px; border: 1.5px solid #ffffff3d; background: #0d1117d9; cursor: pointer; touch-action: none; }
 .talk:active, .talk.held { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 30%, #0d1117); }
@@ -32,7 +35,7 @@ footer p { margin: 0; text-wrap: balance; }
 .dot div { width: 100%; height: 100%; background: var(--accent); transform-origin: bottom; transform: scaleY(0.1); }
 .dot.listening, .dot.hearing { border-color: var(--accent); }
 .dot.thinking { border-color: #d29922 transparent #d29922 #d29922; animation: spin 0.9s linear infinite; }
-.dot.thinking div, .dot.speaking div, .dot.idle div { opacity: 0; }
+.dot.thinking div, .dot.speaking div, .dot.idle div, .dot.resting div { opacity: 0; }
 .dot.speaking { border-color: #f85149; border-radius: 24%; background: #f85149; scale: 0.8; }
 @keyframes spin { to { rotate: 360deg; } }
 form input { min-height: 56px; width: min(520px, 80cqw); padding: 0 1.2em; border-radius: 99px; border: 1.5px solid #ffffff3d; background: #0d1117d9; font-size: clamp(16px, 2.4cqmin, 28px); user-select: text; -webkit-user-select: text; }

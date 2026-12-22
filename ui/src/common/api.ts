@@ -20,6 +20,7 @@ export const api = {
   put: <T = unknown>(p: string, b: unknown) => call<T>("PUT", p, b),
   del: <T = unknown>(p: string) => call<T>("DELETE", p),
   async bytes(p: string, b: unknown): Promise<ArrayBuffer> { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); if (!r.ok) await answer(r); return r.arrayBuffer(); },
+  async form<T = unknown>(p: string, fields: Record<string, string>): Promise<T> { const f = new FormData(); for (const k in fields) f.append(k, fields[k]); return answer<T>(await fetch(p, { method: "POST", body: f })); },
   /** Sends a file and reports how much has been sent (0..1). */
   upload<T = unknown>(path: string, file: File | Blob, fields: Record<string, string> | "raw" = {}, progress: (f: number) => void = () => {}, more: Record<string, Blob> = {}): Promise<T> {
     return new Promise((ok, no) => {
@@ -33,11 +34,12 @@ export const api = {
 };
 
 export interface Voice { id: string; name: string; gender: string; languages: string[]; engine: string }
-export interface CloneInfo { id: string; name: string; language: string; quality: { seconds: number; problems: string[] }; consent: { speaker: string; date: string; purpose: string }; speaks: string[] }
+export interface CloneInfo { id: string; name: string; language: string; quality: { seconds: number; problems: string[] }; consent: { speaker: string; date: string; purpose: string; given_by?: string; reference?: string }; speaks: string[] }
 export interface Avatar {
   id: string; name: string; names?: Record<string, string>; look: import("./protocol").Look; voice: Record<string, unknown> & { speed: number; pronounce: [string, string][] };
   persona: { role: string; place: string; audience: string; style: string; instructions: string }; answers: { mode: string; max_sentences: number; temperature: number; knowledge: string[]; show_sources: boolean };
   languages: string[]; default_language: string; greetings: Record<string, string>; energy: number; vocabulary: string[]; blocked: string[]; updated: number;
+  guard: import("../studio/person").Topics; portrays: import("../studio/person").Portrays; desk: import("../studio/desk").Desk; quick: Record<string, string[]>;
 }
 export type Stage = import("./protocol").StageSettings & { token: string };
 export interface Status {
