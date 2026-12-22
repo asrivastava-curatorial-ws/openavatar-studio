@@ -2,7 +2,7 @@
  "name": "openavatar-studio",
  "productName": "OpenAvatar Studio",
  "version": "1.0.0",
- "description": "Talking avatars for museums and science centres: they listen, answer from your documents and speak English, Hindi and Kannada",
+ "description": "Talking avatars for museums and science centres: they listen, answer from your documents and speak English, Hindi, Kannada and Assamese",
  "homepage": "https://github.com/asrivastava-curatorial-ws/openavatar-studio",
  "author": {
   "name": "Abhisht Srivastava",
@@ -97,7 +97,8 @@
     "libvulkan1",
     "tesseract-ocr",
     "tesseract-ocr-hin",
-    "tesseract-ocr-kan"
+    "tesseract-ocr-kan",
+    "tesseract-ocr-asm"
    ],
    "afterInstall": "resources/after-install.sh",
    "afterRemove": "resources/after-remove.sh"

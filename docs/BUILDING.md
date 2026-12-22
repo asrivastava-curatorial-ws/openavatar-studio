@@ -77,13 +77,15 @@ gh release create v1.0.0 release/*.deb release/*.AppImage release/SHA256SUMS --t
 
 ## Make the large parts yourself
 
-**The Kannada voice** is converted from AI4Bharat's original files:
+**The Kannada and Assamese voices** are converted from AI4Bharat's original files:
 
 ```bash
 python3 -m venv .venv-voice && . .venv-voice/bin/activate
 pip install torch onnx onnxruntime sympy
 wget -c https://github.com/AI4Bharat/Indic-TTS/releases/download/v1-checkpoints-release/kn.zip && unzip -q kn.zip
 python tools/indic_voice.py kn packs/voice-kn-indictts --language kn --female Kaveri --male Basava
+wget -c https://github.com/AI4Bharat/Indic-TTS/releases/download/v1-checkpoints-release/as.zip && unzip -q as.zip
+python tools/indic_voice.py as packs/voice-as-indictts --language as --female Junaki --male Manas
 ```
 
 **The cloning server** is Zyphra's C++ server with Vulkan support:
@@ -97,7 +99,7 @@ To put them on the releases page for `fetch-parts.sh`, once for every change:
 
 ```bash
 scripts/fetch-parts.sh pack       # makes release/openavatar-parts-1.tar.gz and prints its checksum for the script
-gh release create parts-1 release/openavatar-parts-1.tar.gz --title "Large parts 1" --notes "Kannada voice and cloning server, used by scripts/fetch-parts.sh"
+gh release create parts-1 release/openavatar-parts-1.tar.gz --title "Large parts 1" --notes "Kannada and Assamese voices and cloning server, used by scripts/fetch-parts.sh"
 ```
 
 **The characters** are made with Blender's Python module from MakeHuman bodies and clothes. One file in `tools/avatars/looks/` describes each character:
@@ -109,6 +111,12 @@ git clone --depth 1 https://github.com/met4citizen/TalkingHead.git
 python tools/avatars/make_avatar.py tools/avatars/looks/asha.json /tmp/asha.glb --mpfb mpfb2 --makehuman MAKEHUMAN_DATA_FOLDER --talkinghead TalkingHead
 cd tools/avatars && npm ci && node finish.mjs /tmp/asha.glb ../../packs/avatars/asha.glb
 ```
+
+What MakeHuman does not have is modelled in `tools/avatars/extras.py`: turban, spectacles, moustache, gamosa, skirt, bun and jewellery. A look file lists them under `extras`.
+
+**The two examples** are plain files in `engine/openavatar/data/examples/`. Their notes are written by `python tools/example_notes.py engine/openavatar/data/examples`; texts, prepared answers and settings are in `example.json`.
+
+**The Assamese word list** that corrects what was heard comes from LibreOffice's dictionary: `python tools/words_as.py as_IN.dic engine/openavatar/data/words_as.txt.gz`.
 
 ## After changing what is inside
 

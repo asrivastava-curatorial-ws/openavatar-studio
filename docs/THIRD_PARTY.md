@@ -13,9 +13,11 @@ This file is made by `scripts/licenses.py`.
 | [Smart Turn 3](https://github.com/pipecat-ai/smart-turn) | hears whether a question is finished | Daily | BSD-2-Clause |
 | [TalkingHead 1.8](https://github.com/met4citizen/TalkingHead) | moves the 3D characters; English letter-to-mouth rules; face shapes and skeleton of the built-in characters | Mika Suominen | MIT |
 | [HeadAudio](https://github.com/met4citizen/HeadAudio) | acoustic model that times the lips | Mika Suominen | MIT |
-| [AI4Bharat Indic-TTS, Kannada voices](https://github.com/AI4Bharat/Indic-TTS) | Kaveri and Basava, converted to ONNX for this app | AI4Bhārat | MIT |
+| [AI4Bharat Indic-TTS, Kannada and Assamese voices](https://github.com/AI4Bharat/Indic-TTS) | Kaveri, Basava, Junaki and Manas, converted to ONNX for this app | AI4Bhārat | MIT |
 | [ZONOS3-Mini server and default voices](https://github.com/Zyphra/ZONOS3-Mini) | cloned voices; the server is C++ and uses ggml | Zyphra, Inc.; ggml: Georgi Gerganov and contributors | MIT |
-| [MakeHuman and MPFB assets](http://www.makehumancommunity.org) | bodies, hair and clothes of Asha, Arjun, Dr Rao and Meera | MakeHuman community | CC0-1.0 |
+| [MakeHuman and MPFB assets](http://www.makehumancommunity.org) | bodies, hair and clothes of the six built-in 3D characters | MakeHuman community | CC0-1.0 |
+| [Lachit, the Assamese spell checker](https://github.com/LibreOffice/dictionaries) | Assamese word list that corrects what was heard | Bhaxa Xahitya Xonmiloni, Axom; from the LibreOffice dictionaries | GPL-3.0 |
+| [Draco and Basis Universal decoders](https://github.com/mrdoob/three.js) | open compressed 3D models; they come with three.js | Google; Binomial LLC | Apache-2.0 |
 | [SCOWL word lists](http://wordlist.aspell.net) | ordinary English words, so that they are not mistaken for names | Kevin Atkinson | SCOWL licence, below |
 
 ### Interface
@@ -30,6 +32,8 @@ This file is made by `scripts/licenses.py`.
 | @fontsource/jetbrains-mono | 5.3.1 | OFL-1.1 |
 | @fontsource/noto-sans-devanagari | 5.3.2 | OFL-1.1 |
 | @fontsource/noto-sans-kannada | 5.3.1 | OFL-1.1 |
+| @fontsource/noto-sans-bengali | 5.3.1 | OFL-1.1 |
+| meshoptimizer | 1.3.0 | MIT |
 
 The notices of the cloning server and of everything compiled into it are in the folder `LICENSES/zonos3`.
 MediaPipe Face Mesh is changed in one respect: functions that its glue code builds from text are replaced by closures (`ui/face-finder.ts`).
@@ -83,7 +87,7 @@ These are not part of the app. They are fetched from their makers when you choos
 | Model or program | Used for | Made by | Licence |
 |---|---|---|---|
 | Nemotron 3.5 ASR Streaming 0.6B | listening, English and Hindi | NVIDIA | OpenMDW-1.1 |
-| Omnilingual ASR 300M CTC | listening, Kannada | Meta | Apache-2.0 |
+| Omnilingual ASR 300M CTC | listening, Kannada and Assamese | Meta | Apache-2.0 |
 | Supertonic 3 | voices, English and Hindi | Supertone | OpenRAIL-M (weights), MIT (code) |
 | Kokoro 82M | voices, English and Hindi | hexgrad | Apache-2.0; its archive contains espeak-ng data, GPL-3.0 |
 | Pocket TTS | voice cloning, English | Kyutai | CC-BY-4.0, with terms of use: only with the speaker's permission, and never to deceive |
@@ -547,6 +551,130 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+### @fontsource/noto-sans-bengali 5.3.1
+
+```text
+Copyright 2025 The Noto Project Authors (https://github.com/notofonts/bengali)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+### meshoptimizer 1.3.0
+
+```text
+MIT License
+
+Copyright (c) 2016-2026 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### Apache-2.0, for MediaPipe Face Mesh, sherpa-onnx and others

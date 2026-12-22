@@ -25,7 +25,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 sudo apt install ./OpenAvatar-Studio-1.0.0-amd64.deb
 ```
 
-`apt` also installs Tesseract, which reads scanned PDFs in English, Hindi and Kannada.
+`apt` also installs Tesseract, which reads scanned PDFs in English, Hindi, Kannada and Assamese.
 
 On other distributions use the AppImage:
 

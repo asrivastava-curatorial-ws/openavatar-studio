@@ -60,7 +60,7 @@ The `.deb` needs a few packages that a fresh Ubuntu may not have. On a PC with t
 
 ```bash
 mkdir debs && cd debs
-sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd tesseract-ocr-hin tesseract-ocr-kan libtesseract5 liblept5 libvulkan1 libgomp1
+sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd tesseract-ocr-hin tesseract-ocr-kan tesseract-ocr-asm libtesseract5 liblept5 libvulkan1 libgomp1
 ```
 
 Copy this folder and the app's `.deb`. On the exhibit's PC:

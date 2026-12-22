@@ -11,7 +11,7 @@ A **collection** holds the documents about one gallery or subject. Each avatar u
 
 The magnifying glass beside a document shows the text that was read from it. If that text looks garbled, the avatar cannot use it: export the document again as a PDF with real text, or add the original Word file.
 
-Scanned pages are read with Tesseract in English, Hindi and Kannada. That takes a few seconds for each page.
+Scanned pages, also of old books, are read with Tesseract in English, Hindi, Kannada and Assamese. That takes a few seconds for each page.
 
 ## What makes good answers
 
@@ -19,7 +19,7 @@ Scanned pages are read with Tesseract in English, Hindi and Kannada. That takes 
 - **Use headings.** They tell the avatar what a passage is about.
 - **One fact, one place.** If two documents give different opening times, the avatar cannot know which one is right.
 - **Leave out what visitors should not hear.** Everything in a collection may be quoted, and the page may be shown.
-- **Add what people really ask:** toilets, lifts, tickets, the next show, photography, the canteen.
+- **Add what people really ask:** photography, lifts, wheelchairs, the canteen. Opening hours, tickets, shows and directions have their own place: the avatar's **Front desk** tab.
 
 ## Prepared answers
 
@@ -43,4 +43,4 @@ Set this for each avatar under **Answers**:
 
 ## Search by meaning
 
-Install **BGE-M3** under Engines. With it, a question in Kannada or Hindi finds the right page of an English document. Without it, the search depends on words that look alike, which works well only within one language.
+Install **BGE-M3** under Engines. With it, a question in Kannada, Hindi or Assamese finds the right page of an English document. Without it, the search depends on words that look alike, which works well only within one language.

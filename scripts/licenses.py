@@ -18,14 +18,16 @@ INSIDE = [  # name, what for, owner, licence, address
     ("Smart Turn 3", "hears whether a question is finished", "Daily", "BSD-2-Clause", "https://github.com/pipecat-ai/smart-turn"),
     ("TalkingHead 1.8", "moves the 3D characters; English letter-to-mouth rules; face shapes and skeleton of the built-in characters", "Mika Suominen", "MIT", "https://github.com/met4citizen/TalkingHead"),
     ("HeadAudio", "acoustic model that times the lips", "Mika Suominen", "MIT", "https://github.com/met4citizen/HeadAudio"),
-    ("AI4Bharat Indic-TTS, Kannada voices", "Kaveri and Basava, converted to ONNX for this app", "AI4Bhārat", "MIT", "https://github.com/AI4Bharat/Indic-TTS"),
+    ("AI4Bharat Indic-TTS, Kannada and Assamese voices", "Kaveri, Basava, Junaki and Manas, converted to ONNX for this app", "AI4Bhārat", "MIT", "https://github.com/AI4Bharat/Indic-TTS"),
     ("ZONOS3-Mini server and default voices", "cloned voices; the server is C++ and uses ggml", "Zyphra, Inc.; ggml: Georgi Gerganov and contributors", "MIT", "https://github.com/Zyphra/ZONOS3-Mini"),
-    ("MakeHuman and MPFB assets", "bodies, hair and clothes of Asha, Arjun, Dr Rao and Meera", "MakeHuman community", "CC0-1.0", "http://www.makehumancommunity.org"),
+    ("MakeHuman and MPFB assets", "bodies, hair and clothes of the six built-in 3D characters", "MakeHuman community", "CC0-1.0", "http://www.makehumancommunity.org"),
+    ("Lachit, the Assamese spell checker", "Assamese word list that corrects what was heard", "Bhaxa Xahitya Xonmiloni, Axom; from the LibreOffice dictionaries", "GPL-3.0", "https://github.com/LibreOffice/dictionaries"),
+    ("Draco and Basis Universal decoders", "open compressed 3D models; they come with three.js", "Google; Binomial LLC", "Apache-2.0", "https://github.com/mrdoob/three.js"),
     ("SCOWL word lists", "ordinary English words, so that they are not mistaken for names", "Kevin Atkinson", "SCOWL licence, below", "http://wordlist.aspell.net"),
 ]
 FETCHED = [
     ("Nemotron 3.5 ASR Streaming 0.6B", "listening, English and Hindi", "NVIDIA", "OpenMDW-1.1"),
-    ("Omnilingual ASR 300M CTC", "listening, Kannada", "Meta", "Apache-2.0"),
+    ("Omnilingual ASR 300M CTC", "listening, Kannada and Assamese", "Meta", "Apache-2.0"),
     ("Supertonic 3", "voices, English and Hindi", "Supertone", "OpenRAIL-M (weights), MIT (code)"),
     ("Kokoro 82M", "voices, English and Hindi", "hexgrad", "Apache-2.0; its archive contains espeak-ng data, GPL-3.0"),
     ("Pocket TTS", "voice cloning, English", "Kyutai", "CC-BY-4.0, with terms of use: only with the speaker's permission, and never to deceive"),
@@ -35,7 +37,7 @@ FETCHED = [
     ("Qwen 3.5 4B", "answers", "Alibaba Cloud", "Apache-2.0"),
     ("BGE-M3", "search by meaning", "BAAI", "MIT"),
 ]
-JS = ["preact", "three", "@met4citizen/talkinghead", "@pixiv/three-vrm", "@mediapipe/face_mesh", "@fontsource/jetbrains-mono", "@fontsource/noto-sans-devanagari", "@fontsource/noto-sans-kannada"]
+JS = ["preact", "three", "@met4citizen/talkinghead", "@pixiv/three-vrm", "@mediapipe/face_mesh", "@fontsource/jetbrains-mono", "@fontsource/noto-sans-devanagari", "@fontsource/noto-sans-kannada", "@fontsource/noto-sans-bengali", "meshoptimizer"]
 SCOWL = """The collective work is Copyright 2000-2011 by Kevin Atkinson as well as any of the copyrights mentioned in the SCOWL README.
 
 Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created from the scripts,

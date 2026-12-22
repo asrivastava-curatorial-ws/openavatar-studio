@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 NAME=openavatar-parts-1.tar.gz
 URL=${PARTS_URL:-https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases/download/parts-1/$NAME}
-SHA=b55a06f980a507e7d1a0062ea53f73ac9a9204a11c261c909a594765806f8c36
+SHA=b3c6d26978555234c970ffcf81cb06af178d35b5376574a6a388b5df1cef7fc1
 FILES=(packs/voice-{kn,as}-indictts/{encoder,decoder,vocoder}.onnx bin/zonos3-server)
 
 if [[ ${1:-} == pack ]]; then

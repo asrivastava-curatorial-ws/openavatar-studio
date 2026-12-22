@@ -5,18 +5,18 @@
 | | Kept? | Leaves the PC? |
 |---|---|---|
 | Sound from the microphone | Never. It is turned into text in memory and dropped. | Never, unless you enter the address of your own listening server |
-| Text of questions and answers | For 90 days, for the Questions page. Settings, Privacy changes the time or switches it off. | Only with a cloud model: the question, the last few turns and matching passages from your documents |
+| Text of questions and answers | For 90 days, except when somebody says that they want to harm themselves: that is never kept, for the Questions page. Settings, Privacy changes the time or switches it off. | Only with a cloud model: the question, the last few turns and matching passages from your documents |
 | Name, face, device or location | Not asked for and not recorded | no |
 
 The app sends no statistics and looks for no updates. ONNX Runtime's own usage reports and Ollama's online features are switched off.
 
-Visitors should know that they are talking to a computer, so the display carries an "AI guide" label. A small notice beside the exhibit is a good idea, for example: "The guide listens only while you talk with it. Your voice is not recorded. The text of questions is kept for 90 days to improve the answers."
+Visitors should know that they are talking to a computer, so the display carries an "AI guide" label. If the avatar shows a real person, the label says "AI portrayal of ..." and cannot be switched off. A small notice beside the exhibit is a good idea, for example: "The guide listens only while you talk with it. Your voice is not recorded. The text of questions is kept for 90 days to improve the answers."
 
 If a person says something private, delete it under **Questions**. With text keeping switched off, only counts and waiting times remain.
 
 ## Cloned voices
 
-A voice cannot be cloned without the speaker's name and a confirmed permission. Both are stored with the recording, together with the date and the purpose. Recordings are readable only by the user account that runs the app, are not part of exported avatars, and are deleted with the voice. They are part of backups, so keep backups in a safe place.
+A voice cannot be cloned without the speaker's name and a confirmed permission, for somebody who has died from the family, a trust or an archive. Both are stored with the recording, together with the date and the purpose. Recordings are readable only by the user account that runs the app, are not part of exported avatars, and are deleted with the voice. They are part of backups, so keep backups in a safe place.
 
 ## Who can get in
 
@@ -37,7 +37,7 @@ Use the network switch only on a network you trust. Do not make the ports reacha
 
 ## What the model may say
 
-Answers can be wrong. The setting "Say so" (Avatars, Answers) limits the avatar to your documents and is the safest for facts about the museum. Prepared answers are spoken word for word. Rude questions are turned away in all three languages, and you can add words of your own. The avatar is told to stay out of politics, religion and private matters.
+Answers can be wrong. The setting "Say so" (Avatars, Answers) limits the avatar to your documents and is the safest for facts about the museum. Prepared answers are spoken word for word. Rude and unfit questions are turned away in all four languages before they are answered; you choose the topics. How this works, and what it cannot do, stands in [Avatars](AVATARS.md#what-it-does-not-talk-about).
 
 It must not be used for medical, legal or emergency advice.
 
