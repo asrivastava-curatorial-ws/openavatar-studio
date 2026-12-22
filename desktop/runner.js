@@ -21,12 +21,12 @@ for (const what of ["uncaughtException", "unhandledRejection"]) process.on(what,
 
 const engine = new Engine({ port: 8775, packs: true, ui: "dist-runner", env: { OPENAVATAR_APP: "runner" } });
 let running = false; // the screens belong to the visitors
-let plan = { windows: [], kiosk: true, has_pin: true }, setup = null, quitting = false, begun = false, broken = "";
+let plan = { windows: [], kiosk: true, has_pin: true }, setup = null, quitting = false, begun = false, broken = "", box = null;
 const open = new Map(); // place of a window -> { w, page, url, what }
 
 // ------------------------------------------------------------------ what the engine tells
 engine.onReady = async () => {
-  broken = "";
+  broken = ""; box?.abort(); box = null;
   await apply();
   if (begun) { if (setup && !engine.ours(setup.webContents.getURL())) openSetup(); return; } // somebody has pressed F10 while the engine was away
   begun = true;
@@ -155,7 +155,7 @@ function identify() {
 // ------------------------------------------------------------------ set-up
 async function openSetup(go = "") {
   if (!setup) waiting(); else front(); // at once: window managers give the keyboard only to a window that follows directly on the key
-  if (!engine.ready) { if (broken) void dialog.showMessageBox(setup, { type: "error", title: TITLE, message: "The engine does not start", detail: `${broken.replace(/ To choose another folder, run:.*$/s, "").slice(-900)}\n\nThe Runner keeps trying. To change folders, close it and start it with: openavatar-runner --setup`, buttons: ["Close"] }); return; }
+  if (!engine.ready) { if (broken && !box) void dialog.showMessageBox(setup, { signal: (box = new AbortController()).signal, type: "error", title: TITLE, message: "The engine does not start", detail: `${broken.replace(/ To choose another folder, run:.*$/s, "").slice(-900)}\n\nThe Runner keeps trying. To change folders, close it and start it with: openavatar-runner --setup`, buttons: ["Close"] }).finally(() => { box = null; }).catch(() => {}); return; }
   try { plan = await engine.ask("GET", "/api/runner/shell"); } catch { plan.has_pin = true; } // has a PIN been set in the meantime?
   if (quitting || !setup) return;
   const url = `${engine.origin}/setup${plan.has_pin ? (go ? `#${go}` : "") : `#key=${engine.token}${go ? `&go=${encodeURIComponent(go)}` : ""}`}`;
