@@ -50,6 +50,20 @@ class Desk:
         self.door = Door(cert)
         self.monitors: list[dict] = []  # told by the kiosk program
 
+    def free(self) -> dict | None:
+        """A monitor on which nothing is shown yet."""
+        screens, used = self.core.site["screens"], set()
+        if not screens:
+            return {"monitor": None, "area": None}  # the main one
+        for s in screens:
+            if s["area"] == "all":
+                return None
+            m = s["monitor"]
+            fits = [x for x in self.monitors if x["id"] not in used and (x["primary"] if m is None else x["id"] == m["id"] or all(x[k] == m[k] for k in ("label", "width", "height")))]
+            used.update(x["id"] for x in fits[:1])
+        left = [x for x in self.monitors if x["id"] not in used]
+        return {"monitor": monitor(left[0]), "area": None} if left else None
+
     def incoming(self, suffix: str) -> Path:
         self.core.paths.cache.mkdir(parents=True, exist_ok=True)
         return self.core.paths.cache / f"incoming-{secrets.token_hex(4)}{suffix}"
@@ -449,10 +463,11 @@ def remote(core: RunnerCore, control) -> APIRouter:
         site.change(links=links)
         if lid not in site["links"]:
             raise HTTPException(400, "This is not the link of a display.")
-        if not site["screens"]:
-            site.change(screens=[{"display": f"link:{lid}", "monitor": None, "area": None}])
+        name = f"link:{lid}"
+        if not any(s["display"] == name for s in site["screens"]) and (place := desk.free()):
+            site.change(screens=[*site["screens"], {"display": name, **place}])
         control.tell_shell("apply")
-        return {"ok": True}
+        return {"placed": any(s["display"] == name for s in site["screens"])}
 
     @r.delete("/remote/links/{lid}")
     async def unlink(lid: str, _: dict = Depends(friend)):

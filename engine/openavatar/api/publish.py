@@ -228,8 +228,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         if on and not core.settings["network"]["lan"]:
             core.save_settings({"network": {"lan": True}})
             await control.network(True)
-        await talk(runners.show_from_here(core, x, s, certificate(core.paths.tls)[0], control.ports["https"], on))
-        return {"ok": True}
+        return {"placed": await talk(runners.show_from_here(core, x, s, certificate(core.paths.tls)[0], control.ports["https"], on))}
 
     @r.post("/runners/{rid}/questions")
     async def fetch(rid: str):

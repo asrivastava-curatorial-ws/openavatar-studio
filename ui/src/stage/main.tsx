@@ -197,7 +197,7 @@ function Stage() {
       )}
       {plain && cfg && tried && !awake && !testing && state !== "asleep" && <button class="talk corner" onClick={() => void tap()}>{word(lang, "start")}</button>}
       {cfg && (xr.vr || xr.ar) && !inXr && <div class="xr">{xr.vr && <button onClick={() => void headset("immersive-vr")}>Enter VR</button>}{xr.ar && <button onClick={() => void headset("immersive-ar")}>Show in this room</button>}</div>}
-      {(problem || !online) && <div class="problem" role="alert">{problem || "Connecting to the engine"}</div>}
+      {(problem || !online) && <div class={`problem ${problem ? "" : "late"}`} role="alert" lang={problem ? "en" : lang}>{problem || word(lang, "wait")}</div>}
       {debug && <div class="debug"><pre ref={dbg} /><pre>{Object.entries(metrics).filter(([k]) => k !== "type" && k !== "turn").map(([k, v]) => `${k.padEnd(10)} ${v}`).join("\n")}</pre></div>}
     </div></div>
     {state === "asleep" && <div class="night" />}
@@ -219,10 +219,10 @@ function TypeBox({ send, lang }: { send: (t: string) => void; lang: string }) {
 }
 
 const WORDS: Record<string, Record<string, string>> = {
-  en: { start: "Tap to talk", hold: "Hold to talk", type: "Or type a question", page: "page", stop: "Tap to stop", ask: "Ask me something" },
-  hi: { start: "बात करने के लिए छुएँ", hold: "बोलते समय दबाए रखें", type: "या सवाल लिखें", page: "पृष्ठ", stop: "रोकने के लिए छुएँ", ask: "मुझसे कुछ पूछिए" },
-  as: { start: "কথা পাতিবলৈ স্পৰ্শ কৰক", hold: "কওঁতে হেঁচি ধৰি থাকক", type: "বা প্ৰশ্নটো লিখক", page: "পৃষ্ঠা", stop: "ৰখাবলৈ স্পৰ্শ কৰক", ask: "মোক কিবা এটা সোধক" },
-  kn: { start: "ಮಾತನಾಡಲು ಸ್ಪರ್ಶಿಸಿ", hold: "ಮಾತನಾಡುವಾಗ ಒತ್ತಿಹಿಡಿಯಿರಿ", type: "ಅಥವಾ ಪ್ರಶ್ನೆ ಬರೆಯಿರಿ", page: "ಪುಟ", stop: "ನಿಲ್ಲಿಸಲು ಸ್ಪರ್ಶಿಸಿ", ask: "ನನ್ನನ್ನು ಏನಾದರೂ ಕೇಳಿ" },
+  en: { start: "Tap to talk", hold: "Hold to talk", type: "Or type a question", page: "page", stop: "Tap to stop", ask: "Ask me something", wait: "One moment, please" },
+  hi: { start: "बात करने के लिए छुएँ", hold: "बोलते समय दबाए रखें", type: "या सवाल लिखें", page: "पृष्ठ", stop: "रोकने के लिए छुएँ", ask: "मुझसे कुछ पूछिए", wait: "कृपया थोड़ा इंतज़ार करें" },
+  as: { start: "কথা পাতিবলৈ স্পৰ্শ কৰক", hold: "কওঁতে হেঁচি ধৰি থাকক", type: "বা প্ৰশ্নটো লিখক", page: "পৃষ্ঠা", stop: "ৰখাবলৈ স্পৰ্শ কৰক", ask: "মোক কিবা এটা সোধক", wait: "অনুগ্ৰহ কৰি অলপ অপেক্ষা কৰক" },
+  kn: { start: "ಮಾತನಾಡಲು ಸ್ಪರ್ಶಿಸಿ", hold: "ಮಾತನಾಡುವಾಗ ಒತ್ತಿಹಿಡಿಯಿರಿ", type: "ಅಥವಾ ಪ್ರಶ್ನೆ ಬರೆಯಿರಿ", page: "ಪುಟ", stop: "ನಿಲ್ಲಿಸಲು ಸ್ಪರ್ಶಿಸಿ", ask: "ನನ್ನನ್ನು ಏನಾದರೂ ಕೇಳಿ", wait: "ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ನಿರೀಕ್ಷಿಸಿ" },
 };
 const word = (lang: string, key: string) => (WORDS[lang] ?? WORDS.en)[key];
 function hint(c: StageConfig, lang: string, s: State): string {

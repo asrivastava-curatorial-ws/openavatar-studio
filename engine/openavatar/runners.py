@@ -245,15 +245,17 @@ async def _send_models(core: Core, r: dict, ids: list[str], tell) -> None:
             await packing
 
 
-async def show_from_here(core: Core, r: dict, stage: dict, cert_file: Path, port: int, on: bool = True) -> None:
-    """The Runner shows a display that runs on this PC. For kiosks without a strong graphics card."""
+async def show_from_here(core: Core, r: dict, stage: dict, cert_file: Path, port: int, on: bool = True) -> bool:
+    """The Runner shows a display that runs on this PC. For kiosks without a strong graphics card. False if all its monitors are taken."""
     async with await _open(core, r) as c:
         if not on:
             await _check(await c.delete(f"/api/remote/links/{stage['id']}"))
-            return
+            return False
         mine = await asyncio.to_thread(_address_towards, split_address(r["address"])[0])
-        await _check(await c.put(f"/api/remote/links/{stage['id']}", json={"name": stage["name"], "url": f"https://{mine}:{port}/stage/{stage['id']}#t={stage['token']}", "key": identity(cert_file.read_bytes())}))
+        a = await c.put(f"/api/remote/links/{stage['id']}", json={"name": stage["name"], "url": f"https://{mine}:{port}/stage/{stage['id']}#t={stage['token']}", "key": identity(cert_file.read_bytes())})
+        await _check(a)
         log.info("%s shows “%s” from this PC", r["name"], stage["name"])
+        return bool(a.json()["placed"])
 
 
 def _address_towards(host: str) -> str:

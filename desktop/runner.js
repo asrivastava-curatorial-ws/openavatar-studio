@@ -1,6 +1,6 @@
 // The Runner: puts the displays of a project on their monitors and keeps them there. Everything else is behind F10.
 "use strict";
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, screen, session, shell, WebContentsView } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, screen, session, shell, WebContentsView } = require("electron");
 const { createHash, X509Certificate } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,6 +9,7 @@ const { Engine, askAbout, begin, configDir, forbidden, missingFolder, permit, st
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner", began = Date.now();
 const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden"), X11 = "--ozone-platform=x11";
 begin(TITLE);
+app.commandLine.appendSwitch("no-proxy-server"); // everything shown here comes from this PC or from one in the same building
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
 // On Wayland a program may not choose its monitor; through XWayland it may. The menu entry asks for that itself, this is for everybody else.
@@ -80,13 +81,24 @@ function place(p) {
 const web = { preload: path.join(__dirname, "runner-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false };
 const DARK = `file://${path.join(__dirname, "dark.html")}`;
 const full = (u) => (u.startsWith("/") ? engine.origin + u : u);
-const load = (x) => x.page.webContents.loadURL(full(x.url)).catch(() => {}); // a failure is reported by did-fail-load as well
+/** Loads a display. One that runs on another PC only when that PC answers: until then the monitor stays dark. */
+async function load(x) {
+  const c = x.page.webContents, url = full(x.url), over = () => c.isDestroyed() || full(x.url) !== url;
+  if (/^https:/.test(url)) {
+    try { await net.fetch(new URL("/api/health", url).href, { signal: AbortSignal.timeout(4000) }); } catch {
+      if (over()) return;
+      if (c.getURL() !== DARK) c.loadURL(DARK).catch(() => {});
+      setTimeout(() => !over() && load(x), 4000); return;
+    }
+  }
+  if (!over()) c.loadURL(url).catch(() => {}); // a failure is reported by did-fail-load as well
+}
 
 function openDisplay({ key, url, what }) {
   const { bounds: b, kiosk, span, part, clear } = what, k = kiosk ? 1 : Math.min(1, 1100 / b.width, 700 / b.height); // for a trial on the desk: smaller, with a frame
   const w = new BrowserWindow({
     ...(kiosk ? b : { x: b.x + 50, y: b.y + 50, width: Math.round(b.width * k), height: Math.round(b.height * k), useContentSize: true }), title: TITLE, show: false, frame: !kiosk, kiosk: kiosk && !span, fullscreen: kiosk && !span, skipTaskbar: kiosk,
-    alwaysOnTop: kiosk && span, resizable: !kiosk || !span, hasShadow: !kiosk, autoHideMenuBar: true, transparent: clear && kiosk, backgroundColor: clear && kiosk ? "#00000000" : "#000000", webPreferences: web,
+    alwaysOnTop: kiosk && span, resizable: !(kiosk && span), hasShadow: !kiosk, autoHideMenuBar: true, transparent: clear && kiosk, backgroundColor: clear && kiosk ? "#00000000" : "#000000", webPreferences: web,
   });
   const x = { w, page: w, url, what };
   open.set(key, x); w.setMenu(null);
@@ -101,7 +113,10 @@ function openDisplay({ key, url, what }) {
   if (part) w.on("focus", () => setTimeout(() => !w.isDestroyed() && w.isFocused() && !c.isFocused() && c.focus(), 60)); // the keyboard belongs to the page inside; never at once, or two displays would fight for it
   w.on("close", (e) => { if (quitting || !kiosk) return; e.preventDefault(); });
   w.on("closed", () => { if (x.page !== w && !x.page.webContents?.isDestroyed()) x.page.webContents.close(); if (open.get(key) === x) open.delete(key); if (!quitting && !kiosk && !open.size && running) { running = false; lock(); openSetup(); } });
-  w.once("ready-to-show", () => { if (w.isDestroyed()) return; if (setup || x !== open.values().next().value) w.showInactive(); else w.show(); setup?.moveTop(); }); // the first display has the keyboard
+  w.once("ready-to-show", () => { if (w.isDestroyed()) return; if (setup || x !== open.values().next().value) w.showInactive(); else w.show(); // the first display has the keyboard
+    setup?.moveTop();
+    if (kiosk && span) for (const ms of [50, 500, 2000]) setTimeout(() => !w.isDestroyed() && w.setBounds(b), ms); // a window is born no larger than one monitor; once it is there, it may grow
+  });
 }
 function closeDisplays() { for (const [k, x] of open) { open.delete(k); x.w.destroy(); } lock(); }
 function focusDisplay() { const x = open.values().next().value; if (x) { x.w.show(); x.w.focus(); x.page.webContents.focus(); } }
