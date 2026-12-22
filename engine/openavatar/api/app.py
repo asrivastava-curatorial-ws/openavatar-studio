@@ -9,14 +9,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import GZipMiddleware
 
-from .. import APP_NAME, __version__, characters
+from .. import __version__, characters
 from ..core import Core
-from ..paths import PACKAGE, Paths
-from . import admin, live
+from ..paths import PACKAGE, TITLES, Paths
+from . import admin, live, publish, shared
 from .security import COOKIE, SESSION_HOURS, Gate, good_host, same_origin
 
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' ws: wss: blob: data:; img-src 'self' blob: data:; "
        "media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+PAGES = {"studio": "/studio", "runner": "/setup"}  # where each program begins
 HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin",
            "Permissions-Policy": "microphone=(self), camera=(self), xr-spatial-tracking=(self), fullscreen=(self), geolocation=(), payment=(), usb=()"}
 MIME = {".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".ktx2": "image/ktx2",
@@ -26,7 +27,8 @@ MIME = {".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".webp": "imag
 
 
 def create_app(core: Core, gate: Gate, control) -> FastAPI:
-    app = FastAPI(title=APP_NAME, version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+    name = TITLES[core.app]
+    app = FastAPI(title=name, version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     ui = Paths.ui()
 
     def lan() -> bool:
@@ -67,7 +69,7 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
 
     @app.get("/api/health")
     async def health():
-        return {"app": APP_NAME, "version": __version__, "ok": True}
+        return {"app": name, "version": __version__, "ok": True}
 
     @app.get("/api/me")
     async def me(request: Request):
@@ -76,14 +78,14 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
             ok = True
         except HTTPException:
             ok = False
-        return {"admin": ok, "has_pin": gate.has_pin, "version": __version__}
+        return {"admin": ok, "has_pin": gate.has_pin, "version": __version__, "app": core.app}
 
     @app.post("/api/login")
     async def login(request: Request):
-        d = await admin.body(request)
+        d = await shared.body(request)
         if gate.valid_key(d.get("key")) or (d.get("pin") and gate.check_pin(str(d["pin"]), request.client.host if request.client else "?")):
             return signed_in(JSONResponse({"admin": True}), request)
-        raise HTTPException(401, "That PIN is not right." if gate.has_pin else "Open the Studio on the computer it runs on, and set a PIN there first.")
+        raise HTTPException(401, "That PIN is not right." if gate.has_pin else f"Open {name} on the PC it runs on, and set a PIN there first.")
 
     @app.post("/api/logout")
     async def logout():
@@ -102,13 +104,21 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
     @app.get("/avatars/{name}")
     async def shipped_file(name: str):
         if re.fullmatch(r"[\w\-]+\.(glb|vrm|webp|svg)", name):
-            for d in characters.folders():
+            for d in characters.folders(core.paths):
                 if (d / name).is_file():
                     return FileResponse(d / name, media_type=MIME[Path(name).suffix], headers={"Cache-Control": "public, max-age=3600"})
         raise HTTPException(404, "Not found.")
 
     app.include_router(live.routes(core, lan))
-    app.include_router(admin.routes(core, gate, control))
+    if core.app == "runner":
+        from ..runner import api as runner
+
+        control.desk = runner.Desk(core, control)  # type: ignore[arg-type]
+        app.include_router(runner.remote(core, control))  # type: ignore[arg-type]
+        app.include_router(runner.routes(core, gate, control))  # type: ignore[arg-type]
+    else:
+        app.include_router(admin.routes(core, gate, control))
+        app.include_router(publish.routes(core, gate, control))
 
     # ------------------------------------------------------------ pages
     def html(name: str) -> Response:
@@ -118,11 +128,11 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
 
     @app.get("/")
     async def home():
-        return RedirectResponse("/studio")
+        return RedirectResponse(PAGES[core.app])
 
-    @app.get("/studio")
-    async def studio():
-        return html("studio.html")
+    @app.get(PAGES[core.app])
+    async def start():
+        return html("setup.html" if core.app == "runner" else "studio.html")
 
     @app.get("/stage/{sid}")
     async def stage(sid: str):

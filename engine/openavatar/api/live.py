@@ -15,7 +15,7 @@ from fastapi import APIRouter, Header, HTTPException, WebSocket, WebSocketDiscon
 from fastapi.responses import Response
 
 from .. import languages
-from ..core import Core
+from ..core import LIVE, STAGE, Core
 from ..db import new_id
 from ..dialogue import manners
 from ..dialogue.session import Session
@@ -64,7 +64,18 @@ def public_config(core: Core, stage: dict) -> dict | None:
                            "phrases": {**{k: manners.line(a, c, k) for k in ("listening", "thinking", "nudge", "resting")},
                                        "label": languages.phrase(c, "label_portrait", who if c == "en" else name_in({"name": who, "names": a["names"] if who == a["name"] else {}}, c)) if who
                                        else languages.phrase(c, "label")}} for c in a["languages"]],
-            "language": a["default_language"], "version": core.version}
+            "language": a["default_language"], "version": core.version, "sound": core.sound(stage["id"]), "app": core.app}
+
+
+async def show_changes(core: Core, before: dict, after: dict) -> None:
+    """Displays pick up changes at once: a moved picture while they run, everything else with a fresh start."""
+    changed = {k for k in STAGE if before.get(k) != after.get(k)}
+    for s in [s for s in core.sessions.values() if s.stage.get("id") == after["id"]]:
+        if changed and changed <= set(LIVE):
+            s.stage.update({k: after[k] for k in changed})
+            await s.client.send({"type": "adjust", "stage": {k: after[k] for k in LIVE}})
+        else:
+            await s.client.send({"type": "reload"})
 
 
 def stage_for(core: Core, sid: str, token: str | None) -> dict:

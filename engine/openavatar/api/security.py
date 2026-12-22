@@ -147,7 +147,10 @@ def certificate(folder: Path) -> tuple[Path, Path]:
                 return cert_file, key_file
         except (ValueError, x509.ExtensionNotFound):
             pass
-    key = ec.generate_private_key(ec.SECP256R1())
+    try:  # the key stays, so that paired devices still know this PC when only its address has changed
+        key = serialization.load_pem_private_key(key_file.read_bytes(), None)
+    except (OSError, ValueError, TypeError):
+        key = ec.generate_private_key(ec.SECP256R1())
     who = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OpenAvatar Studio")])
     now = datetime.now(UTC)
     cert = (x509.CertificateBuilder().subject_name(who).issuer_name(who).public_key(key.public_key()).serial_number(x509.random_serial_number())

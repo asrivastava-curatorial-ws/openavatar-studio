@@ -132,6 +132,12 @@ class TtsHub:
         engine = self.clone_engine(lang) if voice.startswith("clone:") else self._catalog[voice].engine
         return hashlib.sha256(json.dumps([2, spoken, lang, voice, round(speed, 2), stamp, engine], ensure_ascii=False).encode()).hexdigest()
 
+    def kept(self, text: str, lang: str, voice: str | None = None, *, speed: float = 1.0, gender: str = "F",
+             pronounce: list[tuple[str, str]] | None = None) -> Path | None:
+        """The file with this sentence, if it has been spoken before."""
+        f = self._path(self._key(speakable(text, lang, pronounce), lang, self.pick(voice, lang, gender), speed))
+        return f if f.is_file() else None
+
     def say(self, text: str, lang: str, voice: str | None = None, *, speed: float = 1.0, gender: str = "F",
             pronounce: list[tuple[str, str]] | None = None, keep: bool = False) -> Utterance:
         """Speak one sentence. With `keep`, the result is also stored on disk (greetings, prepared answers)."""

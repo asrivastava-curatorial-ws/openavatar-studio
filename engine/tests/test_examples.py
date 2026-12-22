@@ -15,7 +15,7 @@ IDS = ("visvesvaraya", "guwahati")
 def test_both_are_offered(core):
     found = {x["id"]: x for x in examples.all_examples(core)}
     assert set(found) == set(IDS)
-    shipped = {c["model"] for c in characters.shipped()}
+    shipped = {c["model"] for c in characters.shipped(core.paths)}
     for i in IDS:
         assert examples._read(i)["avatar"]["look"]["model"] in shipped or not shipped, "its 3D character is part of the app"
         assert found[i]["avatar"] is None

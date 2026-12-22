@@ -79,9 +79,15 @@ ITEMS: tuple[Item, ...] = (
     Item("meaning-bge-m3", "meaning", "Search by meaning (BGE-M3)", "Lets a Hindi, Kannada or Assamese question find the right page of an English PDF.", ("en", "hi", "kn", "as"), "MIT", "https://ollama.com/library/bge-m3",
          ollama="bge-m3", size=1_200_000_000, gpu_gb=1.2, ram_gb=1.5),
     Item("program-ollama", "program", "Ollama", "The program that runs answering models on this PC. Skipped if you already have it.", (), "MIT", "https://github.com/ollama/ollama",
-         (Part("https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst", 1756992961, "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99"),), ram_gb=0.2),
+         (Part("https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst", 1756992961, "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99"),), ram_gb=0.2,
+         extras={"tree": "4e953043509cb40c471c7b20ae01b3cac23456116a21934683293e6d11af690e"}),  # of the unpacked files, see carry.tree; changes with every version
 )
-BY_ID = {i.id: i for i in ITEMS}
+# These come with the Studio's installer. To a kiosk they travel inside the project file.
+CARRIED: tuple[Item, ...] = (
+    Item("voice-kn-indictts", "speak", "Kannada voices: Kaveri and Basava", "Comes with a project that speaks Kannada.", ("kn",), "MIT", "https://github.com/AI4Bharat/Indic-TTS", size=124_100_000, ram_gb=0.4),
+    Item("voice-as-indictts", "speak", "Assamese voices: Junaki and Manas", "Comes with a project that speaks Assamese.", ("as",), "MIT", "https://github.com/AI4Bharat/Indic-TTS", size=124_100_000, ram_gb=0.4),
+)
+BY_ID = {i.id: i for i in (*ITEMS, *CARRIED)}
 
 
 def recommend(gpu_gb: float, ram_gb: float) -> list[str]:

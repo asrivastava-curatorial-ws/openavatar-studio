@@ -13,12 +13,13 @@ import socket
 import sys
 import time
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import uvicorn
 
 from . import __version__, paths
-from .api.app import create_app
+from .api.app import PAGES, create_app
 from .api.security import Gate, addresses, certificate
 from .core import Core
 
@@ -46,6 +47,7 @@ class Control:
 
     def __init__(self, core: Core, host: str, port: int):
         self.core, self.host, self.port = core, host, port
+        self.desk = None  # only in the Runner
         self.moving: dict | None = None
         self.exit = asyncio.Event()
         self.again = False
@@ -56,6 +58,11 @@ class Control:
     @property
     def busy_moving(self) -> bool:
         return self.moving is not None and self.moving["state"] != "failed"
+
+    def tell_shell(self, what: str) -> None:
+        """A word to the kiosk program that has started us: it reads what we print."""
+        if os.environ.get("OPENAVATAR_SUPERVISED"):
+            print(f"SHELL {what}", flush=True)
 
     def restart(self, why: str) -> None:
         log.info("%s", why)
@@ -87,7 +94,7 @@ class Control:
         loop = asyncio.get_running_loop()
         try:
             for s in list(core.sessions.values()):
-                await s.client.send({"type": "error", "code": "maintenance", "message": "The Studio is moving its files. This display comes back by itself."})
+                await s.client.send({"type": "error", "code": "maintenance", "message": "The files are being moved. This display comes back by itself."})
                 await s.client.close(4503)
             if not keep:
                 await core.installer.close()
@@ -166,9 +173,15 @@ def restore_if_asked(p: paths.Paths) -> None:
         f.rename(f.with_name("restore-failed.zip"))
 
 
-async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False) -> int:
-    restore_if_asked(p)
-    core = Core(p)
+async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False, ready: Callable[[Control], object] | None = None) -> int:
+    """`ready` is called once the pages can be opened."""
+    if p.APP == "runner":
+        from .runner.core import RunnerCore
+
+        core: Core = RunnerCore(p)  # type: ignore[arg-type]
+    else:
+        restore_if_asked(p)
+        core = Core(p)
     gate = Gate(p)
     control = Control(core, host, port)
     err = p.config / "last-move-error.txt"
@@ -187,16 +200,19 @@ async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False
         await asyncio.sleep(0.02)
     if core.settings["network"]["lan"]:
         await control.network(True)
-    url = f"http://127.0.0.1:{port}/studio#key={gate.token}"
-    log.info("OpenAvatar Studio %s is ready", __version__)
+    title, page = paths.TITLES[p.APP], PAGES[p.APP]
+    url = f"http://127.0.0.1:{port}{page}#key={gate.token}"
+    log.info("%s %s is ready", title, __version__)
     if not os.environ.get("OPENAVATAR_SUPERVISED"):
-        print(f"\n  OpenAvatar Studio {__version__}\n  Studio:   {url}\n  Projects: {p.projects}\n  Models:   {p.models}\n  Press Ctrl+C to stop.\n", flush=True)
+        print(f"\n  {title} {__version__}\n  {'Studio: ' if p.APP == 'studio' else 'Set-up: '}  {url}\n  Projects: {p.projects}\n  Models:   {p.models}\n  Press Ctrl+C to stop.\n", flush=True)
     else:
         print(f"READY {port}", flush=True)
     if open_browser:
         import webbrowser
 
         webbrowser.open(url)
+    if ready:
+        ready(control)
     watch = asyncio.create_task(control.exit.wait())
     await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
     failed = task.done() and not control.exit.is_set()

@@ -80,6 +80,8 @@ class Installer:
     def start(self, iid: str) -> None:
         if iid not in BY_ID:
             raise InstallError("Unknown item.")
+        if not (BY_ID[iid].parts or BY_ID[iid].ollama):
+            raise InstallError("This voice comes inside the project file. Save the project again in the Studio, with its voices.")
         if iid in self._tasks and not self._tasks[iid].done():
             return
         self.jobs[iid] = {"state": "waiting", "fraction": 0.0, "text": "Waiting", "error": ""}

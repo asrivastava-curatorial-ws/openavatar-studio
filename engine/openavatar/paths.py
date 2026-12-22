@@ -21,7 +21,8 @@ from pathlib import Path
 log = logging.getLogger("openavatar.paths")
 
 PACKAGE = Path(__file__).resolve().parent
-SLUG = "openavatar-studio"
+TITLES = {"studio": "OpenAvatar Studio", "runner": "OpenAvatar Runner"}
+SLUGS = {"studio": "openavatar-studio", "runner": "openavatar-runner"}
 MODELS_MARK, PROJECTS_MARK = ".openavatar-models", ".openavatar-projects"
 
 
@@ -29,22 +30,22 @@ class StorageError(RuntimeError):
     """The message is shown to the curator."""
 
 
-def config_dir() -> Path:
+def config_dir(app: str = "studio") -> Path:
     if env := os.environ.get("OPENAVATAR_CONFIG"):
         return Path(env)
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home())) / "OpenAvatar Studio"
+        return Path(os.environ.get("APPDATA", Path.home())) / TITLES[app]
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "OpenAvatar Studio"
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / SLUG
+        return Path.home() / "Library" / "Application Support" / TITLES[app]
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / SLUGS[app]
 
 
-def default_home() -> Path:
+def default_home(app: str = "studio") -> Path:
     if sys.platform == "win32":
-        return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "OpenAvatar Studio"
+        return Path(os.environ.get("LOCALAPPDATA", Path.home())) / TITLES[app]
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "OpenAvatar Studio" / "data"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / SLUG
+        return Path.home() / "Library" / "Application Support" / TITLES[app] / "data"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / SLUGS[app]
 
 
 def atomic_write(path: Path, data: bytes | str, mode: int = 0o644) -> None:
@@ -80,18 +81,23 @@ def free_gb(p: Path) -> float:
 class Paths:
     """Resolved folders. Environment variables win over the remembered choice, which wins over the defaults."""
 
+    APP = "studio"
+
     def __init__(self, projects: Path | str | None = None, models: Path | str | None = None):
-        self.config = config_dir()
+        self.config = config_dir(self.APP)
         self._pointer = self.config / "storage.json"
         kept = self._read()
         home = os.environ.get("OPENAVATAR_HOME")
         self.chosen = bool(projects or home or kept)  # False until the curator has picked folders
-        self.projects = self._abs(projects or os.environ.get("OPENAVATAR_PROJECTS") or (f"{home}/projects" if home else None) or kept.get("projects") or default_home() / "projects")
-        self.models = self._abs(models or os.environ.get("OPENAVATAR_MODELS") or (f"{home}/models" if home else None) or kept.get("models") or (self.projects.parent / "models" if projects else default_home() / "models"))
+        self.projects = self._abs(projects or os.environ.get("OPENAVATAR_PROJECTS") or (f"{home}/projects" if home else None) or kept.get("projects") or default_home(self.APP) / "projects")
+        self.models = self._abs(models or os.environ.get("OPENAVATAR_MODELS") or (f"{home}/models" if home else None) or kept.get("models") or (self.projects.parent / "models" if projects else self._default_models()))
         self._require_mounted(kept)
         self._make()
         if kept and not (self._was_used("projects") and self._was_used("models")) and self._abs(kept.get("projects", "")) == self.projects and self._abs(kept.get("models", "")) == self.models:
             self.remember()  # the chosen folders now exist, so from here on a missing one means a missing drive
+
+    def _default_models(self) -> Path:
+        return default_home(self.APP) / "models"
 
     @staticmethod
     def _abs(p: Path | str) -> Path:
@@ -109,7 +115,7 @@ class Paths:
         for name, folder, mark in (("projects", self.projects, PROJECTS_MARK), ("models", self.models, MODELS_MARK)):
             if kept.get(name) and self._abs(kept[name]) == folder and not (folder / mark).exists() and self._was_used(name):
                 raise StorageError(f"The {name} folder {folder} cannot be found. Is its drive connected and mounted? "
-                                   f"To choose another folder, run: openavatar storage --{name} /new/folder")
+                                   f"To choose another folder, run: {'openavatar' if self.APP == 'studio' else 'openavatar-runner'} storage --{name} /new/folder")
 
     def _was_used(self, name: str) -> bool:
         try:
@@ -127,7 +133,7 @@ class Paths:
             m = folder / mark
             if not m.exists():
                 try:
-                    m.write_text("OpenAvatar Studio keeps its files in this folder.\n")
+                    m.write_text(f"{TITLES[self.APP]} keeps its files in this folder.\n")
                 except OSError as e:
                     raise StorageError(f"The folder {folder} is read-only. Choose one that you can write to.") from e
         if os.name == "posix":
@@ -164,7 +170,7 @@ class Paths:
     def ui() -> Path | None:
         """The built web interface."""
         for p in (os.environ.get("OPENAVATAR_UI"), PACKAGE / "ui", PACKAGE.parent.parent / "ui" / "dist"):
-            if p and (Path(p) / "studio.html").is_file():
+            if p and (Path(p) / "stage.html").is_file():
                 return Path(p)
         return None
 
@@ -301,7 +307,7 @@ def move_folder(src: Path, dst: Path, tell: Callable[[float, str], None] = lambd
 
 def _tidy(folder: Path) -> None:
     """Remove the old folder, and the one above it if it was ours and is empty too."""
-    for d in (folder, folder.parent if folder.parent.name in (SLUG, "OpenAvatar-Studio") else None):
+    for d in (folder, folder.parent if folder.parent.name in (*SLUGS.values(), "OpenAvatar-Studio", "OpenAvatar-Runner") else None):
         if d and d.is_dir() and not any(d.iterdir()):
             d.rmdir()
 

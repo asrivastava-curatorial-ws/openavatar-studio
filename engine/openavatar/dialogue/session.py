@@ -111,6 +111,7 @@ class Session:
         self._guard = Guard(avatar)
         self._blocked = 0  # questions stopped in a row
         self._rest_until = 0.0  # after too many of them the avatar takes a break
+        self.asleep = False  # outside the opening hours
         self._primed: tuple[int, ...] = ()
         self._primed_hits: list[Hit] = []
         self._prime_task: asyncio.Task | None = None
@@ -161,10 +162,26 @@ class Session:
 
     # ---------------------------------------------------------------- visitor actions
     async def start(self) -> None:
+        if self.core.asleep:
+            await self.sleep(True)
         await self._tell({"type": "state", "state": self.state})
         self._spawn(self._prime_system())
 
+    async def sleep(self, on: bool) -> None:
+        """Outside the opening hours a display is dark and hears nothing."""
+        if on == self.asleep:
+            return
+        self.asleep = on
+        if on:
+            await self.reset()
+            self.listening = False
+            await self._set("asleep")
+        else:
+            await self._set("idle")  # the display opens its microphone again by itself
+
     async def listen(self, on: bool) -> None:
+        if self.asleep:
+            return
         self.listening = on
         if on:
             self._vad.reset()
@@ -195,7 +212,7 @@ class Session:
 
     async def greet(self) -> None:
         """Someone has arrived: a tap, a sensor, or the first word."""
-        if self.resting:
+        if self.resting or self.asleep:
             return
         self.awake = True
         self._last_activity = time.monotonic()
@@ -205,7 +222,7 @@ class Session:
     async def ask(self, text: str) -> None:
         """A typed question."""
         text = " ".join(text.split())[:600]
-        if not text or self.resting:
+        if not text or self.resting or self.asleep:
             return
         self.awake = True
         await self.interrupt("new question")
@@ -285,7 +302,7 @@ class Session:
 
     # ---------------------------------------------------------------- hearing
     async def audio(self, raw: bytes) -> None:
-        if not self.listening or self._closed or self.resting:
+        if not self.listening or self._closed or self.resting or self.asleep:
             return
         for frame, p in self._vad.push(dsp.pcm16_to_float(raw)):
             await self._frame(frame, p)
@@ -530,7 +547,7 @@ class Session:
         await self._set(self._quiet_state())
 
     def _quiet_state(self) -> str:
-        return "resting" if self.resting else "hearing" if self._ear else "listening" if self.listening else "idle"
+        return "asleep" if self.asleep else "resting" if self.resting else "hearing" if self._ear else "listening" if self.listening else "idle"
 
     def _count(self, d: Draft) -> None:
         if d.heard and d.outcome not in ("care", "failed"):

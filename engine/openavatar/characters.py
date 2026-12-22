@@ -24,14 +24,14 @@ class BadModel(ValueError):
     """The file cannot be used; the message says why."""
 
 
-def folders() -> list[Path]:
-    """Ready-made characters: shipped with the app, or dropped in as packs."""
-    return [d for p in Paths.packs() for d in (p / "avatars",) if d.is_dir()]
+def folders(paths: Paths) -> list[Path]:
+    """Ready-made characters: shipped with the app, dropped in as packs, or carried by a project."""
+    return [d for p in paths.packs() for d in (p / "avatars",) if d.is_dir()]
 
 
-def shipped() -> list[dict]:
+def shipped(paths: Paths) -> list[dict]:
     out = []
-    for d in folders():
+    for d in folders(paths):
         for f in sorted(d.glob("*.json")):
             m = json.loads(f.read_text(encoding="utf-8"))
             out.append({**m, "id": f"builtin:{f.stem}", "model": f"builtin:{f.stem}", "kind": "3d", "picture": f"/avatars/{f.stem}.webp", "own": False})

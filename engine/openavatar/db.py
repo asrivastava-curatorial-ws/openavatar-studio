@@ -51,6 +51,13 @@ MIGRATIONS: list[str] = [
     CREATE INDEX turns_by_conversation ON turns(conversation_id);
     """,
     "CREATE TABLE characters (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created REAL NOT NULL);",
+    # what is published for the Runner, the Runners on the network, and where a visitor's question was asked ("runner:number"; empty: here)
+    """
+    CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL);
+    CREATE TABLE runners (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created REAL NOT NULL);
+    ALTER TABLE turns ADD COLUMN origin TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX turns_by_origin ON turns(origin) WHERE origin <> '';
+    """,
 ]
 
 

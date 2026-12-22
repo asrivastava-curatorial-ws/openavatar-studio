@@ -44,6 +44,7 @@ class Program:
         self._falls: deque[float] = deque(maxlen=5)
         self.state = "stopped"  # stopped | starting | running | failed
         self.detail = ""
+        self.announce: Callable[[int], None] = lambda port: None  # told the port whenever the program has started
 
     @property
     def url(self) -> str:
@@ -86,6 +87,7 @@ class Program:
                     if (await c.get(self.url + self._health)).status_code < 500:
                         self.state = "running"
                         log.info("%s is running on port %d", self.name, self.port)
+                        self.announce(self.port)
                         return
                 await asyncio.sleep(0.15)
         self.state, self.detail = "failed", self._last_words()

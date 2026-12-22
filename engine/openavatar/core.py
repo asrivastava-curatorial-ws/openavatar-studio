@@ -24,6 +24,7 @@ from .audio import dsp, restore
 from .db import Database, new_id
 from .dialogue import desk, guard, manners
 from .dialogue.segment import split
+from .jobs import Jobs
 from .knowledge.embed import LetterGroups, OllamaEmbedder, OpenAIEmbedder
 from .knowledge.store import KnowledgeStore
 from .llm.providers import Anthropic, ModelError, Ollama, OpenAIStyle, Provider, WithFallback
@@ -68,11 +69,15 @@ AVATAR: dict[str, Any] = {
     "desk": dict(desk.DEFAULT),  # opening hours, tickets, shows, places
     "quick": {},  # questions to tap on the display, for each language
 }
+LINES = ("greeting", "not_heard", "no_answer", "thinking", "trouble", "blocked", "declined", "care", "pause")
 WHOLE = ("voice", "greetings", "names", "guard", "portrays", "desk", "quick")  # their entries are replaced one by one, not mixed with the old ones
 STAGE: dict[str, Any] = {
     "avatar": "", "layout": "screen", "flip": False, "rotate": 0, "listen": "open", "interrupt": "voice", "pace": 1.0, "captions": "both", "sources": True,
     "language_buttons": True, "type_box": False, "ai_label": True, "filler": True, "reset_after": 45, "scale": 1.0, "offset": [0.0, 0.0], "gap": 0.0, "accent": "#58a6ff", "sleep_after": 0,
+    "stereo": "sbs", "depth": 1.0, "swap_eyes": False,  # for 3D screens and projectors
+    "corners": [0.0] * 8,  # how far each corner is moved, for projectors that stand at an angle: x and y of top left, top right, bottom right, bottom left
 }
+LIVE = ("scale", "offset", "gap", "rotate", "flip", "depth", "swap_eyes", "corners", "accent")  # a display takes these over while it is running
 
 
 def merged(base: dict, over: dict | None) -> dict:
@@ -94,6 +99,9 @@ def merged_loose(base: dict, over: dict) -> dict:
 
 
 class Core:
+    app = "studio"
+    asleep = False  # outside the opening hours of a kiosk
+
     def __init__(self, paths: Paths):
         self.paths = paths
         self.started = time.time()
@@ -107,10 +115,13 @@ class Core:
         self.problems: dict[str, dict] = {}
         self.busy: str = ""
         self.sessions: dict[str, Any] = {}  # connection id -> live session
+        self.jobs = Jobs(self)
         self.ollama = Program("ollama", self._ollama_command, "/api/version", paths.logs, patience=40)
         self.zonos = Program("zonos3", self._zonos_command, "/v2/capabilities", paths.logs, patience=180)
         self.installer = Installer(paths, self.ollama_url, self.ensure_ollama, self._installed)
         self._existing_ollama: dict = {"running": False, "models": []}
+        self._shared_ollama: str | None = None  # the one that the Studio or the Runner has started on the same PC
+        self.ollama.announce = self._announce_ollama
         self._tasks: set[asyncio.Task] = set()
         self._secrets = self._load_secrets()
         self.version = __version__
@@ -128,6 +139,7 @@ class Core:
         await self.knowledge.start()
         self.spawn(self.warm(), "warm")
         self.spawn(self._daily(), "daily")
+        self.spawn(self._watch_other(), "watch-ollama")
 
     async def stop(self) -> None:
         for s in list(self.sessions.values()):
@@ -221,11 +233,37 @@ class Core:
     def ollama_url(self) -> str | None:
         if self.settings["ollama"]["mode"] == "existing":
             return self.settings["ollama"]["url"].rstrip("/") or None
-        return self.ollama.url if self.ollama.running else None
+        return self.ollama.url if self.ollama.running else self._shared_ollama
 
     async def ensure_ollama(self) -> None:
-        if self.settings["ollama"]["mode"] == "own" and self.ollama_binary() and not self.ollama.running:
+        """Studio and Runner on one PC use the same Ollama: two copies of a large model would not fit on the graphics card."""
+        if self.settings["ollama"]["mode"] != "own" or self.ollama.running:
+            return
+        self._shared_ollama = await self._ollama_of_the_other()
+        if not self._shared_ollama and self.ollama_binary():
             await self.ollama.start()
+
+    def _announce_ollama(self, port: int) -> None:
+        atomic_write(self.paths.ollama_models / "serving.json", json.dumps({"port": port, "pid": os.getpid()}))
+
+    async def _ollama_of_the_other(self) -> str | None:
+        try:
+            d = json.loads((self.paths.ollama_models / "serving.json").read_text())
+            url = f"http://127.0.0.1:{int(d['port'])}"
+            if d["pid"] == os.getpid():
+                return None
+            async with httpx.AsyncClient(timeout=1.5) as c:
+                return url if (await c.get(url + "/api/version")).status_code == 200 else None
+        except (OSError, ValueError, KeyError, TypeError, httpx.HTTPError):
+            return None
+
+    async def _watch_other(self) -> None:
+        """When the other program is closed, its Ollama goes with it: start our own at once."""
+        while True:
+            await asyncio.sleep(2)
+            if self._shared_ollama and self.settings["ollama"]["mode"] == "own" and await self._ollama_of_the_other() != self._shared_ollama:
+                log.info("the shared Ollama is gone, starting our own")
+                await self.reconfigure()
 
     async def look_for_ollama(self) -> dict:
         """Is the person's own Ollama running already, and what has it got?"""
@@ -346,7 +384,7 @@ class Core:
         order = {"local": (local, None), "cloud": (cloud, None), "local_first": (local, cloud), "cloud_first": (cloud, local)}.get(a["use"], (local, None))
         ready = [p for p in order if p]
         old = self.llm
-        self.llm = WithFallback(ready[0], ready[1] if len(ready) > 1 else None) if ready else Unavailable()
+        self.llm = WithFallback(ready[0], ready[1] if len(ready) > 1 else None) if ready else Unavailable(self.app)
         self.spawn(_close_later(old), "close-model")
 
     def _configure_meaning(self) -> None:
@@ -376,6 +414,7 @@ class Core:
             with contextlib.suppress(RuntimeError):
                 await self.ensure_ollama()
         else:
+            self._shared_ollama = None
             await self.ollama.stop()
         await self.installer.refresh_ollama()
         self.configure()
@@ -426,12 +465,9 @@ class Core:
                     if e:
                         await loop.run_in_executor(self.hear_pool, lambda e=e, lang=lang: _exercise(e, lang))
                     for a in {x["id"]: x for x in avatars}.values():
-                        g, v = a["look"].get("gender", "F"), a["voice"]
-                        for key in ("greeting", "not_heard", "no_answer", "thinking", "trouble", "blocked", "declined", "care", "pause"):
-                            for part in split(manners.line(a, lang, key)):
-                                await loop.run_in_executor(self.speak_pool, lambda p=part, a=a, v=v, g=g, lang=lang: self.tts.say(
-                                    p, lang, v.get(lang), speed=float(v.get("speed", 1.0)), gender=g, pronounce=[tuple(x) for x in v.get("pronounce", [])], keep=True))
-                        await loop.run_in_executor(self.speak_pool, self.tts.warm, v.get(lang), lang, g)
+                        for part in self.fixed_lines(a, lang):
+                            await self.speak_ahead(a, lang, part)
+                        await loop.run_in_executor(self.speak_pool, self.tts.warm, a["voice"].get(lang), lang, a["look"].get("gender", "F"))
                 except NoVoice:
                     continue
                 except Exception as e:
@@ -444,6 +480,24 @@ class Core:
                     await first.warm()
         finally:
             self.busy = ""
+
+    @staticmethod
+    def fixed_lines(a: dict, lang: str) -> list[str]:
+        """What this avatar says word for word: its greeting, "I did not hear you", and so on."""
+        return [part for key in LINES for part in split(manners.line(a, lang, key))]
+
+    def prepared_lines(self, a: dict, lang: str) -> list[str]:
+        """The sentences of the answers that a person has written for it."""
+        return [part for cid in a["answers"]["knowledge"] for q in self.knowledge.faqs(cid) if q["lang"] == lang for part in split(q["answer"])]
+
+    @staticmethod
+    def voice_of(a: dict, lang: str) -> dict[str, Any]:
+        v = a["voice"]
+        return {"voice": v.get(lang), "speed": float(v.get("speed", 1.0)), "gender": a["look"].get("gender", "F"), "pronounce": [tuple(x) for x in v.get("pronounce", [])]}
+
+    async def speak_ahead(self, a: dict, lang: str, text: str) -> None:
+        """Say a sentence into the memory on disk, so that it starts at once when it is needed."""
+        await asyncio.get_running_loop().run_in_executor(self.speak_pool, lambda: self.tts.say(text, lang, **self.voice_of(a, lang), keep=True))
 
     # ---------------------------------------------------------------- avatars and displays
     def avatars(self) -> list[dict]:
@@ -488,6 +542,10 @@ class Core:
         self.db.run("INSERT INTO stages VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, data=excluded.data, updated=excluded.updated",
                     (sid, name, secrets.token_urlsafe(18), json.dumps(d), now, now))
         return sid
+
+    def sound(self, sid: str) -> dict | None:
+        """Which microphone and speaker a display uses; the Studio leaves that to the system."""
+        return None
 
     def new_stage_token(self, sid: str) -> None:
         self.db.run("UPDATE stages SET token=? WHERE id=?", (secrets.token_urlsafe(18), sid))
@@ -565,8 +623,11 @@ class Unavailable:
 
     kind, model, local = "none", "", True
 
+    def __init__(self, app: str = "studio"):
+        self._where = "Open the Studio, then Engines." if app == "studio" else "Open the set-up, then Answers."
+
     async def stream(self, messages, *, max_tokens, temperature, usage=None):
-        raise ModelError("No answering model is set up yet. Open the Studio, then Engines.")
+        raise ModelError(f"No answering model is set up yet. {self._where}")
         yield ""  # pragma: no cover
 
     async def check(self) -> dict:
@@ -642,7 +703,8 @@ def check_stage(d: dict) -> dict:
         if d[k] not in allowed:
             d[k] = STAGE[k]
 
-    one("layout", ("screen", "hologram", "pyramid", "sides", "fan", "transparent"))
+    one("layout", ("screen", "hologram", "pyramid", "sides", "fan", "stereo", "transparent"))
+    one("stereo", ("sbs", "sbs-full", "tab", "red-cyan"))
     one("listen", ("open", "tap", "hold"))
     one("interrupt", ("voice", "button", "off"))
     one("captions", ("both", "answer", "question", "off"))
@@ -654,8 +716,11 @@ def check_stage(d: dict) -> dict:
     d["sleep_after"] = _number(d["sleep_after"], 0, 1440, 0)
     o = d["offset"] if isinstance(d["offset"], list) and len(d["offset"]) == 2 else [0, 0]
     d["offset"] = [_number(o[0], -1, 1, 0.0), _number(o[1], -1, 1, 0.0)]
+    d["depth"] = _number(d["depth"], 0, 3, 1.0)
+    c = d["corners"] if isinstance(d["corners"], list) and len(d["corners"]) == 8 else [0.0] * 8
+    d["corners"] = [round(_number(x, -0.45, 0.45, 0.0), 4) for x in c]  # less than half, so that the picture never turns inside out
     d["accent"] = d["accent"] if isinstance(d["accent"], str) and len(d["accent"]) == 7 and d["accent"][0] == "#" and all(c in "0123456789abcdefABCDEF" for c in d["accent"][1:]) else STAGE["accent"]
-    for k in ("flip", "sources", "language_buttons", "type_box", "ai_label", "filler"):
+    for k in ("flip", "sources", "language_buttons", "type_box", "ai_label", "filler", "swap_eyes"):
         d[k] = bool(d[k])
     d["avatar"] = _text(d["avatar"], 40)
     return d
