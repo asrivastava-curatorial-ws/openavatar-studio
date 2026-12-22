@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import "../common/theme.css";
 import "./studio.css";
 import { api, type Status } from "../common/api";
-import { Bar, Button, Icon, NoteProvider, Text, useLoad, useRun } from "../common/ui";
+import { Bar, Button, Icon, NoteProvider, Text, useLoad } from "../common/ui";
 import { Avatars } from "./avatars";
 import { Displays } from "./displays";
 import { Engines } from "./engines";
@@ -41,9 +41,10 @@ function App() {
 }
 
 function Login({ done }: { done: () => void }) {
-  const [pin, setPin] = useState(""), [busy, run] = useRun(), [me] = useLoad(() => api.get<{ has_pin: boolean }>("/api/me"), []);
+  const [pin, setPin] = useState(""), [busy, setBusy] = useState(false), [wrong, setWrong] = useState(""), [me] = useLoad(() => api.get<{ has_pin: boolean }>("/api/me"), []);
+  async function enter(e: Event) { e.preventDefault(); setBusy(true); try { await api.post("/api/login", { pin }); done(); } catch (x) { setWrong(x instanceof Error ? x.message : String(x)); setPin(""); } finally { setBusy(false); } }
   return <div class="center" style={{ maxWidth: "440px" }}><div class="brand" style={{ padding: 0 }}><img src="/icon.svg" alt="" />OpenAvatar Studio</div>
-    {me?.has_pin ? <form class="card" onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.post("/api/login", { pin }))) done(); }}><h2>Sign in</h2><label class="field"><span>PIN</span><Text type="password" value={pin} set={setPin} autofocus autocomplete="current-password" /></label><Button kind="main" type="submit" busy={busy} disabled={!pin}>Sign in</Button></form>
+    {me?.has_pin ? <form class="card" onSubmit={(e) => void enter(e)}><h2>Sign in</h2><label class="field"><span>PIN</span><Text type="password" value={pin} set={setPin} autofocus autocomplete="current-password" /></label>{wrong && <p role="alert" style={{ color: "var(--red)" }}>{wrong}</p>}<Button kind="main" type="submit" busy={busy} disabled={!pin}>Sign in</Button></form>
       : <div class="card"><h2>Open the Studio on its own computer</h2><p class="dim">For safety, the Studio opens only from the OpenAvatar Studio app, or from the address that the engine prints when it starts. To sign in from other devices, set a PIN there under Settings, Network.</p></div>}</div>;
 }
 

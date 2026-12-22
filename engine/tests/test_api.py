@@ -56,6 +56,18 @@ async def test_nothing_is_open_without_signing_in(web):
     assert checked > 50
 
 
+async def test_every_file_of_the_interface_is_served(web):
+    from openavatar.paths import Paths
+
+    ui = Paths.ui()
+    if ui is None:
+        pytest.skip("the interface has not been built")
+    for f in ui.rglob("*"):
+        if f.is_file():
+            r = await web.get("/" + f.relative_to(ui).as_posix())
+            assert r.status_code == 200 and len(r.content) == f.stat().st_size, f
+
+
 async def test_sign_in_with_key_and_pin(web):
     assert (await web.get("/api/me")).json()["admin"] is False
     assert (await web.post("/api/login", json={"key": "wrong"})).status_code == 401

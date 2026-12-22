@@ -21,8 +21,9 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-s
 HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin",
            "Permissions-Policy": "microphone=(self), camera=(self), xr-spatial-tracking=(self), fullscreen=(self), geolocation=(), payment=(), usb=()"}
 MIME = {".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".json": "application/json", ".ktx2": "image/ktx2",
-        ".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".html": "text/html; charset=utf-8",
-        ".fbx": "application/octet-stream", ".hdr": "application/octet-stream", ".bin": "application/octet-stream", ".txt": "text/plain; charset=utf-8", ".tflite": "application/octet-stream"}
+        ".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".html": "text/html; charset=utf-8",
+        ".fbx": "application/octet-stream", ".hdr": "application/octet-stream", ".bin": "application/octet-stream", ".txt": "text/plain; charset=utf-8", ".tflite": "application/octet-stream",
+        ".data": "application/octet-stream", ".binarypb": "application/octet-stream"}
 
 
 def avatar_folders() -> list[Path]:

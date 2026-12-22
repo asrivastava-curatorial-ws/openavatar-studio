@@ -742,7 +742,7 @@ class Session:
         self._primed, self._primed_hits = ids, found.hits
         with contextlib.suppress(ModelError, OSError):
             m = prompts.conversation(self.avatar, self.lang, self._history, "", found.hits)
-            m[-1]["content"] = m[-1]["content"].split("\n\nVisitor asks:")[0]
+            m[-1]["content"] = prompts.before_the_question(m[-1]["content"])
             await self.core.prime(m)
 
     # ---------------------------------------------------------------- memory and records

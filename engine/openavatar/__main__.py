@@ -9,9 +9,18 @@ import os
 import shutil
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 from . import __version__, languages, paths
+
+START = "\r\x1b[K" if sys.stdout.isatty() else ""  # back to the beginning of an empty line
+
+
+def _progress(name: str, fraction: float, text: str) -> None:
+    """One line that is written over again; nothing at all when the output goes into a file."""
+    if sys.stdout.isatty():
+        print(f"\r{name}: {fraction * 100:5.1f} %  {text[:60]:60}", end="", flush=True)
 
 
 def _paths(a: argparse.Namespace) -> paths.Paths:
@@ -78,9 +87,9 @@ def cmd_models(a: argparse.Namespace) -> int:
                 continue
             core.installer.start(n)
             while (j := core.installer.jobs[n])["state"] in ("waiting", "working"):
-                print(f"\r{n}: {j['fraction'] * 100:5.1f} %  {j['text'][:60]:60}", end="", flush=True)
+                _progress(n, j["fraction"], j["text"])
                 await asyncio.sleep(0.5)
-            print(f"\r{n}: {j['state']} {j['error']:80}")
+            print(f"{START}{n}: {j['state']} {j['error']}".rstrip())
             if j["state"] != "done":
                 return 1
         return 0
@@ -128,8 +137,8 @@ def cmd_storage(a: argparse.Namespace) -> int:
         return 1
     for n, f in new.items():
         if not a.keep:
-            paths.move_folder(getattr(cur, n), f, lambda x, t, n=n: print(f"\r{n}: {x * 100:5.1f} %  {t:50}", end="", flush=True))
-            print()
+            paths.move_folder(getattr(cur, n), f, partial(_progress, n))
+            print(f"{START}{n}: moved to {f}")
         cur.remember(**{n: f})
         setattr(cur, n, f)
     print("Done.")

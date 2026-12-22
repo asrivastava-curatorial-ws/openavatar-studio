@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import time
+
 from .. import languages
 from ..knowledge.store import Hit
+from ..tts.translit import name_in
 
 UNSURE = "[?]"
 
@@ -25,8 +28,9 @@ def system_prompt(avatar: dict, lang: str) -> str:
     spoken = languages.get(lang)
     n = max(1, min(6, int(avatar["answers"]["max_sentences"])))
     gender = {"F": "You are a woman; use feminine verb forms.", "M": "You are a man; use masculine verb forms."}.get(avatar["look"].get("gender", "F"), "") if lang == "hi" else ""
+    name, here = avatar["name"], name_in(avatar, lang)
     lines = [
-        f"You are {avatar['name']}, {p['role'].strip() or 'a friendly guide'}{(' at ' + p['place'].strip()) if p['place'].strip() else ''}. Visitors speak to you and hear your answer spoken aloud.",
+        f"You are {name if here == name else f'{name} ({here})'}, {p['role'].strip() or 'a friendly guide'}{(' at ' + p['place'].strip()) if p['place'].strip() else ''}. Visitors speak to you and hear your answer spoken aloud.",
         "",
         "How to speak:",
         f"- Always answer in {spoken.answer_in}. {gender}".rstrip(),
@@ -49,9 +53,10 @@ def system_prompt(avatar: dict, lang: str) -> str:
 
 def with_notes(question: str, hits: list[Hit], lang: str, budget: int = 2800) -> str:
     """The visitor's question with the passages that belong to it."""
-    spoken = languages.get(lang).name
+    # the time stands after the notes, because everything before it may already have been read by a local model
+    ask = f"It is now {time.strftime('%A, %d %B %Y, %H:%M')}.\nVisitor asks: {question}\nReply in {languages.get(lang).name}."
     if not hits:
-        return f"(No reference notes match this question.)\n\nVisitor asks: {question}\nReply in {spoken}."
+        return f"(No reference notes match this question.)\n\n{ask}"
     notes, used = [], 0
     for h in hits:
         t = h.text.strip()
@@ -60,7 +65,12 @@ def with_notes(question: str, hits: list[Hit], lang: str, budget: int = 2800) ->
         where = f"{h.title}, page {h.page}" + (f", {h.heading}" if h.heading else "")
         notes.append(f"({where})\n{t[: budget - used] if not used else t}")
         used += len(t)
-    return "Reference notes:\n" + "\n\n".join(notes) + f"\n\nVisitor asks: {question}\nReply in {spoken}."
+    return "Reference notes:\n" + "\n\n".join(notes) + f"\n\n{ask}"
+
+
+def before_the_question(content: str) -> str:
+    """The part that is known while the visitor is still talking, for a model that reads ahead."""
+    return content.split("\n\nIt is now ")[0]
 
 
 def conversation(avatar: dict, lang: str, history: list[tuple[str, str]], question: str, hits: list[Hit]) -> list[dict]:

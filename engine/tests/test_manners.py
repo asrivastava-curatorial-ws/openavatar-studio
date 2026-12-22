@@ -74,3 +74,14 @@ def test_engines_are_loaded_again_only_when_something_changed(tmp_path):
         s.engine("en")
         t.engine("mouth")
     assert made == [("ear", "/models/a"), ("mouth", 5), ("mouth", 8)]
+
+
+def test_the_part_read_ahead_is_the_start_of_the_real_prompt():
+    from types import SimpleNamespace as Hit
+
+    from openavatar.llm import prompts
+
+    hits = [Hit(title="Guide", page=2, heading="Engine", text="It was built in 1907."), Hit(title="Guide", page=3, heading="", text="It weighs 38 tonnes.")]
+    early, real = prompts.with_notes("when was the", hits, "en"), prompts.with_notes("When was the engine built?", hits, "en")
+    ahead = prompts.before_the_question(early)
+    assert real.startswith(ahead) and "1907" in ahead and "38 tonnes" in ahead and "Visitor asks" not in ahead
