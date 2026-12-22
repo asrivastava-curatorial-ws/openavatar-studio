@@ -107,6 +107,39 @@ async def playing(kiosk, file):
 
 
 # ---------------------------------------------------------------- a kiosk by itself
+async def test_another_project_takes_over_the_monitors(published, kiosk, tmp_path):
+    core, _, file = published
+    await playing(kiosk, file)
+    beamer = {"id": 7, "label": "Projector", "x": 1920, "y": 0, "width": 1920, "height": 1080}
+    await kiosk.web.put("/api/runner", json={"screens": [{"display": core.stages()[0]["id"], "monitor": beamer, "area": None}]})
+    new = [core.save_stage(None, {"name": n, "avatar": core.avatars()[0]["id"]}) for n in ("Left", "Right")]
+    p = project.save(core, None, {"name": "Second hall", "displays": new})
+    await asyncio.to_thread(project.write, core, p, tmp_path / "second.oav")
+    await playing(kiosk, tmp_path / "second.oav")
+    have = [s["id"] for s in kiosk.core.stages()]
+    assert sorted(have) == sorted(new) and kiosk.core.site["screens"] == [{"display": have[0], "monitor": beamer, "area": None}]
+
+
+async def test_an_open_display_takes_over_changes_without_a_break(published, kiosk):
+    await playing(kiosk, published[2])
+    stage = kiosk.core.stages()[0]
+    async with websockets.connect(f"ws://127.0.0.1:{kiosk.http}/ws/stage/{stage['id']}") as ws:
+        await ws.send(json.dumps({"type": "hello", "token": stage["token"]}))
+
+        async def told(change):
+            await kiosk.web.put(f"/api/stages/{stage['id']}", json=change)
+            while True:
+                m = json.loads(await asyncio.wait_for(ws.recv(), 5))
+                if m["type"] in ("adjust", "reload"):
+                    return m
+
+        m = await told({"layout": "stereo", "stereo": "tab", "depth": 1.4, "corners": [0.1, 0, 0, 0, 0, 0, 0, 0]})
+        assert m["type"] == "adjust" and (m["stage"]["layout"], m["stage"]["stereo"], m["stage"]["depth"], m["stage"]["corners"][0]) == ("stereo", "tab", 1.4, 0.1)
+        assert "token" not in m["stage"] and next(iter(kiosk.core.sessions.values())).stage["layout"] == "stereo"
+        assert (await told({"captions": "off", "interrupt": "off"}))["stage"]["captions"] == "off"
+        assert (await told({"listen": "hold"}))["type"] == "reload" and (await told({"layout": "transparent"}))["type"] == "reload"
+
+
 async def test_a_kiosk_starts_empty_and_plays_what_it_is_given(published, kiosk):
     core, p, file = published
     about = (await kiosk.web.get("/api/runner")).json()
@@ -116,6 +149,7 @@ async def test_a_kiosk_starts_empty_and_plays_what_it_is_given(published, kiosk)
     assert about["project"]["name"] == "Entrance" and about["project"]["version"] == 1
     s = (await kiosk.web.get("/api/stages")).json()[0]
     assert s["id"] == core.stages()[0]["id"] and s["token"] != core.stages()[0]["token"]
+    assert about["screens"] == [{"display": s["id"], "monitor": None, "area": None}] and (await kiosk.web.get("/api/runner/shell")).json()["ready"], "one display goes to the main monitor by itself"
     await kiosk.web.put("/api/runner", json={"screens": [{"display": s["id"], "monitor": {"id": 7, "label": "HDMI", "width": 1920, "height": 1080}}, {"display": "../x"}]})
     assert kiosk.words == ["apply"]
     shell = (await kiosk.web.get("/api/runner/shell")).json()

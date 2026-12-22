@@ -20,26 +20,28 @@ export async function afterRestart(): Promise<void> {
 }
 const picture = (k: Kept["avatars"][number]) => (k.look.kind === "3d" && k.look.model.startsWith("builtin:") ? `/avatars/${k.look.model.slice(8)}.webp` : "/icon.svg");
 
-export function OpenFile({ compact }: { compact?: boolean }) {
+/** `file` is the path of a file that was opened with a double click. */
+export function OpenFile({ compact, file }: { compact?: boolean; file?: string }) {
   const [job, setJob] = useState<Job | null>(null), [sent, setSent] = useState(-1), [busy, run] = useRun(), note = useNote();
-  const open = (f: File) => run(async () => {
-    const models = /\.oam$/i.test(f.name);
-    if (!/\.(oav|oam)$/i.test(f.name)) throw new Error("Choose a project (.oav) or models (.oam) file from OpenAvatar Studio.");
+  const open = (f: File | string) => run(async () => {
+    const name = typeof f === "string" ? f : f.name, models = /\.oam$/i.test(name), to = models ? "/api/runner/models" : "/api/runner/projects";
+    if (!/\.(oav|oam)$/i.test(name)) throw new Error("Choose a project (.oav) or models (.oam) file from OpenAvatar Studio.");
     try {
-      const first = await api.upload<Job & { id: string }>(models ? "/api/runner/models" : "/api/runner/projects", f, "raw", setSent);
+      const first = typeof f === "string" ? await api.post<Job & { id: string }>(to, { path: f }) : await api.upload<Job & { id: string }>(to, f, "raw", setSent);
       setSent(-1); if (first.id) await follow(first, setJob);
       if (models) note("The models are installed."); else await afterRestart();
     } finally { setSent(-1); setJob(null); }
   });
+  useEffect(() => { if (file) { history.replaceState(null, "", "#/project"); void open(file); } }, [file]);
   if (busy) return <Bar f={sent >= 0 ? sent * 0.5 : 0.5 + (job?.fraction ?? 0) * 0.5} text={sent >= 0 && sent < 1 ? "Copying" : job?.text || "Checking"} />;
   return <DropZone accept=".oav,.oam" onFiles={(x) => void open(x[0])}><p>{compact ? "Drop a models file (.oam) here" : "Drop a project file (.oav) here"}</p></DropZone>;
 }
 
-export function Projects({ about, reload }: Props) {
+export function Projects({ about, reload, path }: Props) {
   const [list, load] = useLoad(() => api.get<Kept[]>("/api/runner/projects"), [about.project?.version]), [busy, run] = useRun(), [del, setDel] = useState<Kept | null>(null), now = list?.find((x) => x.playing), rest = list?.filter((x) => !x.playing) ?? [];
   return <><header><div><h1>Project</h1><p class="lead">Made in the Studio, under Publish. What you set up on this PC stays when a new version comes.</p></div></header>
     {now && <Card title="Now playing"><Shown k={now} /></Card>}
-    <Card title={now ? "Open another file" : "Open a project"}><OpenFile /><p class="small">Projects end in .oav. A models file (.oam) from the Studio works here too, for PCs without internet.</p></Card>
+    <Card title={now ? "Open another file" : "Open a project"}><OpenFile key={path.join()} file={path[0] === "open" ? path[1] : undefined} /><p class="small">Projects end in .oav. A models file (.oam) from the Studio works here too, for PCs without internet.</p></Card>
     <Pairing about={about} reload={reload} />
     {rest.length > 0 && <Card title="Earlier versions and other projects"><div class="list">{rest.map((k) => <div key={k.key}><div class="grow"><b>{k.name}</b>, version {k.version}<br /><small>Saved {when(k.made)}, opened here {when(k.opened / 1000)}</small></div><Button icon="play" busy={busy} onClick={() => void run(async () => { await api.post("/api/runner/play", { key: k.key }); await afterRestart(); })}>Play this one</Button>{k.id !== now?.id && k.newest && <Button kind="quiet" icon="trash" aria-label={`Delete ${k.name}`} onClick={() => setDel(k)} />}</div>)}</div></Card>}
     {del && <Sure title={`Delete “${del.name}”?`} text="The project and what visitors asked it are deleted from this PC. The project in the Studio stays." action="Delete" close={() => setDel(null)} run={async () => { await api.del(`/api/runner/projects/${del.id}`); await load(); }} />}</>;

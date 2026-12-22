@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from .. import __version__, project
 from ..api import shared
 from ..api.live import show_changes
-from ..api.security import Gate, addresses, certificate
+from ..api.security import COOKIE, Gate, addresses, certificate
 from ..api.shared import body, need
 from ..db import new_id
 from ..jobs import Job
@@ -126,7 +126,7 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
         return {"ok": True}
 
     @r.post("/runner/do/{what}")
-    async def tell(what: str):
+    async def tell(what: str, request: Request):
         """Buttons that move windows: open the displays, number the monitors, close the program."""
         if what not in ("start", "identify", "quit"):
             raise HTTPException(404, "Unknown.")
@@ -134,7 +134,10 @@ def routes(core: RunnerCore, gate: Gate, control) -> APIRouter:
             for sid in list(core.testing):
                 await show_test(sid, False)
         control.tell_shell(what)
-        return {"window": bool(desk.monitors)}
+        out = JSONResponse({"window": bool(desk.monitors)})
+        if what == "start" and gate.has_pin and (await body(request)).get("bye"):  # whoever leaves the kiosk to visitors has to enter the PIN again
+            out.delete_cookie(COOKIE)
+        return out
 
     @r.get("/runner/shell")
     async def shell():

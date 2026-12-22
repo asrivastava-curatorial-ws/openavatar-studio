@@ -1,7 +1,7 @@
 {
  "name": "openavatar-studio",
  "productName": "OpenAvatar Studio",
- "version": "1.0.0",
+ "version": "1.1.0",
  "description": "Talking avatars for museums and science centres: they listen, answer from your documents and speak English, Hindi, Kannada and Assamese",
  "homepage": "https://github.com/asrivastava-curatorial-ws/openavatar-studio",
  "author": {
@@ -23,7 +23,7 @@
  "build": {
   "appId": "in.gov.ncsm.openavatar",
   "productName": "OpenAvatar Studio",
-  "copyright": "Copyright \u00a9 2026 Abhisht Srivastava and contributors",
+  "copyright": "Copyright © 2026 Abhisht Srivastava and contributors",
   "directories": {
    "output": "../release",
    "buildResources": "resources"

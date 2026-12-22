@@ -42,7 +42,19 @@ class RunnerCore(Core):
 
     async def start(self) -> None:
         await super().start()
+        self._seat()
         self.spawn(self._hours(), "hours")
+
+    def _seat(self) -> None:
+        """A project that is new here takes over the monitors of the one before; without any, its first display goes to the main monitor."""
+        have, screens = [s["id"] for s in self.stages()], self.site["screens"]
+        if not have or any(x["display"] in have for x in screens):
+            return
+        links = [x for x in screens if x["display"].startswith("link:")]
+        old = [x for x in screens if x not in links]
+        if links and not old:
+            return
+        self.site.change(screens=links + ([{**x, "display": sid} for x, sid in zip(old, have, strict=False)] or [{"display": have[0], "monitor": None, "area": None}]))
 
     def _first_time(self) -> None:
         """No samples here: without a project, the set-up page asks for one."""

@@ -87,6 +87,7 @@ function Stage() {
     }
     async function begin(c: StageConfig) {
       if (me.deaf) link.send({ type: "mic", why: me.deaf }); // the engine has started again
+      if (me.cfg && JSON.stringify([me.cfg.avatar, me.cfg.version]) !== JSON.stringify([c.avatar, c.version])) { location.reload(); return; } // a new version of the project came while the connection was gone
       const fresh = !me.cfg; me.cfg = c; me.lang = c.language; setLang(c.language); setCfg(c); setProblem("");
       if (here) { mic.device = c.sound?.mic ?? null; await speaker.use(c.sound); }
       document.documentElement.style.setProperty("--accent", c.stage.accent);

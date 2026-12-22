@@ -1,7 +1,7 @@
 [project]
 name = "openavatar-engine"
 description = "Speech, knowledge and avatar engine behind OpenAvatar Studio"
-version = "1.0.0"
+version = "1.1.0"
 requires-python = ">=3.11,<3.14"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Abhisht Srivastava", email = "a.srivastava@ncsm.gov.in" }]
