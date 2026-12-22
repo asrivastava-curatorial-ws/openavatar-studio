@@ -1,5 +1,24 @@
 # Changes
 
+## 1.1.0 (December 2026)
+
+**OpenAvatar Runner**, a small second app for the PCs in the gallery:
+
+- The Studio's new page **Publish** writes displays, avatars, voices and documents into one project file; the Runner plays it
+- Settings of its own on every kiosk: monitors, picture, microphone, speaker, engines, opening hours, PIN. They stay when a new version comes, and the version before is kept
+- Several displays at once, one for each monitor; a part of a monitor for LED walls; one picture across all monitors
+- Pairing with the Studio: send new versions and missing models over the network, fetch what visitors asked, or let the kiosk show a display that runs on the Studio's PC
+- A models file for kiosks without internet
+- Displays that are dark outside the opening hours
+
+Also new, in both apps:
+
+- 3D screens and projectors: side by side, top and bottom, or red and cyan
+- Corners that straighten the picture of a tilted projector, and a test picture
+- Displays take over most changes without a break in the conversation
+- The keys 1 to 9 choose the language, for buttons beside a hologram
+- Both installers are smaller, because copies of libraries that nothing used are gone
+
 ## 1.0.0 (December 2026)
 
 First release.

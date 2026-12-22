@@ -92,11 +92,15 @@ function permit(ours) {
   s.setPermissionCheckHandler((_wc, what, from) => (may.has(what) || what === "speaker-selection") && ours(from));
 }
 /** A display that has crashed or frozen, or could not be loaded, comes back by itself. */
-function steady(contents, again) {
+function steady(contents, again, note = () => {}) {
   const soon = (ms) => setTimeout(() => !contents.isDestroyed() && again(), ms);
-  contents.on("render-process-gone", (_e, d) => { if (d.reason !== "clean-exit") soon(1500); });
-  contents.on("unresponsive", () => contents.forcefullyCrashRenderer());
-  contents.on("did-fail-load", (_e, code, _t, _u, main) => { if (main && code !== -3) soon(2000); });
+  contents.on("render-process-gone", (_e, d) => { if (d.reason === "clean-exit") return; note(`a page has stopped (${d.reason}, code ${d.exitCode}) and is opened again`); soon(1500); });
+  contents.on("unresponsive", () => { note("a page does not answer any more and is opened again"); contents.forcefullyCrashRenderer(); });
+  contents.on("did-fail-load", (_e, code, text, _u, main) => { if (main && code !== -3) { note(`a page could not be loaded: ${text || code}`); soon(2000); } });
+}
+/** A small diary beside the engine's log: what happened to windows and monitors. */
+function diary(file) {
+  return (text) => { try { if (fs.existsSync(file) && fs.statSync(file).size > 500_000) fs.renameSync(file, `${file}.old`); fs.appendFileSync(file, `${new Date().toLocaleString("sv")} ${text}\n`); } catch { /* no reason to stop */ } };
 }
 /** Keys with which a visitor could leave or change the display. */
 const forbidden = (i) => { const k = i.key.toLowerCase(); return (i.control && ["r", "w", "n", "t", "p", "q", "o", "s", "u", "f", "h", "j", "+", "-", "0"].includes(k)) || ["f1", "f3", "f5", "f6", "f7", "f11", "f12", "contextmenu"].includes(k) || (i.alt && ["f4", "arrowleft", "arrowright", "home"].includes(k)); };
@@ -115,4 +119,4 @@ function startWithPc(on, slug, title, args) {
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text);
 }
 
-module.exports = { DEV, WIN, Engine, askAbout, begin, configDir, forbidden, missingFolder, permit, startWithPc, stayAwake, steady };
+module.exports = { DEV, WIN, Engine, askAbout, begin, configDir, diary, forbidden, missingFolder, permit, startWithPc, stayAwake, steady };

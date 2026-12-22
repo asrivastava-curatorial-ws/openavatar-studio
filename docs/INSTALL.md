@@ -22,16 +22,18 @@ Without a graphics card everything works except fast local answers. Use a cloud 
 ```bash
 cd ~/Downloads
 sha256sum -c SHA256SUMS --ignore-missing
-sudo apt install ./OpenAvatar-Studio-1.0.0-amd64.deb
+sudo apt install ./OpenAvatar-Studio-1.1.0-amd64.deb
 ```
+
+This is the Studio, for the PC on which you work. The PCs in the gallery get the smaller Runner, see [The Runner](RUNNER.md). Both can be on the same PC, for example to try a project before you carry it over; then they share the answering model.
 
 `apt` also installs Tesseract, which reads scanned PDFs in English, Hindi, Kannada and Assamese.
 
 On other distributions use the AppImage:
 
 ```bash
-chmod +x OpenAvatar-Studio-1.0.0-x86_64.AppImage
-./OpenAvatar-Studio-1.0.0-x86_64.AppImage
+chmod +x OpenAvatar-Studio-1.1.0-x86_64.AppImage
+./OpenAvatar-Studio-1.1.0-x86_64.AppImage
 ```
 
 On Ubuntu the `.deb` is the better choice. AppImages need `sudo apt install libfuse2t64` there, and Ubuntu's protection rules stop them from using the browser's own sandbox.
@@ -92,6 +94,7 @@ ollama pull bge-m3
 | `openavatar storage` | shows or moves the folders |
 | `openavatar backup FILE.zip` | saves everything except models and keys |
 | `openavatar restore FILE.zip` | brings a backup back |
+| `openavatar project save NAME FILE.oav` | writes a project file for the Runner |
 | `openavatar serve --open` | runs without the desktop app, in your browser |
 
 On a PC without a screen, run it as a service:

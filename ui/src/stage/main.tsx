@@ -38,11 +38,11 @@ function Stage() {
   const [mute, setMute] = useState(false); // no usable microphone: visitors can type instead
   const [size, setSize] = useState([innerWidth, innerHeight]), [testing, setTesting] = useState(false);
   const node = useRef<HTMLDivElement>(null), meter = useRef<HTMLDivElement>(null), dbg = useRef<HTMLPreElement>(null);
-  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string }>(null!), fade = useRef(0);
+  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string; last: number }>(null!), fade = useRef(0);
 
   useEffect(() => {
     const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), null, () => deaf("lost", "The microphone was disconnected."));
-    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "" });
+    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "", last: 0 });
     speaker.onCue = (c) => me.show?.avatar?.cue(c.do);
     speaker.onStart = (h) => { link.send({ type: "played", id: h.id, state: "start" }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
     speaker.onEnd = (h) => link.send({ type: "played", id: h.id, state: "end" });
@@ -60,8 +60,8 @@ function Stage() {
         case "adjust": if (me.cfg) { me.cfg = { ...me.cfg, stage: { ...me.cfg.stage, ...m.stage } }; setCfg(me.cfg); document.documentElement.style.setProperty("--accent", me.cfg.stage.accent); me.show?.apply(me.cfg.stage); } break;
         case "test": me.show?.test(m.on); setTesting(m.on); break;
         case "sound": void newSound(m.sound); break;
-        case "partial": setPartial(m.text); me.q = m.text; break;
-        case "final": me.turn = m.turn; me.q = m.text; me.a = ""; setQuestion(m.text); setPartial(""); setAnswer([]); setSources([]); setPage(null); break;
+        case "partial": setPartial(m.text); me.q = m.text; me.last = performance.now(); break;
+        case "final": me.last = performance.now(); me.turn = m.turn; me.q = m.text; me.a = ""; setQuestion(m.text); setPartial(""); setAnswer([]); setSources([]); setPage(null); break;
         case "sources": if (me.cfg?.stage.sources && m.turn === me.turn) { setSources(m.items); void showPage(m.items[0]); } break;
         case "stop": speaker.stop(m.fade); break;
         case "duck": speaker.duck(m.on); break;
@@ -106,9 +106,11 @@ function Stage() {
     let timer = 0; const later = () => { clearTimeout(timer); timer = window.setTimeout(again, 600); }; // devices come in several steps
     navigator.mediaDevices?.addEventListener?.("devicechange", later);
     const grown = () => setSize([innerWidth, innerHeight]); addEventListener("resize", grown);
+    // a kiosk runs for weeks: its page begins afresh now and then, when nobody is there to see it. Only in the Runner's window, where sound may start by itself again
+    const fresh = window.setInterval(() => { const age = performance.now(); if ("openavatar" in window && link.online && age - me.last > 900_000 && age > (me.state === "asleep" ? 6 : 24) * 3_600_000) location.reload(); }, 60_000);
     link.open();
     if (debug) (window as unknown as { stage: unknown }).stage = me;
-    return () => { clearTimeout(timer); removeEventListener("resize", grown); navigator.mediaDevices?.removeEventListener?.("devicechange", later); link.close(); mic.stop(); me.show?.dispose(); };
+    return () => { clearTimeout(timer); clearInterval(fresh); removeEventListener("resize", grown); navigator.mediaDevices?.removeEventListener?.("devicechange", later); link.close(); mic.stop(); me.show?.dispose(); };
   }, []);
 
   /** Meant for the staff: it leaves the avatar's face after a while, and the Studio goes on showing it. */

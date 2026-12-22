@@ -13,6 +13,8 @@ sudo ufw allow from 192.168.1.0/24 to any port 8766 proto tcp    # your own netw
 
 3. **Displays, Settings, Links** shows the address and a QR code.
 
+On a kiosk with the [Runner](RUNNER.md), all this is in one place: **Displays, Headsets, tablets and your phone**. Its port is 8776.
+
 The browser warns once that it does not know the certificate, because the PC made it itself. Choose **Advanced**, then **Continue**. After that, the connection is encrypted, and the microphone and the headset view work.
 
 ## Tablet or phone
@@ -22,7 +24,7 @@ Scan the QR code, accept the certificate and allow the microphone. On a tablet t
 ## Meta Quest 3
 
 1. Put the headset on the same Wi-Fi, best 5 GHz or 6 GHz.
-2. In the Meta Quest Browser, open `https://ADDRESS-OF-THE-PC:8766`, sign in with the PIN, go to Displays and open the display. Bookmark it.
+2. In the Meta Quest Browser, open `https://ADDRESS-OF-THE-PC:8766`, sign in with the PIN, go to Displays and open the display. Bookmark it. With the Runner, scan the code under Displays.
 3. Allow the microphone.
 4. **Enter VR** puts the avatar in front of you in a quiet round gallery. **Show in this room** puts it into your real surroundings.
 5. Squeeze the trigger, or pinch, to talk or to interrupt. If the display is set to "While held", hold it while you speak.

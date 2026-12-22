@@ -35,12 +35,14 @@ npm run dev
 
 Open the address that the engine prints, with port 5173 instead of 8765. `http://127.0.0.1:5173/dev.html?kind=robot&framing=upper` shows an avatar without the engine.
 
-The desktop app without packaging:
+The desktop apps without packaging:
 
 ```bash
 cd desktop
 npm ci
-OPENAVATAR_PYTHON=$PWD/../engine/.venv/bin/python npm start
+export OPENAVATAR_PYTHON=$PWD/../engine/.venv/bin/python
+npm start             # the Studio
+npm run runner        # the Runner; add -- hall.oav to open a project
 ```
 
 ## Test
@@ -56,7 +58,8 @@ The tests need no models, no microphone and no graphics card. They cover the con
 
 ```bash
 scripts/build.sh          # everything; results are in release/
-scripts/build.sh app      # only the installers, after a change in desktop/
+scripts/build.sh app      # only the Studio's installers, after a change in desktop/
+scripts/build.sh runner   # only the Runner's
 ```
 
 The engine gets a Python of its own, so the result runs on any 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04). Build on an older system to support older ones.
@@ -64,15 +67,15 @@ The engine gets a Python of its own, so the result runs on any 64-bit Linux with
 ## Publish a release
 
 ```bash
-git tag v1.0.0
-git push origin main v1.0.0
+git tag v1.1.0
+git push origin main v1.1.0
 ```
 
 GitHub Actions then tests, builds and drafts the release (`.github/workflows/release.yml`). Check the draft and publish it. By hand:
 
 ```bash
 scripts/build.sh
-gh release create v1.0.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.0.0" --notes-file CHANGELOG.md
+gh release create v1.1.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.1.0" --notes-file CHANGELOG.md
 ```
 
 ## Make the large parts yourself

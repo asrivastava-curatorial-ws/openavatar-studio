@@ -13,6 +13,7 @@ module.exports = {
     { from: "build/engine", to: "engine", filter: ["**/*", "!**/openavatar/data/examples{,/**}", "!**/openavatar/data/samples{,/**}"] },
     { from: "../ui/dist-runner", to: "ui" },
     { from: "build/bin", to: "bin" }, // for cloned voices
+    { from: "build/packs/voices-zonos3", to: "packs/voices-zonos3" },
     { from: "../LICENSES", to: "LICENSES" },
     { from: "../LICENSE", to: "LICENSE-OpenAvatar-Runner.txt" },
   ],
@@ -25,7 +26,7 @@ module.exports = {
   },
   deb: {
     ...studio.deb, recommends: ["libvulkan1"],
-    desktop: { entry: { Exec: `/usr/bin/${SLUG} %F`, Keywords: "kiosk;avatar;hologram;museum;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
+    desktop: { entry: { Keywords: "kiosk;avatar;hologram;museum;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
     afterInstall: "resources/after-install-runner.sh", afterRemove: "resources/after-remove-runner.sh",
   },
   win: { ...studio.win, icon: "resources/icons-runner/512x512.png" },

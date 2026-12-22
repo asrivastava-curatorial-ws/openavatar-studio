@@ -29,6 +29,14 @@ A voice cannot be cloned without the speaker's name and a confirmed permission, 
 
 Use the network switch only on a network you trust. Do not make the ports reachable from the internet.
 
+## Kiosks
+
+- Set a PIN in the Runner. F10 and the hidden corner then ask for it every time, and after ten quiet minutes the set-up closes by itself. Without a PIN, anyone with a keyboard can change things, and other devices cannot open the set-up at all.
+- **Project files** hold data, never programs. The Runner checks every part against its checksum, reads nothing outside the file's own folder, and refuses what does not belong there. They contain cloned voices and your documents, so treat them like the originals. API keys, visitors' questions and links are not in them.
+- **Models files** contain programs for the answering model. The Runner accepts only those whose checksum is part of the app.
+- **Pairing** needs a code that is shown on the kiosk for ten minutes; after five wrong ones it is gone. The code proves to both sides that nobody sits between them. After that, each side knows the other's key; another PC with the same address is refused. **Remove** ends it, on either side.
+- A paired Studio can send projects and models, fetch questions, and let the kiosk show one of its displays. It cannot change the PIN or see the kiosk's API keys.
+
 ## Documents and models
 
 - Instructions hidden inside documents are treated as text, not as orders. The model has no tools: the worst a bad document can do is a bad answer.

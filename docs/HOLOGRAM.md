@@ -2,7 +2,9 @@
 
 These are reflections (Pepper's ghost): a bright picture on black, seen in clear glass or acrylic at 45 degrees. Black does not reflect, so the avatar seems to float. The room should be dim, with nothing bright in front of the glass.
 
-Make a new display, choose the kind, open it in kiosk mode, and adjust Size and position until it sits right.
+Make a new display, choose the kind, publish it, and open it in the [Runner](RUNNER.md) on the hologram's PC. There, press **Adjust**: the **test picture** shows at once whether top is up, whether letters are reversed, and where the edges are. Then set size and position until the avatar sits right. With the set-up page on your phone you can do that while standing in front of the glass.
+
+Holograms show the avatar alone, without buttons and labels. If it portrays a real person, put a sign beside it, for example "AI portrayal of Sir M. Visvesvaraya".
 
 ## One pane
 

@@ -39,6 +39,8 @@ Set this for each avatar under **Answers**:
 
 **Questions, Need an answer** lists what the avatar could not answer. Press **Write answer**; it becomes a prepared answer. Ten minutes a week with this list improve the avatar more than any other setting.
 
+Questions from kiosks come here too: press **Fetch questions** under Publish, or **From a kiosk** if you bring them on a USB stick.
+
 **Save as CSV** gives you all questions for a spreadsheet, for example to see what visitors want to know about an exhibit.
 
 ## Search by meaning

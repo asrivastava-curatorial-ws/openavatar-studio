@@ -4,7 +4,8 @@ const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, screen, 
 const { createHash, X509Certificate } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { Engine, askAbout, begin, configDir, forbidden, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
+const { fileURLToPath } = require("node:url");
+const { Engine, askAbout, begin, configDir, diary, forbidden, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
 
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner", began = Date.now();
 const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden");
@@ -15,7 +16,10 @@ if (!first) app.quit();
 // On Wayland a program may not choose its monitor; through XWayland it may. The command openavatar-runner asks for that itself, this is for everybody else.
 else if (process.platform === "linux" && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv.some((a) => a.startsWith("--ozone-platform"))) { app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), "--ozone-platform=x11"] }); app.exit(0); }
 
-const engine = new Engine({ port: 8775, ui: "dist-runner", env: { OPENAVATAR_APP: "runner" } });
+const note = diary(path.join(app.getPath("userData"), "windows.log"));
+for (const what of ["uncaughtException", "unhandledRejection"]) process.on(what, (e) => note(`${what}: ${e?.stack || e}`)); // no box with a button that nobody presses
+
+const engine = new Engine({ port: 8775, packs: true, ui: "dist-runner", env: { OPENAVATAR_APP: "runner" } });
 let running = false; // the screens belong to the visitors
 let plan = { windows: [], kiosk: true, has_pin: true }, setup = null, quitting = false, begun = false;
 const open = new Map(); // place of a window -> { w, page, url, what }
@@ -32,7 +36,8 @@ engine.onReady = async () => {
 };
 engine.onFail = async (e) => {
   if (quitting) return;
-  if (unattended || running) { console.error(e.message); const wait = missingFolder(e) && Date.now() - began < 120000 ? 3000 : 20000; setTimeout(() => { engine.falls = []; engine.start(); }, wait); return; } // nobody is there to press a button
+  note(`the engine did not start: ${e.message.split("\n").pop()}`);
+  if (unattended || running) { const wait = missingFolder(e) && Date.now() - began < 120000 ? 3000 : 20000; setTimeout(() => { engine.falls = []; engine.start(); }, wait); return; } // nobody is there to press a button
   if (!(await askAbout(e, { title: TITLE, config: configDir(SLUG, TITLE), folder: "OpenAvatar-Runner" })) || quitting) { app.quit(); return; }
   engine.falls = []; engine.start();
 };
@@ -44,8 +49,8 @@ engine.onTell = (what) => {
 };
 
 /** Asks which windows are wanted and changes only what differs. */
-let applying = Promise.resolve();
-function apply() { applying = applying.then(applyNow, applyNow).catch((e) => console.error(String(e))); return applying; }
+let applying = Promise.resolve(), last = "";
+function apply() { applying = applying.then(applyNow, applyNow).catch((e) => note(`the displays could not be arranged: ${e.message}`)); return applying; }
 async function applyNow() {
   if (!engine.ready || quitting) return;
   await tellMonitors();
@@ -53,6 +58,7 @@ async function applyNow() {
   startWithPc(plan.autostart, SLUG, TITLE, ["--hidden"]);
   if (!running) return;
   const want = new Map(place(plan).map((t) => [t.key, t]));
+  const text = [...want.values()].map((t) => `${t.key} ${t.what.bounds.width}x${t.what.bounds.height}`).join(", "); if (text !== last) note(`displays: ${(last = text) || "none"}`);
   for (const [k, x] of open) if (!want.has(k) || JSON.stringify(want.get(k).what) !== JSON.stringify(x.what)) { open.delete(k); x.w.destroy(); }
   for (const [k, t] of want) { const x = open.get(k); if (!x) openDisplay(t); else if (x.url !== t.url) { x.url = t.url; load(x); } }
   remember();
@@ -108,7 +114,7 @@ function openDisplay({ key, url, what }) {
     fit(); w.on("resize", fit);
   }
   const c = x.page.webContents;
-  guard(c); steady(c, () => load(x)); load(x);
+  guard(c); steady(c, () => load(x), note); void load(x);
   for (const contents of new Set([c, w.webContents])) contents.on("before-input-event", (e, i) => { if (i.type === "keyDown" && i.key === "F10") { e.preventDefault(); openSetup(); } else if (kiosk && forbidden(i)) e.preventDefault(); });
   if (part) w.on("focus", () => setTimeout(() => !w.isDestroyed() && w.isFocused() && !c.isFocused() && c.focus(), 60)); // the keyboard belongs to the page inside; never at once, or two displays would fight for it
   w.on("close", (e) => { if (quitting || !kiosk) return; e.preventDefault(); });
@@ -172,7 +178,7 @@ function frame() {
 }
 /** A project or models file that was opened with a double click. */
 function takeFile(list) {
-  const f = list.find((a) => /\.oa[vm]$/i.test(a) && fs.existsSync(a)); if (!f) return false;
+  const f = list.map((a) => { try { return a.startsWith("file://") ? fileURLToPath(a) : a; } catch { return a; } }).find((a) => /\.oa[vm]$/i.test(a) && fs.existsSync(a)); if (!f) return false;
   openSetup(`/project/open/${encodeURIComponent(path.resolve(f))}/${Date.now()}`); return true;
 }
 

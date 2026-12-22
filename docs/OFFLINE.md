@@ -1,9 +1,19 @@
 # PCs that never see the internet
 
-The app needs no connection once its models are installed. Nothing is looked up, reported or updated in the background. There are two ways to bring the models in.
+The app needs no connection once its models are installed. Nothing is looked up, reported or updated in the background. There are three ways to bring the models in.
 This page is made by `scripts/offline_guide.py`.
 
-## The simple way: copy the models folder
+## For a kiosk with the Runner: one file
+
+In the Studio, open **Publish**, choose the project and press **For a kiosk without internet**. That saves the programs and models which this project needs into one file ending in `.oam`. Open it on the kiosk like a project, or:
+
+```bash
+openavatar-runner "Models for Entrance hall.oam"
+```
+
+The kiosk needs it only once. More in [The Runner](RUNNER.md).
+
+## For the Studio: copy the models folder
 
 1. Install the app on any Linux PC with internet. For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
 2. Under Engines, download what the exhibit's PC needs. For a 16 GB graphics card these are the items marked in the table below.
@@ -64,7 +74,7 @@ Then, on the exhibit's PC, press **From file** beside each item under **Engines,
 openavatar models add hear-nemotron --file sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-160ms-int8-2026-06-11.tar.bz2
 ```
 
-Answering models and ZONOS3-Mini cannot be added as single files. Use the simple way above for them.
+Answering models and ZONOS3-Mini cannot be added as single files. Use one of the ways above for them.
 
 ## The installer
 
@@ -78,5 +88,7 @@ sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall t
 Copy this folder and the app's `.deb`. On the exhibit's PC:
 
 ```bash
-sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.0.0-amd64.deb
+sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.1.0-amd64.deb
 ```
+
+The Runner needs only the last two of these packages and `./OpenAvatar-Runner-1.1.0-amd64.deb`.

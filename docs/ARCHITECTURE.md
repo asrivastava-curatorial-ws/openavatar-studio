@@ -23,13 +23,23 @@ flowchart LR
 |---|---|
 | `engine/` | the engine: FastAPI, ONNX Runtime, sherpa-onnx, SQLite |
 | `ui/` | the Studio and the display: TypeScript, Preact, three.js |
-| `desktop/` | the desktop app: Electron starts the engine and shows both |
+| `desktop/` | the two desktop apps: `main.js` is the Studio, `runner.js` the Runner, `common.js` what both need |
 | `packs/` | characters and voices that ship with the app |
 | `tools/` | scripts that made the characters, the Kannada voice and the cloning server |
 
 **Why Electron and not Tauri?** Avatars need fast WebGL, and conversations need echo cancellation from the browser. The web view that Tauri uses on Linux offers neither reliably. The engine does not depend on Electron: `openavatar serve --open` runs everything in an ordinary browser.
 
-**Why no PyTorch?** Every speech model runs through ONNX Runtime or C++. The installer stays near 330 MB, starts in seconds, and leaves the graphics card to the answering model.
+**Why no PyTorch?** Every speech model runs through ONNX Runtime or C++. The installers stay small, start in seconds, and leave the graphics card to the answering model.
+
+## Studio and Runner
+
+Both start the same engine. The variable `OPENAVATAR_APP=runner` gives it other folders, another set of routes and another start page.
+
+- A **project file** (`.oav`) is a zip: `project.json` with checksums, the documents' text and vectors, prepared answers and their sound, characters, cloned voices, and the Kannada and Assamese voices. `engine/openavatar/project.py` writes and reads it.
+- The Runner keeps every opened version as a small Studio of its own, with a database. What is set on the kiosk is in one file, `runner.json`, and is laid over the project's settings when they are read. So a new version changes everything that nobody has touched on the kiosk, and nothing else (`engine/openavatar/runner/core.py`).
+- `runner.js` asks the engine which windows to open (`GET /api/runner/shell`) and tells it which monitors there are. The engine answers with a line on its output when something changes: `SHELL apply`, `start`, `identify` or `quit`.
+- On Wayland, a program may not choose its monitor. The Runner therefore runs through XWayland.
+- For pairing, both sides stretch the code with scrypt and exchange proofs that include the Runner's TLS key. Later connections trust that key alone.
 
 ## Where the time goes
 

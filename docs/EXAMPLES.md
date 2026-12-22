@@ -27,6 +27,10 @@ Jonaki stands at the front desk in a muga-coloured dress with a gamosa. She spea
 
 The notes about the science centre come from the website of the National Council of Science Museums. They do not contain times or prices, because we found no official page with them.
 
+## Take them to the gallery
+
+Open **Publish**, press **New project**, switch on the displays you want, and save the file. The [Runner](RUNNER.md) plays it on the kiosk. Both can stand in one project: on a kiosk with two monitors, he welcomes visitors on one and she answers at the other.
+
 ## A receptionist for another place
 
 Press **Copy** on the avatar's page, change name, place and greeting, choose another collection, and fill in the front desk.
