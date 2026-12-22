@@ -93,3 +93,13 @@ def test_passages_never_mix_pages():
     where = {w: p for w in ("Alpha", "Beta", "Gamma") for p, _, t in pieces if w in t}
     assert where == {"Alpha": 1, "Beta": 2, "Gamma": 3}
     assert any("This sentence runs over the page." in t for _, _, t in pieces)
+
+
+def test_words_that_sound_the_same_follow_the_documents():
+    from openavatar.knowledge.phonetic import SpellingRepair
+
+    r = SpellingRepair(["dam", "Krishnaraja Sagara", "plane"])
+    assert r("Which damn did you build?") == "Which dam did you build?"
+    assert r("Is it plain?") == "Is it plane?"
+    assert SpellingRepair(["engine"])("damn") == "damn"
+    assert SpellingRepair(["dam", "damn"])("damn") == "damn"

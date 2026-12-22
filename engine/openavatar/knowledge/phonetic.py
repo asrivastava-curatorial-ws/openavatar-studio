@@ -105,6 +105,12 @@ def likeness(a: str, b: str) -> float:
     return 1.0 - distance(a, b) / m if m else 0.0
 
 
+# Words that sound the same. The recogniser prefers the commoner one, which is rarely what somebody asks in a museum.
+_SAME_SOUND = {"damn": "dam", "damned": "dam", "damns": "dams", "currant": "current", "currants": "currents", "waive": "wave", "waives": "waves", "plain": "plane", "plains": "planes",
+               "wail": "whale", "wails": "whales", "quarts": "quartz", "cole": "coal", "kohl": "coal", "belle": "bell", "belles": "bells", "leaver": "lever", "leavers": "levers",
+               "hoarse": "horse", "corps": "core", "gneiss": "nice"}
+
+
 class SpellingRepair:
     """Puts names back the way the museum writes them: "Vizves Varaya" becomes "Visvesvaraya"."""
 
@@ -128,6 +134,8 @@ class SpellingRepair:
         return best
 
     def __call__(self, text: str) -> str:
+        # only when the documents know the one word and not the other
+        text = re.sub(r"[A-Za-z]+", lambda m: _SAME_SOUND[w] if (w := m[0].lower()) in _SAME_SOUND and w not in self._plain and _SAME_SOUND[w] in self._plain else m[0], text)
         if not self._by_key:
             return text
         spans = [(m.start(), m.end()) for m in re.finditer(r"[A-Za-z][A-Za-z'’]*", text)]

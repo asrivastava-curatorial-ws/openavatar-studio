@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import re
 
+from ..tts.translit import LETTERS
+
 _END = re.compile(r"([.?!…।॥]+[\"'”’)\]]*)(\s+|$)|\n+")
 _SOFT = re.compile(r"[,;:](?=\s)|\s[–—](?=\s)")
-_ABBR = re.compile(r"(?:\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|No|vs|approx|Fig|Rs|Co|Ltd|e\.g|i\.e|etc|a\.m|p\.m)|\b[A-Z])\.$")
+_ABBR = re.compile(r"(?:\b(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|St|No|vs|approx|Fig|Rs|Co|Ltd|e\.g|i\.e|etc|a\.m|p\.m)|\b[A-Z])\.$"
+                   # initials in Indian scripts: ಸರ್ ಎಂ. ವಿಶ್ವೇಶ್ವರಯ್ಯ
+                   + "|(?:^|[\\s(.])(?:" + "|".join(sorted({x for v in LETTERS.values() for x in v} | {"डॉ", "ಡಾ", "ড", "प्रो", "ಪ್ರೊ", "रु", "ರೂ"}, key=len, reverse=True)) + ")\\.$")
 
 
 class Segmenter:

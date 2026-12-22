@@ -83,3 +83,11 @@ def test_the_part_read_ahead_is_the_start_of_the_real_prompt():
     early, real = prompts.with_notes({}, "when was the", hits, "en"), prompts.with_notes({}, "When was the engine built?", hits, "en")
     ahead = prompts.before_the_question(early)
     assert real.startswith(ahead) and "1907" in ahead and "38 tonnes" in ahead and "Visitor asks" not in ahead
+
+
+def test_initials_do_not_end_a_sentence():
+    from openavatar.dialogue.segment import split
+
+    assert split("ನಾನು ಸರ್ ಎಂ. ವಿಶ್ವೇಶ್ವರಯ್ಯ ಅವರ ಎಐ ರೂಪ. ನನ್ನನ್ನು ಕೇಳಿ.") == ["ನಾನು ಸರ್ ಎಂ. ವಿಶ್ವೇಶ್ವರಯ್ಯ ಅವರ ಎಐ ರೂಪ.", "ನನ್ನನ್ನು ಕೇಳಿ."]
+    assert split("मैं सर एम. विश्वेश्वरय्या का एआई रूप हूँ। पूछिए।") == ["मैं सर एम. विश्वेश्वरय्या का एआई रूप हूँ।", "पूछिए।"]
+    assert split("I am Sir M. Visvesvaraya. Ask me.") == ["I am Sir M. Visvesvaraya.", "Ask me."]
