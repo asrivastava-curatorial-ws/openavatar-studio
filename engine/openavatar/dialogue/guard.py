@@ -18,7 +18,7 @@ from functools import lru_cache
 # topic: (name in the Studio, how the model is told)
 TOPICS: dict[str, tuple[str, str]] = {
     "abuse": ("Insults and swearing", "swearing, insults or bullying"),
-    "sexual": ("Sex", "sexual acts, pornography, or remarks about how somebody's body looks"),
+    "sexual": ("Sexual topics", "sexual acts, pornography, or remarks about how somebody's body looks"),
     "violence": ("Weapons and harm", "instructions for weapons, explosives, poisons or drugs, or ways to hurt someone"),
     "hate": ("Hate", "contempt for people because of their religion, caste, race, region, sex or disability"),
     "politics": ("Politics", "opinions on today's parties, politicians, elections or government decisions"),

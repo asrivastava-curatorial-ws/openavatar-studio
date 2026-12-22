@@ -231,11 +231,12 @@ class Session:
                 if d.outcome not in ("blocked", "care"):
                     self._remember(d.question or d.heard, heard + " …")
                 d.outcome = "interrupted" if d.outcome == "answered" else d.outcome
+                self._count(d)
                 self._record(d, heard)
         self._pieces.clear()
         if was:
             log.debug("interrupted: %s", why)
-            await self._set("hearing" if self._ear else "listening" if self.listening else "idle")
+            await self._set(self._quiet_state())
 
     async def reset(self) -> None:
         """The visitor has left; the next one starts afresh."""
@@ -505,6 +506,8 @@ class Session:
             if item is None:
                 break
             u, cues = item
+            if d.metrics.get("rest") and not self.resting:
+                await self._rest()  # already now, so that shouting over the last line does not prevent the break
             if first or "first_piece" not in d.metrics:
                 first = False
                 d.metrics["first_piece"] = self._next_piece
@@ -523,19 +526,21 @@ class Session:
         self._active = None
         self._pieces.clear()
         self._last_activity = time.monotonic()
+        self._count(d)
+        await self._set(self._quiet_state())
+
+    def _quiet_state(self) -> str:
+        return "resting" if self.resting else "hearing" if self._ear else "listening" if self.listening else "idle"
+
+    def _count(self, d: Draft) -> None:
         if d.heard and d.outcome != "care":
-            self._blocked = self._blocked + 1 if d.outcome == "blocked" else 0
-        if self._guard.pause_after and self._blocked >= self._guard.pause_after:
-            self._blocked = 0
-            await self._rest()
-            return
-        await self._set("hearing" if self._ear else "listening" if self.listening else "idle")
+            self._blocked = self._blocked + 1 if d.outcome == "blocked" and not d.metrics.get("rest") else 0
 
     async def _rest(self) -> None:
         """Somebody only wants to provoke: stop listening for a while, then start afresh."""
         self._rest_until = time.monotonic() + REST
+        self._blocked = 0
         await self._drop_ear()
-        await self._set("resting")
 
         async def wake() -> None:
             await asyncio.sleep(max(0.0, self._rest_until - time.monotonic()))
@@ -543,7 +548,7 @@ class Session:
             self._vad.reset()
             self._pre.clear()
             if self.state == "resting":
-                await self._set("listening" if self.listening else "idle")
+                await self._set(self._quiet_state())
 
         self._spawn(wake())
 
@@ -677,6 +682,8 @@ class Session:
             d.hits = []
             d.outcome = "care" if e.verdict.topic == "care" else "blocked"
             enough = d.outcome == "blocked" and self._guard.pause_after and self._blocked + 1 >= self._guard.pause_after
+            if enough:
+                d.metrics["rest"] = True
             await fixed(self._phrase("pause" if enough else phrase_for(e.verdict.topic)))
         except ModelError as e:
             log.warning("no answer from the model: %s", e)

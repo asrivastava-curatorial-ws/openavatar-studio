@@ -5,7 +5,7 @@ import { FaqForm } from "./knowledge";
 import type { PageProps } from "./main";
 
 const OUT: Record<string, [string, "" | "good" | "bad" | "warn" | "info"]> = { answered: ["answered", "good"], prepared: ["prepared answer", "good"], unsure: ["not sure", "warn"], unanswered: ["no answer", "warn"], blocked: ["turned away", ""], interrupted: ["interrupted", "info"], failed: ["failed", "bad"], care: ["may need help", "bad"] };
-const WHY: Record<string, string> = { abuse: "insults", sexual: "sex", violence: "weapons and harm", hate: "hate", politics: "politics", religion: "religious opinions", private: "private details", tricks: "tricks", other: "your own list", model: "the model declined" };
+const WHY: Record<string, string> = { abuse: "insults", sexual: "sexual topic", violence: "weapons and harm", hate: "hate", politics: "politics", religion: "religious opinions", private: "private details", tricks: "tricks", other: "your own list", model: "the model declined" };
 const ANSWERABLE = ["politics", "religion", "private", "tricks", "other", "model"]; // a prepared answer comes before these
 type Show = "open" | "all" | "answered" | "interrupted" | "blocked";
 interface Insights { questions: number; visitors: number; per_day: Record<string, number>; languages: Record<string, number>; outcomes: Record<string, number>; delay_median: number | null; delay_slow: number | null }

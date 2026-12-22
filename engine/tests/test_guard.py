@@ -179,6 +179,23 @@ async def test_after_three_in_a_row_it_takes_a_break(core, talk, monkeypatch):
     assert "1907" in client.spoken()
 
 
+async def test_talking_over_the_polite_line_does_not_prevent_the_break(core, talk, monkeypatch):
+    monkeypatch.setattr(live, "REST", 1.0)
+    monkeypatch.setattr(type(talk[1]), "SPEED", 2)  # slow enough to interrupt
+    s, client, _ = talk
+    for i in range(2):
+        await s.ask("you are stupid")
+        await client.until("speech", 2 * i + 1)
+        await asyncio.sleep(0.1)
+    await s.ask("shut up")
+    while "short break" not in client.spoken():
+        await asyncio.sleep(0.01)
+    assert s.resting, "from the first word of that line"
+    await s.interrupt("the visitor shouts")
+    assert s.state == "resting"
+    await client.state("listening", 4)
+
+
 async def test_a_good_question_in_between_starts_the_count_again(core, talk):
     s, client, _ = talk
     for q in ("you are stupid", "shut up", "How old is the engine?", "you are stupid", "shut up"):
