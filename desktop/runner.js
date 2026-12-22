@@ -21,13 +21,14 @@ for (const what of ["uncaughtException", "unhandledRejection"]) process.on(what,
 
 const engine = new Engine({ port: 8775, packs: true, ui: "dist-runner", env: { OPENAVATAR_APP: "runner" } });
 let running = false; // the screens belong to the visitors
-let plan = { windows: [], kiosk: true, has_pin: true }, setup = null, quitting = false, begun = false;
+let plan = { windows: [], kiosk: true, has_pin: true }, setup = null, quitting = false, begun = false, broken = "";
 const open = new Map(); // place of a window -> { w, page, url, what }
 
 // ------------------------------------------------------------------ what the engine tells
 engine.onReady = async () => {
+  broken = "";
   await apply();
-  if (begun) return;
+  if (begun) { if (setup && !engine.ours(setup.webContents.getURL())) openSetup(); return; } // somebody has pressed F10 while the engine was away
   begun = true;
   if (takeFile(args)) return;
   if (args.includes("--setup") || !plan.windows.length) { running = false; closeDisplays(); openSetup(); return; }
@@ -36,7 +37,7 @@ engine.onReady = async () => {
 };
 engine.onFail = async (e) => {
   if (quitting) return;
-  note(`the engine did not start: ${e.message.split("\n").pop()}`);
+  broken = e.message; note(`the engine did not start: ${e.message.split("\n").pop()}`);
   if (unattended || running) { const wait = missingFolder(e) && Date.now() - began < 120000 ? 3000 : 20000; setTimeout(() => { engine.falls = []; engine.start(); }, wait); return; } // nobody is there to press a button
   if (!(await askAbout(e, { title: TITLE, config: configDir(SLUG, TITLE), folder: "OpenAvatar-Runner" })) || quitting) { app.quit(); return; }
   engine.falls = []; engine.start();
@@ -154,7 +155,7 @@ function identify() {
 // ------------------------------------------------------------------ set-up
 async function openSetup(go = "") {
   if (!setup) waiting(); else front(); // at once: window managers give the keyboard only to a window that follows directly on the key
-  if (!engine.ready) return;
+  if (!engine.ready) { if (broken) void dialog.showMessageBox(setup, { type: "error", title: TITLE, message: "The engine does not start", detail: `${broken.replace(/ To choose another folder, run:.*$/s, "").slice(-900)}\n\nThe Runner keeps trying. To change folders, close it and start it with: openavatar-runner --setup`, buttons: ["Close"] }); return; }
   try { plan = await engine.ask("GET", "/api/runner/shell"); } catch { plan.has_pin = true; } // has a PIN been set in the meantime?
   if (quitting || !setup) return;
   const url = `${engine.origin}/setup${plan.has_pin ? (go ? `#${go}` : "") : `#key=${engine.token}${go ? `&go=${encodeURIComponent(go)}` : ""}`}`;
@@ -169,7 +170,7 @@ function waiting() {
 function frame() {
   const at = [...open.values()].find((x) => x.w.isFocused()), a = (at ? screen.getDisplayMatching(at.w.getBounds()) : screen.getPrimaryDisplay()).workArea, width = Math.min(1240, a.width), height = Math.min(880, a.height);
   setup = new BrowserWindow({ x: Math.round(a.x + (a.width - width) / 2), y: Math.round(a.y + (a.height - height) / 2), width, height, minWidth: 360, minHeight: 480, show: false, title: TITLE, backgroundColor: "#0d1117", autoHideMenuBar: true, alwaysOnTop: running && plan.kiosk, webPreferences: web });
-  setup.setMenu(null); guard(setup.webContents); steady(setup.webContents, () => openSetup());
+  setup.setMenu(null); guard(setup.webContents); steady(setup.webContents, () => setup?.webContents.reload(), note);
   setup.on("closed", () => {
     setup = null; if (quitting) return;
     void session.defaultSession.clearStorageData({ storages: ["cookies"] }); // the next one has to enter the PIN again

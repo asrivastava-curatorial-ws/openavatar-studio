@@ -64,6 +64,7 @@ function useRoute(): string[] {
 function Setup() {
   const route = useRoute(), page = route[0] || "overview", [about, loadAbout] = useLoad(() => api.get<About>("/api/runner"), [], 3000), [status, loadStatus] = useLoad(() => api.get<Status>("/api/status"), [], 4000), [displays, loadDisplays] = useLoad(() => api.get<Display[]>("/api/stages"), [], 5000), [people, loadPeople] = useLoad(() => api.get<Person[]>("/api/avatars"), []), [, run] = useRun();
   const reload = useCallback(async () => { await Promise.all([loadAbout(), loadStatus(), loadDisplays(), loadPeople()]); }, []);
+  useEffect(() => document.querySelector(".side a.on")?.scrollIntoView({ inline: "center", block: "nearest" }), [page]); // on a phone, the pages stand side by side
   // somebody who walks away must not leave the door open: after ten quiet minutes the visitors get their screen back
   const pin = about?.has_pin;
   useEffect(() => { let t = 0; const end = async () => { if (pin) await api.post("/api/logout"); (window as unknown as Shell).openavatar?.closeSetup?.(); if (pin) location.reload(); }, again = () => { clearTimeout(t); t = window.setTimeout(() => void end(), 600_000); }; again(); addEventListener("pointerdown", again); addEventListener("keydown", again); return () => { clearTimeout(t); removeEventListener("pointerdown", again); removeEventListener("keydown", again); }; }, [pin]);
