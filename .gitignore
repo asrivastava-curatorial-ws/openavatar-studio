@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+release/
+.venv/
+bin/
+packs/voice-kn-indictts/*.onnx
+*.log
+.DS_Store

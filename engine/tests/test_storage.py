@@ -1,0 +1,124 @@
+"""The two storage folders: choosing, remembering, moving, and refusing to lose anything."""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from openavatar import paths
+from openavatar.db import Database
+
+
+@pytest.fixture(autouse=True)
+def clean(tmp_path, monkeypatch):
+    for k in ("OPENAVATAR_HOME", "OPENAVATAR_PROJECTS", "OPENAVATAR_MODELS"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("OPENAVATAR_CONFIG", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+
+
+def test_two_folders_are_remembered(tmp_path):
+    first = paths.Paths()
+    assert not first.chosen and first.projects != first.models
+    first.remember(projects=tmp_path / "work" / "projects", models=tmp_path / "big" / "models")
+    again = paths.Paths()
+    assert again.chosen
+    assert again.projects == tmp_path / "work" / "projects" and again.models == tmp_path / "big" / "models"
+    assert again.ollama_models.is_relative_to(again.models) and again.db.is_relative_to(again.projects)
+
+
+def test_environment_wins(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAVATAR_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPENAVATAR_MODELS", str(tmp_path / "elsewhere"))
+    p = paths.Paths()
+    assert p.projects == tmp_path / "home" / "projects" and p.models == tmp_path / "elsewhere"
+
+
+def test_missing_drive_is_reported_instead_of_starting_empty(tmp_path):
+    p = paths.Paths(tmp_path / "usb" / "projects", tmp_path / "usb" / "models")
+    p.remember()
+    os.rename(tmp_path / "usb", tmp_path / "unplugged")
+    with pytest.raises(paths.StorageError, match="drive connected"):
+        paths.Paths()
+    assert not (tmp_path / "usb").exists()
+    os.rename(tmp_path / "unplugged", tmp_path / "usb")
+    assert paths.Paths().projects == tmp_path / "usb" / "projects"
+
+
+@pytest.mark.parametrize("other_drive", [False, True])
+def test_move_keeps_every_file(tmp_path, monkeypatch, other_drive):
+    p = paths.Paths(tmp_path / "a" / "projects", tmp_path / "a" / "models")
+    db = Database(p.db)
+    db.set("hello", "world")
+    db.close()
+    (p.documents / "ಕನ್ನಡ ಮಾರ್ಗದರ್ಶಿ.pdf").write_bytes(b"x" * 5000)
+    if other_drive:
+        real = os.stat
+
+        class Stat:
+            def __init__(self, s, dev):
+                self._s, self.st_dev = s, dev
+
+            def __getattr__(self, k):
+                return getattr(self._s, k)
+
+        monkeypatch.setattr(Path, "stat", lambda self, **k: Stat(real(self, **k), 1 if str(self).startswith(str(tmp_path / "a")) else 2))
+    seen = []
+    paths.move_folder(p.projects, tmp_path / "b" / "projects", lambda f, t: seen.append(f))
+    monkeypatch.undo()
+    assert (tmp_path / "b/projects/documents/ಕನ್ನಡ ಮಾರ್ಗದರ್ಶಿ.pdf").read_bytes() == b"x" * 5000
+    d = Database(tmp_path / "b" / "projects" / "openavatar.db")
+    assert d.get("hello") == "world" and seen[-1] == 1.0
+    d.close()
+    assert not list((tmp_path / "a" / "projects").rglob("*.pdf"))
+
+
+def test_failed_copy_changes_nothing(tmp_path, monkeypatch):
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    for i in range(3):
+        (src / f"{i}.bin").write_bytes(bytes([i]) * 1000)
+    real = os.stat
+
+    class Stat:
+        def __init__(self, s, dev):
+            self._s, self.st_dev = s, dev
+
+        def __getattr__(self, k):
+            return getattr(self._s, k)
+
+    monkeypatch.setattr(Path, "stat", lambda self, **k: Stat(real(self, **k), 1 if "src" in str(self) else 2))
+    good = paths.shutil.copy2
+    monkeypatch.setattr(paths.shutil, "copy2", lambda a, b: Path(b).write_bytes(b"corrupt") if Path(a).name == "2.bin" else good(a, b))
+    with pytest.raises(paths.StorageError, match="does not match"):
+        paths.move_folder(src, dst)
+    monkeypatch.undo()
+    assert sorted(f.name for f in src.iterdir()) == ["0.bin", "1.bin", "2.bin"]
+    assert not list(dst.rglob("*.bin"))
+
+
+def test_unsafe_choices_are_explained(tmp_path):
+    ok = paths.inspect(str(tmp_path / "new"))
+    assert ok["ok"] and ok["free_gb"] > 0
+    assert not paths.inspect("relative/path")["ok"]
+    assert not paths.inspect("/")["ok"] and not paths.inspect(str(Path.home()))["ok"] and not paths.inspect("/etc")["ok"]
+    assert "inside each other" in paths.inspect(str(tmp_path / "m" / "p"), other=tmp_path / "m")["message"]
+    assert "are needed" in paths.inspect(str(tmp_path / "new"), need_gb=10**7)["message"]
+    with pytest.raises(paths.StorageError):
+        paths.move_folder(tmp_path, tmp_path / "inside")
+    (tmp_path / "s").mkdir()
+    (tmp_path / "t").mkdir()
+    (tmp_path / "s" / "a.txt").write_text("1")
+    (tmp_path / "t" / "a.txt").write_text("2")
+    with pytest.raises(paths.StorageError, match="same name"):
+        paths.move_folder(tmp_path / "s", tmp_path / "t")
+    assert (tmp_path / "t" / "a.txt").read_text() == "2"
+
+
+def test_pointer_survives_nonsense(tmp_path):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "storage.json").write_text("{broken")
+    assert not paths.Paths().chosen
+    (tmp_path / "config" / "storage.json").write_text(json.dumps({"projects": 5}))
+    assert not paths.Paths().chosen

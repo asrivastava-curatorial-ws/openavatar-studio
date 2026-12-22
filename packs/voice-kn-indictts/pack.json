@@ -1,0 +1,11 @@
+{
+ "id": "voice-kn-indictts",
+ "kind": "tts",
+ "title": "Kannada voices (AI4Bharat Indic-TTS)",
+ "languages": [
+  "kn"
+ ],
+ "license": "MIT",
+ "source": "https://github.com/AI4Bharat/Indic-TTS",
+ "version": "1"
+}

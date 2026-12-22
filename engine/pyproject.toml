@@ -1,0 +1,52 @@
+[project]
+name = "openavatar-engine"
+description = "Speech, knowledge and avatar engine behind OpenAvatar Studio"
+version = "1.0.0"
+requires-python = ">=3.11,<3.14"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Abhisht Srivastava", email = "a.srivastava@ncsm.gov.in" }]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.32,<1",
+  "websockets>=13,<17",
+  "httpx>=0.27,<1",
+  "python-multipart>=0.0.12",
+  "numpy>=1.26,<3",
+  "onnxruntime>=1.19,<2",
+  "sherpa-onnx>=2.0.4,<3",
+  "pypdfium2>=4.30,<6",
+  "pillow>=10.4,<13",
+  "psutil>=6,<8",
+  "cryptography>=43",
+  "segno>=1.6,<2",
+  "zstandard>=0.23,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "reportlab>=4"]
+
+[project.scripts]
+openavatar = "openavatar.__main__:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["openavatar"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["E501", "S101", "S104", "S311", "S603", "S607", "S608", "S110", "S112", "B008", "UP038", "ASYNC109", "ASYNC240"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "B", "ASYNC"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
