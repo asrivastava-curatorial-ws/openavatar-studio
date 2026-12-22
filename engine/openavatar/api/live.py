@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import hmac
 import json
 import logging
 import time
 
+import numpy as np
 from fastapi import APIRouter, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 
@@ -90,14 +92,14 @@ def routes(core: Core, lan) -> APIRouter:
         return {"displays": len(live)}
 
     @r.get("/api/stage/{sid}/page/{did}/{page}")
-    async def page(sid: str, did: str, page: int, x_stage_token: str | None = Header(None)):
-        """A picture of the page an answer came from."""
+    async def page(sid: str, did: str, page: int, h: str = "", x_stage_token: str | None = Header(None)):
+        """A picture of the page an answer came from; with a heading, of the part that begins there."""
         s = stage_for(core, sid, x_stage_token)
         a = core.avatar(s["avatar"]) or {}
         d = core.db.one("SELECT * FROM documents WHERE id=?", (did,))
         if not d or d["collection_id"] not in a.get("answers", {}).get("knowledge", []):
             raise HTTPException(404, "This page is not available.")
-        img = await asyncio.to_thread(page_picture, core, d, page)
+        img = await asyncio.to_thread(page_picture, core, d, page, h[:200])
         return Response(img, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
 
     @r.websocket("/ws/stage/{sid}")
@@ -181,12 +183,13 @@ async def _serve(ws: WebSocket, s: Session) -> None:
             await s.client.send({"type": "pong", "t": d.get("t")})
 
 
-def page_picture(core: Core, doc: dict, page: int) -> bytes:
+def page_picture(core: Core, doc: dict, page: int, heading: str = "") -> bytes:
     import io
 
     if doc["kind"] != "pdf":
         raise HTTPException(404, "Only PDF pages can be shown.")
-    file = core.paths.cache / "pages" / f"{doc['id']}-{page}.webp"
+    row = core.db.one("SELECT heading, text FROM chunks WHERE document_id=? AND page=? AND heading=? ORDER BY ord LIMIT 1", (doc["id"], page, heading)) if heading else None
+    file = core.paths.cache / "pages" / f"{doc['id']}-{page}{'-' + hashlib.sha256(heading.encode()).hexdigest()[:10] if row else ''}.webp"
     if file.is_file():
         return file.read_bytes()
     import pypdfium2 as pdfium
@@ -200,12 +203,45 @@ def page_picture(core: Core, doc: dict, page: int) -> bytes:
                 raise HTTPException(404, "This page does not exist.")
             p = pdf[page - 1]
             w, h = p.get_size()
-            img = p.render(scale=min(3.0, 1100 / max(w, h))).to_pil().convert("RGB")
+            top = _place_of(p, [row["heading"], " ".join(row["text"].split()[:5])]) if row else None
+            img = p.render(scale=min(4.0, (1100 if top is None else 1700) / max(w, h))).to_pil().convert("RGB")
             p.close()
         finally:
             pdf.close()
+    if top is not None:
+        img = _part(img, top)
     buf = io.BytesIO()
     img.save(buf, "WEBP", quality=82)
     file.parent.mkdir(exist_ok=True)
     file.write_bytes(buf.getvalue())
     return buf.getvalue()
+
+
+def _place_of(p, wanted: list[str]) -> float | None:
+    """How far down the page these words are, 0..1."""
+    if p.get_rotation():
+        return None
+    t = p.get_textpage()
+    try:
+        for words in wanted:
+            if len(words) < 4 or not (hit := t.search(words[:80]).get_next()):
+                continue
+            return max(0.0, 1 - max(t.get_charbox(i)[3] for i in range(hit[0], hit[0] + min(8, hit[1]))) / p.get_height())
+    finally:
+        t.close()
+    return None
+
+
+def _part(img, top: float):
+    """The printed width of the page, from just above `top`, about as high as it is wide: readable from where a visitor stands."""
+    dark = np.asarray(img.convert("L")) < 246
+    cols, rows = np.flatnonzero(dark.any(0)), np.flatnonzero(dark.any(1))
+    if cols.size == 0:
+        return img
+    pad = img.width // 40
+    x0, x1 = max(0, int(cols[0]) - pad), min(img.width, int(cols[-1]) + pad)
+    width = x1 - x0
+    y0 = max(0, int(top * img.height) - pad)
+    last = rows[rows < y0 + width * 0.85]  # do not end in empty paper
+    y1 = min(img.height, max(int(last[-1]) + pad if last.size else 0, y0 + width // 4))
+    return img.crop((x0, y0, x1, y1))

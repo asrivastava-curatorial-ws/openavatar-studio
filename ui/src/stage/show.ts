@@ -1,7 +1,7 @@
 /** Draws the avatar: on a screen, for hologram pyramids and fans, or in a headset. */
 import {
   ACESFilmicToneMapping, CanvasTexture, CircleGeometry, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoToneMapping,
-  PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type WebGLRenderTarget,
+  PerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator, RingGeometry, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadAvatar, type Avatar } from "../avatars";
@@ -143,6 +143,15 @@ export class Show {
     if (this.avatar?.flat || Math.abs(turn) > 0.55) this.holder.rotation.y += turn * (1 - Math.exp(-dt / (this.avatar?.flat ? 0.1 : 0.7))); // turn the whole body when the visitor walks around
     this.avatar?.look(this.avatar.flat ? null : eye);
     if (this.board) { const s = this.holder.rotation.y; this.board.mesh.position.set(this.holder.position.x + Math.cos(s) * 0.78, 1.42, this.holder.position.z - Math.sin(s) * 0.78); this.board.mesh.lookAt(eye.x, 1.42, eye.z); }
+  }
+  /** A still picture of the avatar on the soft studio background, for lists. */
+  picture(w: number, h: number): Promise<Blob> {
+    const f = this.avatar?.frames.upper ?? { y: 1.4, h: 0.9 }, c = this.camera.clone(), size = this.renderer.getSize(new Vector2()), ratio = this.renderer.getPixelRatio(), out = document.createElement("canvas"), g = out.getContext("2d")!; out.width = w; out.height = h;
+    c.aspect = w / h; c.position.set(0, f.y, (f.h * Math.max(1, 0.66 / c.aspect)) / 2 / Math.tan((FOV * Math.PI) / 360)); c.rotation.set(0, 0, 0); c.updateProjectionMatrix();
+    this.renderer.setScissorTest(false); this.renderer.clippingPlanes = []; this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); this.renderer.setViewport(0, 0, w, h); this.renderer.render(this.scene, c);
+    const b = g.createRadialGradient(w / 2, h * 0.34, 0, w / 2, h * 0.34, h * 0.75); b.addColorStop(0, "#313e51"); b.addColorStop(1, "#0d1117"); g.fillStyle = b; g.fillRect(0, 0, w, h); g.drawImage(this.canvas, 0, 0, w, h);
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(size.x, size.y, false); this.place();
+    return new Promise((ok, no) => out.toBlob((x) => (x ? ok(x) : no(new Error("The picture could not be made."))), "image/webp", 0.9));
   }
   /** Captions beside the avatar, readable in the headset. */
   caption(question: string, answer: string, hint: string): void { this.board?.write(question, answer, hint, this.set.accent); }

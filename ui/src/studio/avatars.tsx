@@ -5,46 +5,44 @@ import type { Kind, Look } from "../common/protocol";
 import { Button, Card, Choice, DropZone, Empty, Field, Icon, Select, Slider, Sure, Tabs, Tag, Text, Toggle, useLoad, useNote, useRun } from "../common/ui";
 import { findFace } from "./face";
 import type { PageProps } from "./main";
+import { Characters, type Character } from "./own";
 import { Preview } from "./preview";
 
-interface Builtin { id: string; name: string; gender: "F" | "M"; about: string; picture: string }
 const KINDS: { id: Kind; title: string; text: string; icon: string }[] = [
-  { id: "3d", title: "Realistic 3D", text: "Whole body, hands and gestures", icon: "avatar" }, { id: "photo", title: "Talking photo", text: "From one picture of a face", icon: "screen" }, { id: "2d", title: "Illustrated", text: "Drawn person, any colours", icon: "pencil" },
-  { id: "robot", title: "Robot", text: "Friendly, light on the PC", icon: "gear" }, { id: "vrm", title: "VRM character", text: "Your own file, for example from VRoid", icon: "up" }];
-const picture = (l: Look, all: Builtin[] | null) => (l.kind === "3d" ? all?.find((b) => b.id === l.model)?.picture : l.kind === "photo" && l.model.startsWith("asset:") ? `/api/assets/${l.model.slice(6)}` : undefined);
+  { id: "3d", title: "3D character", text: "Built-in ones, or your own model", icon: "avatar" }, { id: "photo", title: "Talking photo", text: "From one picture of a face", icon: "screen" }, { id: "2d", title: "Illustrated", text: "Drawn person, any colours", icon: "pencil" },
+  { id: "robot", title: "Robot", text: "Friendly, light on the PC", icon: "gear" },];
+const solid = (k: Kind) => k === "3d" || k === "vrm" || k === "bust", kindOf = (k: Kind) => KINDS.find((x) => x.id === (solid(k) ? "3d" : k));
+const picture = (l: Look, all: Character[] | null) => (solid(l.kind) ? all?.find((b) => b.model === l.model)?.picture : l.kind === "photo" && l.model.startsWith("asset:") ? `/api/assets/${l.model.slice(6)}` : undefined);
 
 export function Avatars({ path }: PageProps) {
-  const [list, load] = useLoad(() => api.get<Avatar[]>("/api/avatars"), [path.join()]), [all] = useLoad(() => api.get<Builtin[]>("/api/builtin-avatars"), []), [busy, run] = useRun(), note = useNote(), file = useRef<HTMLInputElement>(null);
-  if (path[0]) { const a = list?.find((x) => x.id === path[0]); return a ? <Editor key={a.id} first={a} all={all ?? []} reload={load} /> : list ? <Empty icon="avatar" title="This avatar no longer exists"><a class="btn" href="#/avatars">Back</a></Empty> : null; }
+  const [list, load] = useLoad(() => api.get<Avatar[]>("/api/avatars"), [path.join()]), [all, again] = useLoad(() => api.get<Character[]>("/api/characters"), []), [busy, run] = useRun(), note = useNote(), file = useRef<HTMLInputElement>(null);
+  if (path[0]) { const a = list?.find((x) => x.id === path[0]); return a ? <Editor key={a.id} first={a} all={all ?? []} reload={load} again={again} /> : list ? <Empty icon="avatar" title="This avatar no longer exists"><a class="btn" href="#/avatars">Back</a></Empty> : null; }
   const make = () => run(async () => { const a = await api.post<Avatar>("/api/avatars", { name: "New avatar" }); location.hash = `#/avatars/${a.id}`; });
   return <><header><div><h1>Avatars</h1><p class="lead">Who your visitors talk to. One avatar can appear on several displays.</p></div><input ref={file} type="file" hidden accept=".openavatar,.zip" onChange={() => { const f = file.current?.files?.[0]; if (f) void run(async () => { const a = await api.upload<Avatar>("/api/avatars/import", f); note(`${a.name} was added.`); await load(); }); }} /><Button icon="up" busy={busy} onClick={() => file.current?.click()}>Import</Button><Button kind="main" icon="plus" busy={busy} onClick={() => void make()}>New avatar</Button></header>
-    <div class="tiles">{list?.map((a) => { const p = picture(a.look, all); return <a class="tile" key={a.id} href={`#/avatars/${a.id}`}><div class="pic">{p ? <img src={p} alt="" /> : <Icon name={KINDS.find((k) => k.id === a.look.kind)?.icon ?? "avatar"} size={48} />}</div><div><b>{a.name}</b><small>{KINDS.find((k) => k.id === a.look.kind)?.title}. {a.languages.map((l) => LANG[l]).join(", ")}</small></div></a>; })}</div></>;
+    <div class="tiles">{list?.map((a) => { const p = picture(a.look, all); return <a class="tile" key={a.id} href={`#/avatars/${a.id}`}><div class="pic">{p ? <img src={p} alt="" /> : <Icon name={kindOf(a.look.kind)?.icon ?? "avatar"} size={48} />}</div><div><b>{a.name}</b><small>{kindOf(a.look.kind)?.title}. {a.languages.map((l) => LANG[l]).join(", ")}</small></div></a>; })}</div></>;
 }
 
-function Editor({ first, all, reload }: { first: Avatar; all: Builtin[]; reload: () => Promise<void> }) {
-  const [a, set] = useState(first), [saved, setSaved] = useState(JSON.stringify(first)), [tab, setTab] = useState<"look" | "voice" | "character" | "answers">("look"), [busy, run] = useRun(), [del, setDel] = useState(false), note = useNote();
+function Editor({ first, all, reload, again }: { first: Avatar; all: Character[]; reload: () => Promise<void>; again: () => Promise<void> }) {
+  const [a, set] = useState(first), [saved, setSaved] = useState(JSON.stringify(first)), [tab, setTab] = useState<"look" | "voice" | "character" | "answers">("look"), [busy, run] = useRun(), [del, setDel] = useState(false);
   const dirty = JSON.stringify(a) !== saved, up = (p: Partial<Avatar>) => set((x) => ({ ...x, ...p })), look = (p: Partial<Look>) => set((x) => ({ ...x, look: { ...x.look, ...p } }));
   const save = async () => { const r = await api.put<Avatar>(`/api/avatars/${a.id}`, a); set(r); setSaved(JSON.stringify(r)); await reload(); };
   useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault(); }; addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f); }, [dirty]);
   return <><header><div><a href="#/avatars" class="small">Avatars</a><h1>{a.name}</h1></div>{dirty && <Tag tone="warn">not saved</Tag>}
     <a class="btn" href={`/api/avatars/${a.id}/export`} download title="One file with the look, character and documents. Cloned voices stay on this PC."><Icon name="down" />Export</a><Button icon="copy" onClick={() => run(async () => { const c = await api.post<Avatar>(`/api/avatars/${a.id}/copy`); await reload(); location.hash = `#/avatars/${c.id}`; }, "A copy was made.")}>Copy</Button><Button kind="danger" icon="trash" aria-label="Delete avatar" onClick={() => setDel(true)} /><Button kind="main" icon="check" busy={busy} disabled={!dirty} onClick={() => void run(save, "Saved. Displays show it at once.")}>Save</Button></header>
     <div class="editor"><Preview a={a} /><div style={{ display: "grid", gap: "20px", minWidth: 0 }}><Tabs value={tab} set={setTab} tabs={[["look", "Look"], ["voice", "Voice"], ["character", "Character"], ["answers", "Answers"]]} />
-      {tab === "look" && <LookTab a={a} up={up} look={look} all={all} note={note} />}{tab === "voice" && <VoiceTab a={a} up={up} />}{tab === "character" && <CharacterTab a={a} up={up} />}{tab === "answers" && <AnswersTab a={a} up={up} />}</div></div>
+      {tab === "look" && <LookTab a={a} up={up} look={look} all={all} again={again} />}{tab === "voice" && <VoiceTab a={a} up={up} />}{tab === "character" && <CharacterTab a={a} up={up} />}{tab === "answers" && <AnswersTab a={a} up={up} />}</div></div>
     {del && <Sure title={`Delete ${a.name}?`} text="The avatar's settings are deleted. Documents, voices and records stay." action="Delete avatar" close={() => setDel(false)} run={async () => { await api.del(`/api/avatars/${a.id}`); location.hash = "#/avatars"; await reload(); }} />}</>;
 }
 type P = { a: Avatar; up: (p: Partial<Avatar>) => void };
 
-function LookTab({ a, up, look, all, note }: P & { look: (p: Partial<Look>) => void; all: Builtin[]; note: (t: string, bad?: boolean) => void }) {
-  const l = a.look, [busy, run] = useRun(), [f, setF] = useState(0);
-  const kind = (k: Kind) => look(k === "3d" ? { kind: k, model: all[0]?.id ?? "builtin:asha", gender: all[0]?.gender ?? "F" } : k === l.kind ? {} : { kind: k, model: "", marks: k === "2d" ? undefined : "" });
-  const send = (file: File, what: string) => api.upload<{ asset: string; kind?: Kind; notes?: string[] }>("/api/assets", file, { kind: what }, setF);
-  const model = (file: File) => run(async () => { const r = await send(file, "avatar"); look({ kind: r.kind ?? "3d", model: r.asset }); r.notes?.forEach((n) => note(n, true)); });
+function LookTab({ a, up, look, all, again }: P & { look: (p: Partial<Look>) => void; all: Character[]; again: () => Promise<void> }) {
+  const l = a.look, [busy, run] = useRun(), [f, setF] = useState(0), wear = (c: Character) => look({ kind: c.kind, model: c.model, gender: c.gender });
+  const kind = (k: Kind) => { if (k === "3d") { if (!solid(l.kind) && all[0]) wear(all.find((c) => c.gender === l.gender) ?? all[0]); } else if (k !== l.kind) look({ kind: k, model: "", marks: k === "2d" ? undefined : "" }); };
+  const send = (file: File, what: string) => api.upload<{ asset: string }>("/api/assets", file, { kind: what }, setF);
   const photo = (file: File) => run(async () => { const r = await send(file, "photo"), m = await findFace(`/api/assets/${r.asset.slice(6)}`), k = await api.post<{ asset: string }>("/api/assets/landmarks", { data: m }); look({ kind: "photo", model: r.asset, marks: k.asset }); });
-  const own = l.kind === "3d" && l.model.startsWith("asset:"), marks = (l.marks ?? (l.gender === "F" ? "bindi,earrings" : "")).split(",").filter(Boolean), col = { ...PUPPET_COLOURS, ...(l.colours ?? {}) } as Record<string, string>;
-  return <><Card><div class="form"><Field label="Name"><Text value={a.name} set={(name) => up({ name })} maxLength={60} /></Field><Field label="Speaks as" hint="Changes the wording in Hindi, and the default voice."><Select value={l.gender} set={(g) => look({ gender: g as "F" | "M" })} options={[["F", "a woman"], ["M", "a man"]]} /></Field></div><Choice label="Kind of avatar" value={l.kind} set={kind} options={KINDS} /></Card>
-    {l.kind === "3d" && <Card title="Character"><div class="tiles" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))" }}>{all.map((b) => <button key={b.id} class={`tile ${l.model === b.id ? "on" : ""}`} onClick={() => look({ model: b.id, gender: b.gender })} title={b.about}><div class="pic"><img src={b.picture} alt="" /></div><div><b>{b.name}</b></div></button>)}</div>
-      <DropZone accept=".glb,.vrm" onFiles={(x) => void model(x[0])} busy={busy}><p>{own ? "Your own 3D model is in use. Drop another one to replace it." : "Or drop your own .glb with Mixamo bones and Oculus visemes or ARKit face shapes"}</p></DropZone></Card>}
-    {l.kind === "vrm" && <Card title="VRM file"><DropZone accept=".vrm" onFiles={(x) => void model(x[0])} busy={busy}><p>{l.model ? "Drop another VRM file to replace this one" : "Drop a .vrm file here"}</p></DropZone></Card>}
+  const marks = (l.marks ?? (l.gender === "F" ? "bindi,earrings" : "")).split(",").filter(Boolean), col = { ...PUPPET_COLOURS, ...(l.colours ?? {}) } as Record<string, string>;
+  return <><Card><div class="form"><Field label="Name"><Text value={a.name} set={(name) => up({ name })} maxLength={60} /></Field><Field label="Speaks as" hint="Changes the wording in Hindi, and the default voice."><Select value={l.gender} set={(g) => look({ gender: g as "F" | "M" })} options={[["F", "a woman"], ["M", "a man"]]} /></Field></div><Choice label="Kind of avatar" value={solid(l.kind) ? "3d" : l.kind} set={kind} options={KINDS} /></Card>
+    {solid(l.kind) && <Characters all={all} look={l} choose={wear} reload={again} />}
     {l.kind === "photo" && <Card title="Photo"><DropZone accept="image/jpeg,image/png,image/webp" onFiles={(x) => void photo(x[0])} busy={busy}><p>{busy ? (f < 1 ? "Copying the photo" : "Finding the face") : "A sharp photo, looking into the camera, mouth closed. For holograms use a PNG with a transparent background."}</p></DropZone><p class="small">Use only pictures of people who agreed to it. Visitors see an “AI guide” label.</p></Card>}
     {l.kind === "2d" && <Card title="Drawing"><div class="form"><Field label="Hair"><Select value={l.hair || (l.gender === "F" ? "long" : "short")} set={(hair) => look({ hair })} options={PUPPET_HAIR.map((h) => [h, { long: "Long", bun: "Bun", short: "Short", curly: "Curly", "grey-short": "Short, grey" }[h]])} /></Field>
       <div class="full row">{([["skin", "Skin"], ["hair", "Hair"], ["cloth", "Clothes"], ["trim", "Border"], ["lips", "Lips"], ["eyes", "Eyes"]] as const).map(([k, t]) => <label key={k} class="row"><input type="color" value={col[k]} onInput={(e) => look({ colours: { ...(l.colours ?? {}), [k]: (e.target as HTMLInputElement).value } })} />{t}</label>)}</div>

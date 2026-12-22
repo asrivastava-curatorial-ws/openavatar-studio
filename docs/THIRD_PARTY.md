@@ -31,6 +31,7 @@ This file is made by `scripts/licenses.py`.
 | @fontsource/noto-sans-devanagari | 5.3.2 | OFL-1.1 |
 | @fontsource/noto-sans-kannada | 5.3.1 | OFL-1.1 |
 
+The notices of the cloning server and of everything compiled into it are in the folder `LICENSES/zonos3`.
 MediaPipe Face Mesh is changed in one respect: functions that its glue code builds from text are replaced by closures (`ui/face-finder.ts`).
 
 ### Engine

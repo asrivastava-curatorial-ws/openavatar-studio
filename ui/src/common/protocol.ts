@@ -1,7 +1,7 @@
 /** What the engine and the display say to each other. */
 
 export type State = "idle" | "listening" | "hearing" | "thinking" | "speaking";
-export type Kind = "3d" | "vrm" | "2d" | "photo" | "robot";
+export type Kind = "3d" | "vrm" | "bust" | "2d" | "photo" | "robot";
 export type Lips = [number, number, number][]; // start in ms, mouth shape, strength
 export interface Cue { t: number; do: string }
 

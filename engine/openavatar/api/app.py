@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.gzip import GZipMiddleware
 
-from .. import APP_NAME, __version__
+from .. import APP_NAME, __version__, characters
 from ..core import Core
 from ..paths import PACKAGE, Paths
 from . import admin, live
@@ -24,20 +23,6 @@ MIME = {".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".webp": "imag
         ".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".html": "text/html; charset=utf-8",
         ".fbx": "application/octet-stream", ".hdr": "application/octet-stream", ".bin": "application/octet-stream", ".txt": "text/plain; charset=utf-8", ".tflite": "application/octet-stream",
         ".data": "application/octet-stream", ".binarypb": "application/octet-stream"}
-
-
-def avatar_folders() -> list[Path]:
-    """Ready-made characters: shipped with the app, or dropped in as packs."""
-    return [d for p in Paths.packs() for d in (p / "avatars",) if d.is_dir()]
-
-
-def builtin_avatars() -> list[dict]:
-    out = []
-    for d in avatar_folders():
-        for f in sorted(d.glob("*.json")):
-            m = json.loads(f.read_text(encoding="utf-8"))
-            out.append({**m, "id": f"builtin:{f.stem}", "picture": f"/avatars/{f.stem}.webp"})
-    return out
 
 
 def create_app(core: Core, gate: Gate, control) -> FastAPI:
@@ -114,14 +99,10 @@ def create_app(core: Core, gate: Gate, control) -> FastAPI:
             raise HTTPException(404, "This file no longer exists.")
         return FileResponse(core.paths.assets / name, media_type=MIME[Path(name).suffix], headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
-    @app.get("/api/builtin-avatars")
-    async def shipped():
-        return builtin_avatars()
-
     @app.get("/avatars/{name}")
     async def shipped_file(name: str):
         if re.fullmatch(r"[\w\-]+\.(glb|vrm|webp|svg)", name):
-            for d in avatar_folders():
+            for d in characters.folders():
                 if (d / name).is_file():
                     return FileResponse(d / name, media_type=MIME[Path(name).suffix], headers={"Cache-Control": "public, max-age=3600"})
         raise HTTPException(404, "Not found.")

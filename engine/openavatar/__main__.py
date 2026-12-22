@@ -103,6 +103,38 @@ def cmd_models(a: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_character(a: argparse.Namespace) -> int:
+    """Own 3D models without the Studio, for files that can speak already. The running app shows them after a reload."""
+    from . import characters
+
+    async def run(core) -> int:
+        if a.action == "list":
+            for c in [*characters.shipped(), *characters.own(core)]:
+                print(f"{c['id']:20} {c['name']:24} {c['kind']:5} {'used by ' + ', '.join(c['used']) if c.get('used') else ''}".rstrip())
+            return 0
+        if not a.item:
+            print(f"Say which one: openavatar character {a.action} {'FILE' if a.action == 'add' else 'ID'}", file=sys.stderr)
+            return 2
+        if a.action == "remove":
+            if used := characters.remove(core, a.item):
+                print(f"Still used by {', '.join(used)}. Choose another character there first.", file=sys.stderr)
+                return 1
+            print("removed")
+            return 0
+        f = Path(a.item).expanduser()
+        c = characters.add(core, f.read_bytes(), f.suffix.lower(), a.name or f.stem, a.gender)
+        print(f"added {c['name']} as {c['id']}" + ("" if c["speaks"] else ". Its lips cannot move: it has no mouth shapes."))
+        return 0
+
+    try:
+        return asyncio.run(_with_core(a, run))
+    except (characters.BadModel, OSError) as e:
+        print(e, file=sys.stderr)
+    except KeyError:
+        print(f"There is no own character {a.item}. See: openavatar character list", file=sys.stderr)
+    return 1
+
+
 def cmd_storage(a: argparse.Namespace) -> int:
     try:
         cur = _paths(argparse.Namespace(projects=None, models=None))
@@ -261,6 +293,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("action", choices=("list", "get", "add", "remove"))
     s.add_argument("names", nargs="*", help="item names, or: recommended")
     s.add_argument("--file", help="with add: a file downloaded on another PC")
+    s = add("character", cmd_character, "List, add or remove your own 3D characters.")
+    s.add_argument("action", choices=("list", "add", "remove"))
+    s.add_argument("item", nargs="?", help="with add: a .glb or .vrm file; with remove: the id from the list")
+    s.add_argument("--name", help="how it is called in the Studio")
+    s.add_argument("--gender", choices=("F", "M"), default="F", help="speaks as a woman or a man")
     s = add("storage", cmd_storage, "Show or change the projects and models folders. Files are moved along.")
     s.add_argument("--keep", action="store_true", help="leave the files where they are and start with empty folders")
     s = add("doctor", cmd_doctor, "Check this PC and the installation.")

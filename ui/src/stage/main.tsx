@@ -61,7 +61,7 @@ function Stage() {
     };
     async function showPage(s: Source) {
       if (!/pdf$/i.test(s.title) && !s.document) return;
-      try { const r = await fetch(`/api/stage/${encodeURIComponent(id)}/page/${s.document}/${s.page}`, { headers: { "x-stage-token": token } }); if (r.ok) setPage(URL.createObjectURL(await r.blob())); } catch { /* the text of the source is enough */ }
+      try { const r = await fetch(`/api/stage/${encodeURIComponent(id)}/page/${s.document}/${s.page}?h=${encodeURIComponent(s.heading ?? "")}`, { headers: { "x-stage-token": token } }); if (r.ok) setPage(URL.createObjectURL(await r.blob())); } catch { /* the text of the source is enough */ }
     }
     async function begin(c: StageConfig) {
       const fresh = !me.cfg; me.cfg = c; me.lang = c.language; setLang(c.language); setCfg(c); setProblem("");

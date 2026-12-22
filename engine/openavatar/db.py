@@ -50,6 +50,7 @@ MIGRATIONS: list[str] = [
     CREATE INDEX turns_by_time ON turns(at);
     CREATE INDEX turns_by_conversation ON turns(conversation_id);
     """,
+    "CREATE TABLE characters (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, created REAL NOT NULL);",
 ]
 
 

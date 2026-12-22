@@ -1,0 +1,26 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: astral-sh/setup-uv@v7
+      - run: scripts/fetch-parts.sh
+      - run: scripts/build.sh
+      - name: Try the installer
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ./release/*.deb
+          openavatar storage --models "$HOME/m" --projects "$HOME/p"
+          openavatar models list
+          timeout 20 openavatar serve --port 8790 --port-fixed > serve.log 2>&1 &
+          sleep 12; curl -fsS http://127.0.0.1:8790/api/health; cat serve.log
+      - name: Draft the release
+        run: gh release create "$GITHUB_REF_NAME" release/*.deb release/*.AppImage release/SHA256SUMS --draft --title "OpenAvatar Studio ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+        env: { GH_TOKEN: "${{ github.token }}" }

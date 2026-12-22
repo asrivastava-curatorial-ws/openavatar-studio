@@ -1,0 +1,35 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  interface:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - run: npm ci && npm run build
+        working-directory: ui
+      - uses: actions/upload-artifact@v7
+        with: { name: ui, path: ui/dist, retention-days: 3 }
+  engine:
+    runs-on: ubuntu-24.04
+    needs: interface
+    strategy:
+      matrix: { python: ["3.12", "3.13"] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: ui, path: ui/dist }
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "${{ matrix.python }}" }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr
+      - run: |
+          uv venv && uv pip install -e '.[dev]'
+          uv run ruff check .
+          uv run pytest -q
+        working-directory: engine

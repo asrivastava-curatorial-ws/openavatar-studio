@@ -564,7 +564,7 @@ def check_avatar(d: dict) -> dict:
     if d["default_language"] not in d["languages"]:
         d["default_language"] = d["languages"][0]
     look = d["look"]
-    look["kind"] = look.get("kind") if look.get("kind") in ("3d", "vrm", "2d", "photo", "robot") else "3d"
+    look["kind"] = look.get("kind") if look.get("kind") in ("3d", "vrm", "bust", "2d", "photo", "robot") else "3d"
     look["gender"] = look.get("gender") if look.get("gender") in ("F", "M") else "F"
     look["framing"] = look.get("framing") if look.get("framing") in ("head", "upper", "mid", "full") else "upper"
     p = d["persona"]

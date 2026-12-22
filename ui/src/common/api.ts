@@ -21,13 +21,13 @@ export const api = {
   del: <T = unknown>(p: string) => call<T>("DELETE", p),
   async bytes(p: string, b: unknown): Promise<ArrayBuffer> { const r = await fetch(p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); if (!r.ok) await answer(r); return r.arrayBuffer(); },
   /** Sends a file and reports how much has been sent (0..1). */
-  upload<T = unknown>(path: string, file: File | Blob, fields: Record<string, string> | "raw" = {}, progress: (f: number) => void = () => {}): Promise<T> {
+  upload<T = unknown>(path: string, file: File | Blob, fields: Record<string, string> | "raw" = {}, progress: (f: number) => void = () => {}, more: Record<string, Blob> = {}): Promise<T> {
     return new Promise((ok, no) => {
       const x = new XMLHttpRequest(); x.open("POST", path); x.upload.onprogress = (e) => e.lengthComputable && progress(e.loaded / e.total);
       x.onload = () => { let d: { detail?: string } = {}; try { d = JSON.parse(x.responseText); } catch { /* empty */ } if (x.status < 300) ok(d as T); else no(new ApiError(d.detail || `The engine answered with error ${x.status}.`, x.status)); };
       x.onerror = () => no(new ApiError("The upload was interrupted.", 0));
       if (fields === "raw") { x.setRequestHeader("x-file-name", encodeURIComponent((file as File).name ?? "file")); x.send(file); }
-      else { const f = new FormData(); for (const k in fields) f.append(k, fields[k]); f.append("file", file, (file as File).name ?? "recording.wav"); x.send(f); }
+      else { const f = new FormData(); for (const k in fields) f.append(k, fields[k]); for (const k in more) f.append(k, more[k], k); f.append("file", file, (file as File).name ?? "recording.wav"); x.send(f); }
     });
   },
 };

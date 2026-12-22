@@ -90,6 +90,7 @@ This file is made by `scripts/licenses.py`.
 
 {table(("Package", "Version", "Licence"), js)}
 
+The notices of the cloning server and of everything compiled into it are in the folder `LICENSES/zonos3`.
 MediaPipe Face Mesh is changed in one respect: functions that its glue code builds from text are replaced by closures (`ui/face-finder.ts`).
 
 ### Engine

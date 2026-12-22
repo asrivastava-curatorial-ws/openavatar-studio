@@ -1,0 +1,88 @@
+# OpenAvatar Studio
+
+Talking avatars for museums and science centres. A visitor asks a question aloud; an avatar with a face, hands and a voice answers, in English, Hindi or Kannada, from your own documents. It runs on one PC, without the internet if you like.
+
+![An avatar on a display](docs/images/display.webp)
+
+## What it does
+
+- **Listens.** Visitors just speak, tap first, or hold a button. The avatar waits when someone pauses in the middle of a question, and stops when it is interrupted.
+- **Answers from your documents.** Add PDF, Word, PowerPoint, Excel, web or text files. The display shows the page an answer came from. If the documents are silent, the avatar says that it is not sure instead of guessing.
+- **Speaks.** Ready-made voices in all three languages, or a copy of a real voice, made with the speaker's recorded permission.
+- **Looks alive.** Lips follow the sound of the voice. The avatar looks at the visitor, blinks, nods, smiles, does a namaste and talks with its hands.
+- **Takes any form.** Realistic 3D characters (four are included), VRM characters, a talking photo, an illustrated person, or a robot.
+- **Appears anywhere.** Screens and projectors, a hologram pane or pyramid, LED fans, tablets, and VR headsets.
+- **Learns from its gaps.** Questions it could not answer are listed. Write the answer once and it knows it from then on.
+- **Keeps your files where you want them.** One folder for models and one for projects, on any drive, movable at any time.
+
+![The Studio](docs/images/studio.webp)
+
+## What you need
+
+| | To try it | For visitors |
+|---|---|---|
+| System | Ubuntu 24.04 or newer, or another recent Linux, 64-bit | the same |
+| Graphics card | none, with a cloud model for the answers | NVIDIA with 12 to 16 GB, for example RTX A4000, 4070 Ti, 5060 Ti 16 GB |
+| Memory | 8 GB | 32 GB or more |
+| Disk | 3 GB | 25 GB on an SSD |
+| Sound | headphones and any microphone | a directional microphone close to the visitor, and a speaker pointing away from it |
+
+Listening, voices and lip movement use the processor. The graphics card is left for the answering model.
+
+## Install
+
+Download the `.deb` from the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases), then:
+
+```bash
+sudo apt install ./OpenAvatar-Studio-1.0.0-amd64.deb
+openavatar-studio
+```
+
+At the first start you choose two folders, one for models and one for projects, and press **Download all**. The set for a 16 GB graphics card is about 15 GB. Then open the display on the Home page and say hello.
+
+The same from a terminal:
+
+```bash
+openavatar storage --models /projects/OpenAvatar-Studio/models --projects /projects/OpenAvatar-Studio/projects
+openavatar models get recommended
+openavatar doctor --speed
+```
+
+`openavatar doctor --speed` checks the PC and measures how long a visitor waits in each language. More in [docs/INSTALL.md](docs/INSTALL.md).
+
+## Guides
+
+| | |
+|---|---|
+| [Install](docs/INSTALL.md) | graphics driver, folders, updates, command line, problems |
+| [Knowledge](docs/KNOWLEDGE.md) | documents, prepared answers, good answers |
+| [Voices](docs/VOICES.md) | ready-made voices, cloning with permission, pronunciation |
+| [Avatars](docs/AVATARS.md) | the five kinds, your own characters and photos |
+| [Kiosk](docs/KIOSK.md) | running all day in a gallery, microphones, sensors and buttons |
+| [Hologram](docs/HOLOGRAM.md) | panes, pyramids with cutting sizes, LED fans |
+| [Headsets and tablets](docs/VR.md) | Quest 3 and other devices on the same network |
+| [Offline](docs/OFFLINE.md) | PCs that never see the internet |
+| [Security and privacy](docs/SECURITY.md) | what is kept, what leaves the PC, who can get in |
+| [How it works](docs/ARCHITECTURE.md) | the parts, the delay, the interfaces |
+| [Building](docs/BUILDING.md) | from source, tests, releases |
+
+## What has been tested
+
+Version 1.0.0 was developed and tested on a PC without a graphics card.
+
+| Tested | Not tested yet |
+|---|---|
+| Installing the `.deb` on Ubuntu 24.04, first start, folders, downloads, kiosk mode, recovery after a crash | NVIDIA graphics cards, and the delay on them |
+| Spoken questions in all three languages through a browser, with recorded voices | Real microphones, noisy halls and children's voices |
+| Supertonic, Indic-TTS and Pocket TTS voices, cloning in English | ZONOS3-Mini with its real model, so cloning in Hindi and Kannada |
+| A small stand-in for the answering model, and Ollama itself | Gemma 4, Qwen 3.5, BGE-M3 and cloud services |
+| All five kinds of avatars and all display layouts, in a browser | Real glass pyramids, LED fans and VR headsets |
+| | Windows: the code is prepared for it, but no build has been made |
+
+Please report what you find.
+
+## Licence
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The app stands on the work of many others, listed with their licences in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md). The four characters are CC0.
+
+The avatar carries an "AI guide" label on the display. Please leave it on: visitors have a right to know that they are talking to a computer.

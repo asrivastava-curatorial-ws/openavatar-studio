@@ -5,6 +5,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, prune, sparse, textureCompress, weld } from "@gltf-transform/functions";
 import sharp from "sharp";
 import { statSync } from "node:fs";
+import { mouth } from "./mouth.mjs";
 
 const [src, dst] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -47,6 +48,7 @@ for (const t of root.listTextures()) {
 }
 const { EXTTextureWebP } = await import("@gltf-transform/extensions");
 doc.createExtension(EXTTextureWebP).setRequired(true);
+console.log("triangles inside the mouth:", await mouth(doc));
 await io.write(dst, doc);
 const names = new Set();
 for (const m of root.listMeshes()) for (const n of m.getExtras().targetNames ?? []) names.add(n);

@@ -16,6 +16,7 @@
     "@mediapipe/face_mesh": "0.4.1633559619",
     "@met4citizen/talkinghead": "1.8.2",
     "@pixiv/three-vrm": "3.6.1",
+    "meshoptimizer": "1.3.0",
     "preact": "^10.24.0 || ^11.0.0",
     "three": "0.188.0"
   },

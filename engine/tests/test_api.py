@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import uvicorn
 import websockets
+from PIL import Image
 
 from openavatar.api.app import create_app
 from openavatar.api.security import Gate
@@ -47,7 +48,7 @@ async def test_nothing_is_open_without_signing_in(web):
             inner += [(m, x.path) for m in getattr(x, "methods", None) or []]
     checked = 0
     for method, path in {*schema, *inner}:
-        if not path.startswith("/api/") or path in ("/api/health", "/api/me", "/api/login", "/api/logout", "/api/builtin-avatars", "/api/assets/{name}") or path.startswith("/api/stage/"):
+        if not path.startswith("/api/") or path in ("/api/health", "/api/me", "/api/login", "/api/logout", "/api/assets/{name}") or path.startswith("/api/stage/"):
             continue
         url = path.replace("{", "").replace("}", "")
         r = await web.request(method, url)
@@ -116,6 +117,49 @@ async def test_avatars_can_be_made_changed_and_carried_over(core, web):
     assert (await web.post("/api/assets", data={"kind": "avatar"}, files={"file": ("x.glb", b"junk" * 9)})).status_code == 400
 
 
+def glb(nodes: list[dict], shapes: tuple[str, ...] = (), **more) -> bytes:
+    """The smallest file that looks like a 3D character."""
+    g = {"asset": {"version": "2.0"}, "nodes": nodes, "accessors": [{"count": 300}], "meshes": [{"primitives": [{"indices": 0}], "extras": {"targetNames": list(shapes)}}], **more}
+    j = json.dumps(g).encode()
+    j += b" " * (-len(j) % 4)
+    return b"glTF" + (2).to_bytes(4, "little") + (20 + len(j)).to_bytes(4, "little") + len(j).to_bytes(4, "little") + b"JSON" + j
+
+
+async def test_own_characters_stand_beside_the_built_in_ones(core, web):
+    from openavatar import characters
+
+    await sign_in(web)
+    first = (await web.get("/api/characters")).json()
+    assert all(c["id"].startswith("builtin:") and c["model"] == c["id"] for c in first)
+    whole = [{"name": f"mixamorig:{b}"} for b in characters.BONES]
+    add = lambda raw, name="sir.glb", **d: web.post("/api/characters", data={"name": "Sir MV", "gender": "M", **d}, files={"file": (name, raw)})  # noqa: E731
+    assert (await add(b"junk" * 9)).status_code == 400
+    r = await add(glb([{"name": "Hips"}], ("viseme_aa",)))
+    assert r.status_code == 400 and "Studio" in r.json()["detail"]
+    c = (await add(glb(whole, ("viseme_aa",)))).json()
+    assert (c["name"], c["gender"], c["kind"], c["own"], c["speaks"], c["used"]) == ("Sir MV", "M", "3d", True, True, [])
+    bust = (await add(glb([{"name": "Bust", "extras": {"bust": {"eye": 1.6}}}], ("viseme_aa",)))).json()
+    vrm = (await add(glb([], extensions={"VRMC_vrm": {}}), "x.vrm")).json()
+    assert (bust["kind"], vrm["kind"], vrm["model"][-4:]) == ("bust", "vrm", ".vrm")
+    assert len((await web.get("/api/characters")).json()) == len(first) + 3
+    assert (await web.get(c["model"].replace("asset:", "/api/assets/"))).content[:4] == b"glTF"
+
+    a = (await web.get("/api/avatars")).json()[0]
+    a = (await web.put(f"/api/avatars/{a['id']}", json={"look": {"kind": "bust", "model": bust["model"]}})).json()
+    assert a["look"]["kind"] == "bust"
+    assert (await web.delete(f"/api/characters/{bust['id']}")).status_code == 409  # an avatar needs it
+    assert (await web.put(f"/api/characters/{c['id']}", json={"name": "Visvesvaraya"})).status_code == 200
+    f = core.paths.assets / c["model"][6:]
+    assert f.is_file() and (await web.delete(f"/api/characters/{c['id']}")).status_code == 200 and not f.exists()
+    assert (await web.delete(f"/api/characters/{c['id']}")).status_code == 404
+
+    # an avatar file brings its character along
+    blob = (await web.get(f"/api/avatars/{a['id']}/export")).content
+    b = (await web.post("/api/avatars/import", files={"file": ("x.openavatar", blob)})).json()
+    mine = [x for x in (await web.get("/api/characters")).json() if x["model"] == b["look"]["model"]]
+    assert len(mine) == 1 and mine[0]["name"] == "Sir MV" and b["look"]["model"] != bust["model"]
+
+
 async def test_voices_need_permission(core, web):
     await sign_in(web)
     x = (0.3 * np.sin(np.arange(24000 * 8) / 20) * (np.sin(np.arange(24000 * 8) / 4000) > -0.6)).astype(np.float32)
@@ -163,6 +207,9 @@ async def test_a_display_talks(core, web):
                     s = d["items"][0]
                     page = await web.get(f"/api/stage/{stage['id']}/page/{s['document']}/{s['page']}", headers={"x-stage-token": stage["token"]})
                     assert page.headers["content-type"] == "image/webp" and page.content[:4] == b"RIFF"
+                    part = await web.get(f"/api/stage/{stage['id']}/page/{s['document']}/{s['page']}", params={"h": s["heading"]}, headers={"x-stage-token": stage["token"]})
+                    whole, cut = (Image.open(io.BytesIO(x.content)).size for x in (page, part))
+                    assert whole[1] > whole[0] and cut[0] > cut[1]  # the page stands upright; the passage on it is wide enough to read
         assert "speech" in seen and "sources" in seen
         assert (await web.post(f"/api/stage/{stage['id']}/wake", headers={"x-stage-token": stage["token"]})).json() == {"displays": 1}
         await sign_in(web)

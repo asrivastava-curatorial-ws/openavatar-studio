@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Resp
 from fastapi.responses import FileResponse, StreamingResponse
 from starlette.background import BackgroundTask
 
-from .. import languages, paths
+from .. import characters, languages, paths
 from ..core import DEFAULTS, SERVICES, Core
 from ..dialogue import gestures
 from ..knowledge.parse import ParseError
@@ -34,7 +34,7 @@ from .live import pack
 from .security import Gate, addresses
 
 MB = 1024 * 1024
-ASSET_KINDS = {"avatar": 200 * MB, "photo": 30 * MB, "background": 60 * MB}
+ASSET_KINDS = {"photo": 30 * MB, "background": 60 * MB}
 
 
 async def body(request: Request) -> dict[str, Any]:
@@ -191,8 +191,10 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             data = {x: a[x] for x in a if x not in ("id", "created", "updated")}
             data["voice"] = {c: v for c, v in data["voice"].items() if not str(v).startswith("clone:")}
-            z.writestr("avatar.json", json.dumps({"format": 1, "made_by": f"OpenAvatar Studio {core.version}", "avatar": data}, ensure_ascii=False, indent=1))
-            for name in _assets_of(a):
+            mine = next((c for c in characters.own(core) if c["model"] == a["look"].get("model")), None)
+            who = {"name": mine["name"], "picture": "asset:" + mine["picture"].rsplit("/", 1)[-1] if mine["picture"] else ""} if mine else None
+            z.writestr("avatar.json", json.dumps({"format": 1, "made_by": f"OpenAvatar Studio {core.version}", "avatar": data, "character": who}, ensure_ascii=False, indent=1))
+            for name in [*_assets_of(a), *([who["picture"][6:]] if who and who["picture"] else [])]:
                 f = core.paths.assets / name
                 if f.is_file():
                     z.write(f, f"assets/{name}")
@@ -214,7 +216,8 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
             t.flush()
             try:
                 z = zipfile.ZipFile(t.name)
-                meta = json.loads(z.read("avatar.json"))["avatar"]
+                whole = json.loads(z.read("avatar.json"))
+                meta = {**whole["avatar"], "_who": whole.get("character")}
             except (zipfile.BadZipFile, KeyError, ValueError) as e:
                 raise HTTPException(400, "This is not an avatar file from OpenAvatar Studio.") from e
             with z:
@@ -226,7 +229,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
                     if m:
                         new = f"{secrets.token_urlsafe(12)}.{m[2]}"
                         raw = z.read(i)
-                        _check_asset(new, raw)
+                        characters.check_file(new, raw)
                         (core.paths.assets / new).write_bytes(raw)
                         renamed[f"{m[1]}.{m[2]}"] = new
                 cols = []
@@ -246,28 +249,57 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
                 for a, b in renamed.items():
                     text = text.replace(a, b)
                 meta = json.loads(text)
+                who = meta.pop("_who", None)
                 meta.setdefault("answers", {})["knowledge"] = cols
-                return core.avatar(core.save_avatar(None, meta))
+                a = core.avatar(core.save_avatar(None, meta))
+                model = a["look"].get("model", "")
+                if re.fullmatch(r"asset:[\w\-]+\.(glb|vrm)", model):
+                    characters.adopt(core, (who or {}).get("name") or a["name"], a["look"]["gender"], a["look"]["kind"], model, (who or {}).get("picture") or "")
+                return a
 
     def _assets_of(a: dict) -> list[str]:
         return sorted({m for m in re.findall(r"asset:([\w\-]+\.\w+)", json.dumps(a["look"]))})
 
-    # ------------------------------------------------------------ 3D models, photos, backgrounds
+    # ------------------------------------------------------------ 3D characters
+    @r.get("/characters")
+    async def all_characters():
+        """The built-in characters, then the curator's own."""
+        return [*characters.shipped(), *characters.own(core)]
+
+    @r.post("/characters")
+    async def add_character(file: UploadFile = File(...), picture: UploadFile | None = File(None), name: str = Form(""), gender: str = Form("F"), about: str = Form("")):
+        raw = await take(file, 400 * MB)
+        pic = await asyncio.to_thread(_clean_picture, await take(picture, 20 * MB), 900) if picture else None
+        try:
+            return await asyncio.to_thread(characters.add, core, raw, Path(file.filename or "x.glb").suffix.lower(), name, gender, pic[0] if pic else None, about)
+        except characters.BadModel as e:
+            raise HTTPException(400, str(e)) from e
+
+    @r.put("/characters/{cid}")
+    async def change_character(cid: str, request: Request):
+        d = await body(request)
+        if not characters.change(core, cid, str(d["name"]) if d.get("name") else None, d.get("gender")):
+            raise HTTPException(404, "This character no longer exists.")
+        return {"ok": True}
+
+    @r.delete("/characters/{cid}")
+    async def remove_character(cid: str):
+        try:
+            used = characters.remove(core, cid)
+        except KeyError as e:
+            raise HTTPException(404, "This character no longer exists.") from e
+        if used:
+            raise HTTPException(409, f"{', '.join(used[:3])} still uses this character. Choose another one there first.")
+        return {"ok": True}
+
+    # ------------------------------------------------------------ photos, backgrounds
     @r.post("/assets")
     async def add_asset(kind: str = Form(...), file: UploadFile = File(...)):
         if kind not in ASSET_KINDS:
             raise HTTPException(400, "Unknown kind of file.")
         raw = await take(file, ASSET_KINDS[kind])
-        ext = Path(file.filename or "").suffix.lower()
-        if kind == "avatar":
-            if ext not in (".glb", ".vrm"):
-                raise HTTPException(400, "Use a .glb or .vrm file.")
-            name = secrets.token_urlsafe(12) + ext
-            _check_asset(name, raw)
-            info = _glb_info(raw)
-        else:
-            raw, info = await asyncio.to_thread(_clean_picture, raw, 4096 if kind == "background" else 1600)
-            name = secrets.token_urlsafe(12) + ".webp"
+        raw, info = await asyncio.to_thread(_clean_picture, raw, 4096 if kind == "background" else 1600)
+        name = secrets.token_urlsafe(12) + ".webp"
         await asyncio.to_thread((core.paths.assets / name).write_bytes, raw)
         return {"asset": f"asset:{name}", "url": f"/api/assets/{name}", "size": len(raw), **info}
 
@@ -663,36 +695,6 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
 
 
 # ---------------------------------------------------------------- file checks
-def _check_asset(name: str, raw: bytes) -> None:
-    ok = {"glb": raw[:4] == b"glTF", "vrm": raw[:4] == b"glTF", "webp": raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", "png": raw[:8] == b"\x89PNG\r\n\x1a\n",
-          "jpg": raw[:3] == b"\xff\xd8\xff", "json": raw.lstrip()[:1] in (b"{", b"[")}.get(name.rsplit(".", 1)[-1], False)
-    if not ok:
-        raise HTTPException(400, "This file is damaged or not of the expected type.")
-
-
-def _glb_info(raw: bytes) -> dict:
-    """Does the model have what a talking avatar needs? Tells the curator before they try it."""
-    try:
-        n = int.from_bytes(raw[12:16], "little")
-        g = json.loads(raw[20 : 20 + n])
-    except (ValueError, IndexError) as e:
-        raise HTTPException(400, "This 3D model is damaged.") from e
-    names = {t.lower() for m in g.get("meshes", []) for t in (m.get("extras") or {}).get("targetNames", [])}
-    names |= {t.lower() for m in g.get("meshes", []) for p in m.get("primitives", []) for t in (p.get("extras") or {}).get("targetNames", [])}
-    bones = {str(x.get("name", "")).replace("mixamorig:", "").lower() for x in g.get("nodes", [])}
-    vrm = "VRMC_vrm" in g.get("extensions", {}) or "VRM" in g.get("extensions", {})
-    notes = []
-    if not vrm:
-        if not any(x.startswith("viseme_") for x in names) and "jawopen" not in names:
-            notes.append("This model has no mouth shapes, so its lips cannot follow the speech. Export it with Oculus visemes or ARKit blend shapes.")
-        elif not any(x.startswith("viseme_") for x in names):
-            notes.append("This model has ARKit face shapes but no visemes. The lips will move, a little less precisely.")
-        if not {"hips", "spine", "head", "leftarm", "rightarm"} <= bones:
-            notes.append("This model has no standard skeleton (Mixamo names), so its arms and body will stay still.")
-    return {"kind": "vrm" if vrm else "3d", "notes": notes, "shapes": len(names), "bones": len(bones), "triangles": sum(
-        g["accessors"][p["indices"]]["count"] // 3 for m in g.get("meshes", []) for p in m.get("primitives", []) if "indices" in p)}
-
-
 def _clean_picture(raw: bytes, longest: int) -> tuple[bytes, dict]:
     """Re-encode, so that hidden data such as the place a photo was taken is gone."""
     from PIL import Image, ImageOps, UnidentifiedImageError

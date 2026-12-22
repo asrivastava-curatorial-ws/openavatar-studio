@@ -2,6 +2,7 @@
 import { TalkingHead } from "@met4citizen/talkinghead";
 import { Object3D, PerspectiveCamera, Quaternion, Scene, SkinnedMesh, Vector3 } from "three";
 import { VISEMES, type State } from "../common/protocol";
+import { ARKIT } from "./own/names";
 import { between, clamp, ease, type Avatar, type Frame } from "./types";
 
 const GESTURES: Record<string, [string, number]> = {
@@ -9,6 +10,9 @@ const GESTURES: Record<string, [string, number]> = {
 };
 // how much of its attention the avatar gives the visitor
 const ATTENTION: Record<State, number> = { idle: 0.7, listening: 0.95, hearing: 1, thinking: 0.12, speaking: 0.88 };
+// The round and open mouth shapes of most models are too shy to be seen across a gallery. These face shapes help: [shape, [[mouth shape, share], ...]]
+const at = (v: (typeof VISEMES)[number]) => VISEMES.indexOf(v);
+const ROUNDER: [string, [number, number][]][] = [["mouthFunnel", [[at("O"), 0.34], [at("CH"), 0.26], [at("U"), 0.1]]], ["mouthPucker", [[at("U"), 0.42], [at("O"), 0.22]]], ["jawOpen", [[at("aa"), 0.12], [at("O"), 0.2], [at("E"), 0.05]]]];
 const UP = new Vector3(0, 1, 0), BROW = 0.4, REST = 0.55; // a friendly face at rest, tuned by eye on the built-in characters
 
 export class Human implements Avatar {
@@ -27,6 +31,7 @@ export class Human implements Avatar {
   private ahead = new Vector3(0, 0, 1); // which way the face points, in the head bone's own axes
   private crown = new Vector3(0, 1, 0); // and which way its top points
   private turn = { yaw: 0, pitch: 0, roll: 0 };
+  private age = 0;
 
   private constructor(private head: any, private energy: number) {
     this.root = head.armature;
@@ -52,7 +57,9 @@ export class Human implements Avatar {
       avatarMood: "neutral", modelFPS: 60, avatarIdleEyeContact: 0, avatarIdleHeadMove: 0.6, avatarSpeakingEyeContact: 0, avatarSpeakingHeadMove: 0.8,
       update: (ms: number) => ref.me?.finish(ms / 1000),
     });
+    head.mtCustoms = [...new Set([...head.mtCustoms, ...ARKIT, ...VISEMES.map((v) => `viseme_${v}`)])]; // own models may lack some of them
     await head.showAvatar({ url, body: gender, avatarMood: "neutral", lipsyncLang: "en" });
+    head.armature.traverse((o: SkinnedMesh) => { for (const m of [o.material ?? []].flat()) if (m.alphaTest > 0) { m.alphaToCoverage = true; m.needsUpdate = true; } }); // soft instead of jagged edges of the hair
     ref.me = new Human(head, energy);
     // report the stage's loudness wherever the library asks for the spectrum of the voice
     head.audioAnalyzerNode = { disconnect: () => {}, getByteFrequencyData: (a: Uint8Array) => a.fill(ref.me ? ref.me.volume * 255 : 0) };
@@ -67,8 +74,11 @@ export class Human implements Avatar {
 
   /** Runs after the body has been posed and before the face is drawn. */
   private finish(dt: number): void {
-    if (this.lips) for (let i = 0; i < 14; i++) this.face(`viseme_${VISEMES[i]}`, this.lips[i]);
-    else if (this.wasTalking) for (const v of VISEMES) this.face(`viseme_${v}`, null);
+    if (this.lips) {
+      const l = this.lips;
+      for (let i = 0; i < 14; i++) this.face(`viseme_${VISEMES[i]}`, l[i]);
+      for (const [shape, from] of ROUNDER) { let v = 0; for (const [i, k] of from) v += l[i] * k; this.face(shape, clamp(v)); }
+    } else if (this.wasTalking) { for (const v of VISEMES) this.face(`viseme_${v}`, null); for (const [shape] of ROUNDER) this.face(shape, null); }
     this.wasTalking = this.lips !== null;
 
     if (this.smileFor > 0 && (this.smileFor -= dt) <= 0) this.smileTo = REST;
@@ -121,6 +131,10 @@ export class Human implements Avatar {
       this.nextNod = between(2.6, 5.5);
     }
     this.head.animate(Math.min(dt, 0.1) * 1000);
+    // It shifts its weight from leg to leg. Follow slowly, so that the figure stays in the middle of the picture and of every pane.
+    const hips: Object3D = this.head.objectHips, eyes = this.root.worldToLocal((this.head.objectHead as Object3D).getWorldPosition(new Vector3())), slow = (this.age += dt) < 2 ? 0.12 : 0.8;
+    this.root.position.x = ease(this.root.position.x, -(hips.position.x + eyes.x) / 2, dt, slow);
+    this.root.position.z = ease(this.root.position.z, -(hips.position.z + eyes.z) / 2, dt, slow);
   }
 
   cue(name: string): void {

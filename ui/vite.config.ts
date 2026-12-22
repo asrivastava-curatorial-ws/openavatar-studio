@@ -1,16 +1,18 @@
 import preact from "@preact/preset-vite";
-import { rmSync } from "node:fs";
+import { cpSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { copyFaceFinder } from "./face-finder";
 
-/** The face finder for photo avatars is copied into the app, never fetched from the internet. */
-function faceFinder(): Plugin {
-  return { name: "face-finder", closeBundle() { copyFaceFinder(resolve(import.meta.dirname, "dist/face")); rmSync(resolve(import.meta.dirname, "dist/dev"), { recursive: true, force: true }); }, configureServer() { copyFaceFinder(resolve(import.meta.dirname, "public/face")); } };
+/** The face finder and the unpackers for compressed 3D models are copied into the app, never fetched from the internet. */
+function helpers(): Plugin {
+  const here = (p: string) => resolve(import.meta.dirname, p);
+  const copy = (to: string) => { copyFaceFinder(here(`${to}/face`)); for (const [d, from] of [["draco", "draco/gltf"], ["basis", "basis"]]) cpSync(here(`node_modules/three/examples/jsm/libs/${from}`), here(`${to}/decoders/${d}`), { recursive: true, filter: (f) => !f.endsWith(".md") }); };
+  return { name: "helpers", closeBundle() { copy("dist"); rmSync(here("dist/dev"), { recursive: true, force: true }); }, configureServer() { copy("public"); } };
 }
 
 export default defineConfig({
-  plugins: [preact(), faceFinder()],
+  plugins: [preact(), helpers()],
   base: "/",
   resolve: { dedupe: ["three"] }, // two copies of three.js in one page break textures
   build: {

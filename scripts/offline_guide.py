@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Writes docs/OFFLINE.md from the catalogue, so that addresses and checksums in the guide are always the ones the app uses.
+
+    PYTHONPATH=engine python3 scripts/offline_guide.py
+"""
+
+from pathlib import Path
+
+from openavatar.runtime.catalog import ITEMS
+
+TEXT = """# PCs that never see the internet
+
+The app needs no connection once its models are installed. Nothing is looked up, reported or updated in the background. There are two ways to bring the models in.
+This page is made by `scripts/offline_guide.py`.
+
+## The simple way: copy the models folder
+
+1. Install the app on any Linux PC with internet. For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
+2. Under Engines, download what the exhibit's PC needs. For a 16 GB graphics card these are the items marked in the table below.
+3. Close the app, connect the drive to the exhibit's PC, and copy the folder:
+
+```bash
+rsync -a --info=progress2 "/media/$USER/SSD/openavatar/models/" /projects/OpenAvatar-Studio/models/
+openavatar storage --models /projects/OpenAvatar-Studio/models --keep
+openavatar doctor
+```
+
+The folder contains everything: speech models, voices, Ollama and the answering models.
+
+{table}
+
+## File by file
+
+The speech models and Ollama are ordinary files. Download them on another PC:
+
+```bash
+{wget}
+```
+
+Check them:
+
+```bash
+tee SHA256SUMS <<'END'
+{sums}
+END
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+Then, on the exhibit's PC, press **From file** beside each item under **Engines, Downloads**, or:
+
+```bash
+openavatar models add {first} --file {first_file}
+```
+
+Answering models and ZONOS3-Mini cannot be added as single files. Use the simple way above for them.
+
+## The installer
+
+The `.deb` needs a few packages that a fresh Ubuntu may not have. On a PC with the same version of Ubuntu and internet, collect them:
+
+```bash
+mkdir debs && cd debs
+sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd tesseract-ocr-hin tesseract-ocr-kan libtesseract5 liblept5 libvulkan1 libgomp1
+```
+
+Copy this folder and the app's `.deb`. On the exhibit's PC:
+
+```bash
+sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.0.0-amd64.deb
+```
+"""
+
+FOR_16_GB = {"hear-nemotron", "hear-omnilingual", "speak-supertonic", "clone-pocket", "clone-zonos", "program-ollama", "answer-gemma4-12b", "meaning-bge-m3"}
+
+
+def size(n: int) -> str:
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.0f} MB"
+
+
+rows = ["| Item | Name on the command line | Size | For a 16 GB card |", "|---|---|---|---|"]
+rows += [f"| {i.title} | `{i.id}` | {size(i.bytes)} | {'yes' if i.id in FOR_16_GB else ''} |" for i in ITEMS]
+files = [(i, i.parts[0]) for i in ITEMS if len(i.parts) == 1]
+name = lambda p: p.url.rsplit("/", 1)[-1]  # noqa: E731
+(Path(__file__).resolve().parent.parent / "docs/OFFLINE.md").write_text(TEXT.format(
+    table="\n".join(rows), wget="\n".join(f"wget -c {p.url}" for _, p in files), sums="\n".join(f"{p.sha256}  {name(p)}" for _, p in files),
+    first=files[0][0].id, first_file=name(files[0][1])), "utf-8")

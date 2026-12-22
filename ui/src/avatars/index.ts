@@ -6,6 +6,7 @@ import type { Avatar } from "./types";
 export async function loadAvatar(look: Look, energy: number, scene: Scene, camera: PerspectiveCamera, node: HTMLElement): Promise<Avatar> {
   switch (look.kind) {
     case "vrm": return (await import("./vrm")).Vrm.load(fileUrl(look.model), energy);
+    case "bust": return (await import("./bust")).Bust.load(fileUrl(look.model), energy);
     case "2d": return new (await import("./puppet")).Puppet(look, energy);
     case "robot": return new (await import("./robot")).Robot(look, energy);
     case "photo": {
