@@ -1,0 +1,30 @@
+{
+ "language": "as",
+ "voices": {
+  "female": {
+   "name": "Junaki",
+   "gender": "F",
+   "speaker": 0
+  },
+  "male": {
+   "name": "Manas",
+   "gender": "M",
+   "speaker": 1
+  }
+ },
+ "sample_rate": 22050,
+ "hop": 256,
+ "characters": {
+  "characters_class": "TTS.tts.models.vits.VitsCharacters",
+  "vocab_dict": null,
+  "pad": "<PAD>",
+  "eos": "<EOS>",
+  "bos": "<BOS>",
+  "blank": "<BLNK>",
+  "characters": " ',:;ʼঁংঃঅআইঈউঊঋএঐওঔকখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহ়ািীুূৃেৈোৌ্ৎড়ঢ়য়ৰৱ‌‍",
+  "punctuations": "!¡'(),-.:;¿? ",
+  "phonemes": null,
+  "is_unique": true,
+  "is_sorted": true
+ }
+}

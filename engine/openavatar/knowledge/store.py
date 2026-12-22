@@ -24,6 +24,7 @@ log = logging.getLogger("openavatar.knowledge")
 _STOP = {
     "en": LetterGroups._STOP | frozenset("me my we our they them their he she his her not no yes please any some more very just than then so if also into over under up down out off".split()),
     "hi": frozenset("है हैं था थी थे का की के को में से पर और या क्या यह ये वह वो कि तो ने भी ही हो एक इस उस कैसे कब कहाँ कहां कौन क्यों कितना कितने कितनी मुझे मैं हम आप बताओ बताइए बारे करता करती करते होता होती होते गया गई गए जी".split()),
+    "as": frozenset("এই সেই আৰু বা কি কোন ক'ত কেতিয়া কেনেকৈ কিয় কিমান এটা এটি এখন আছে নাই হয় নহয় বিষয়ে কওক মোক মই আপুনি আমি কৰে কৰা হ'ল আছিল ইয়াত তাত ই সি যে ৰ পৰা লৈ দিয়া হৈ".split()),
     "kn": frozenset("ಈ ಆ ಮತ್ತು ಅಥವಾ ಏನು ಯಾವ ಯಾರು ಎಲ್ಲಿ ಯಾವಾಗ ಹೇಗೆ ಏಕೆ ಯಾಕೆ ಎಷ್ಟು ಒಂದು ಇದು ಅದು ಇದೆ ಇವೆ ಬಗ್ಗೆ ಹೇಳಿ ತಿಳಿಸಿ ನನಗೆ ನಾನು ನೀವು ಮಾಡುತ್ತದೆ ಆಗಿದೆ ಅವರು ಇಲ್ಲಿ ಅಲ್ಲಿ".split()),
 }
 _ALL_STOP = frozenset().union(*_STOP.values())

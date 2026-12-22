@@ -7,7 +7,7 @@ dist/
 release/
 .venv/
 bin/
-packs/voice-kn-indictts/*.onnx
+packs/voice-*-indictts/*.onnx
 *.log
 .DS_Store
 desktop/build/

@@ -12,11 +12,13 @@ from ..knowledge import phonetic
 _RUDE = {
     "en": "fuck fucking fucker motherfucker shit bullshit bitch bastard asshole dick pussy slut whore cunt wanker",
     "hi": "मादरचोद बहनचोद भोसडीके भोसड़ी चूतिया चूतिये गांडू रंडी हरामी हरामज़ादे कुत्ते कमीने madarchod behenchod bhenchod chutiya bhosdike gandu randi harami",
+    "as": "কেলা কেলাহঁত কেলাটো চুদা চোদা চুদিব চুদি মাগী বেশ্যা ৰেণ্ডী হাৰামী হাৰামজাদা হাৰামি বাস্টাৰ্ড",
     "kn": "ಸೂಳೆ ಬೋಳಿಮಗ ಬೋಳಿಮಗನೆ ತುಲ್ಲು sulemaga bolimaga thullu",
 }
 _SMALL = {
     "en": r"^(hi|hello|hey|good (morning|afternoon|evening)|thanks?( you)?( so much)?|thank you very much|bye|goodbye|ok(ay)?|how are you|who are you|what('s| is) your name|nice to meet you|yes|no|please)\b[\s\w,!.?']{0,24}$",
     "hi": r"^(नमस्ते|नमस्कार|हेलो|हैलो|हाय|धन्यवाद|शुक्रिया|अलविदा|बाय|ठीक है|आप कैसे हैं|आप कैसी हैं|तुम कौन हो|आप कौन हैं|आपका नाम क्या है|तुम्हारा नाम क्या है|हाँ|नहीं)[\s\w,!.?\u0900-\u097F]{0,24}$",
+    "as": r"^(নমস্কাৰ|হেল্ল'|হেলো|হেল্লো|ধন্যবাদ|বিদায়|বাই|ঠিক আছে|আপোনাৰ ভালনে|আপুনি কেনে আছে|আপুনি কোন|তুমি কোন|আপোনাৰ নাম কি|তোমাৰ নাম কি|হয়|নহয়)[\s\w,!.?'\u0980-\u09FF]{0,24}$",
     "kn": r"^(ನಮಸ್ಕಾರ|ನಮಸ್ತೆ|ಹಲೋ|ಹಾಯ್|ಧನ್ಯವಾದ|ಥ್ಯಾಂಕ್ಸ್|ಬೈ|ಸರಿ|ಹೇಗಿದ್ದೀರಾ|ನೀವು ಯಾರು|ನಿಮ್ಮ ಹೆಸರೇನು|ಹೌದು|ಇಲ್ಲ)[\s\w,!.?\u0C80-\u0CFF]{0,24}$",
 }
 _SMALL_RX = {k: re.compile(v, re.I) for k, v in _SMALL.items()}
@@ -59,5 +61,6 @@ def follow_up(question: str, lang: str) -> bool:
         return False
     pointers = {"en": {"it", "its", "that", "this", "they", "them", "their", "he", "she", "his", "her", "there", "those", "these", "more", "else"},
                 "hi": {"यह", "ये", "वह", "वो", "इसका", "इसकी", "इसके", "उसका", "उसकी", "उसके", "इसे", "उसे", "इसमें", "उसमें", "वहाँ", "और", "इन्होंने", "उन्होंने", "वे"},
-                "kn": {"ಇದು", "ಅದು", "ಇದರ", "ಅದರ", "ಅವರು", "ಅವರ", "ಇವರು", "ಇವರ", "ಅಲ್ಲಿ", "ಇಲ್ಲಿ", "ಇನ್ನೂ", "ಇದನ್ನು", "ಅದನ್ನು"}}[lang if lang in ("en", "hi", "kn") else "en"]
+                "kn": {"ಇದು", "ಅದು", "ಇದರ", "ಅದರ", "ಅವರು", "ಅವರ", "ಇವರು", "ಇವರ", "ಅಲ್ಲಿ", "ಇಲ್ಲಿ", "ಇನ್ನೂ", "ಇದನ್ನು", "ಅದನ್ನು"},
+                "as": {"ই", "এইটো", "সেইটো", "ইয়াৰ", "তাৰ", "ইয়াত", "তাত", "তেওঁ", "তেওঁৰ", "এওঁ", "সেইবোৰ", "এইবোৰ", "আৰু", "ইয়াক", "তাক"}}.get(lang, set())
     return bool(pointers & set(w)) or len(w) <= 2

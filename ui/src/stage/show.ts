@@ -167,7 +167,7 @@ class Board {
     const g = this.c.getContext("2d")!; g.clearRect(0, 0, 1024, 768);
     if (!q && !a && !hint) { this.tex.needsUpdate = true; return; }
     g.fillStyle = "rgba(13,17,23,.88)"; g.beginPath(); g.roundRect(8, 8, 1008, 752, 44); g.fill(); g.strokeStyle = accent; g.lineWidth = 3; g.stroke();
-    let y = 92; const font = '"Noto Sans Kannada","Noto Sans Devanagari","JetBrains Mono",sans-serif';
+    let y = 92; const font = '"Noto Sans Kannada","Noto Sans Bengali","Noto Sans Devanagari","JetBrains Mono",sans-serif';
     const put = (t: string, size: number, col: string, max: number) => { g.font = `${size}px ${font}`; g.fillStyle = col; let line = "", n = 0; for (const w of t.split(" ")) { if (g.measureText(line + w).width > 900 && line) { if (++n > max) return; g.fillText(line, 60, y); y += size * 1.45; line = ""; } line += w + " "; } if (line.trim()) { g.fillText(line, 60, y); y += size * 1.45; } };
     if (q) { put(q, 38, "#8b949e", 3); y += 22; }
     put(a || hint, 48, a ? "#e6edf3" : "#8b949e", 9);

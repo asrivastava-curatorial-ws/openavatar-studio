@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The two large parts that are kept out of git: the Kannada voice and the cloning server.
+# The large parts that are kept out of git: the Kannada and Assamese voices and the cloning server.
 #   scripts/fetch-parts.sh          downloads them from the releases page and checks them
 #   scripts/fetch-parts.sh pack     makes the archive from the parts in this folder, for uploading
 set -euo pipefail
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 NAME=openavatar-parts-1.tar.gz
 URL=${PARTS_URL:-https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases/download/parts-1/$NAME}
 SHA=b55a06f980a507e7d1a0062ea53f73ac9a9204a11c261c909a594765806f8c36
-FILES=(packs/voice-kn-indictts/encoder.onnx packs/voice-kn-indictts/decoder.onnx packs/voice-kn-indictts/vocoder.onnx bin/zonos3-server)
+FILES=(packs/voice-{kn,as}-indictts/{encoder,decoder,vocoder}.onnx bin/zonos3-server)
 
 if [[ ${1:-} == pack ]]; then
   mkdir -p release

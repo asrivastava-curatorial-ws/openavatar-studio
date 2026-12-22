@@ -37,7 +37,9 @@ if [[ $STEP == all || $STEP == packs ]]; then
   say "Characters, voices and helper programs"
   rm -rf "$B/packs" "$B/bin" && mkdir -p "$B/packs" "$B/bin"
   cp -a packs/avatars packs/voices-zonos3 "$B/packs/"
-  if [[ -f packs/voice-kn-indictts/vocoder.onnx ]]; then cp -a packs/voice-kn-indictts "$B/packs/"; else echo "WARNING: without the Kannada voice (packs/voice-kn-indictts)"; fi
+  for v in voice-kn-indictts voice-as-indictts; do
+    if [[ -f packs/$v/vocoder.onnx ]]; then cp -a "packs/$v" "$B/packs/"; else echo "WARNING: without the voice packs/$v"; fi
+  done
   if [[ -x bin/zonos3-server ]]; then cp bin/zonos3-server "$B/bin/"; else echo "WARNING: without the ZONOS3 cloning server (bin/zonos3-server)"; fi
 fi
 

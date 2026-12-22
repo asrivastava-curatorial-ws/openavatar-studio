@@ -16,9 +16,11 @@ _SIGN = dict(zip("ािीुूृॆेैॊोौॉॅ", "aa i ee u oo ri 
 
 
 def romanise(text: str, drop_schwa: bool | None = None) -> str:
-    """Hindi or Kannada written in Latin letters, close to how people spell names in English."""
+    """Hindi, Kannada or Assamese written in Latin letters, close to how people spell names in English."""
     if drop_schwa is None:
         drop_schwa = any(0x0900 <= ord(c) <= 0x097F for c in text)
+    if any(0x0980 <= ord(c) <= 0x09FF for c in text):  # Assamese says "s" for these two, and leaves the last "a" unspoken
+        text, drop_schwa = "".join({"\u099a": "स", "\u099b": "स", "\u09f0": "र", "\u09f1": "व", "\u09ce": "त", "\u09dc": "र", "\u09dd": "र", "\u09df": "य"}.get(c) or (chr(ord(c) - 0x80) if 0x0980 <= ord(c) <= 0x09DF else c) for c in text), True
     t = "".join(chr(ord(c) - 0x380) if 0x0C80 <= ord(c) <= 0x0CDF else c for c in text)
     out: list[str] = []
     i = 0

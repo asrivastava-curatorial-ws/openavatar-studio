@@ -31,6 +31,9 @@ ENGLISH = Language(
         "no_answer": "I'm not sure about that one. Please ask a member of our staff, they will be happy to help.",
         "trouble": "I'm having a little trouble answering right now. Please try again in a moment.",
         "blocked": "Let's keep our chat friendly. What would you like to know about this place?",
+        "declined": "I'd rather not talk about that. Would you like to ask about this place, or about science?",
+        "care": "I'm really sorry you feel this way. Please talk to one of our staff right now, they will help you. You can also call 1 4 4 1 6 at any time, it is free.",
+        "pause": "Let's take a short break. I'll be back in a moment.",
         "nudge": "Would you like to ask me something?",
     },
 )
@@ -46,6 +49,9 @@ HINDI = Language(
         "no_answer": "इसके बारे में मुझे पक्का नहीं पता। कृपया हमारे कर्मचारियों से पूछिए, वे आपकी मदद करेंगे।",
         "trouble": "अभी जवाब देने में थोड़ी दिक्कत हो रही है। कृपया थोड़ी देर बाद फिर पूछिए।",
         "blocked": "चलिए, हम अच्छी बातें करते हैं। आप इस जगह के बारे में क्या जानना चाहेंगे?",
+        "declined": "इस बारे में मैं बात नहीं «करती|करता»। क्या आप इस जगह या विज्ञान के बारे में कुछ पूछना चाहेंगे?",
+        "care": "मुझे बहुत दुख है कि आपको ऐसा लग रहा है। कृपया अभी हमारे किसी कर्मचारी से बात कीजिए, वे आपकी मदद करेंगे। आप कभी भी 1 4 4 1 6 पर मुफ़्त फ़ोन भी कर सकते हैं।",
+        "pause": "चलिए, थोड़ी देर रुकते हैं। मैं अभी वापस «आती|आता» हूँ।",
         "nudge": "क्या आप मुझसे कुछ पूछना चाहेंगे?",
     },
 )
@@ -61,11 +67,33 @@ KANNADA = Language(
         "no_answer": "ಇದರ ಬಗ್ಗೆ ನನಗೆ ಖಚಿತವಾಗಿ ಗೊತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ನಮ್ಮ ಸಿಬ್ಬಂದಿಯನ್ನು ಕೇಳಿ, ಅವರು ನಿಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತಾರೆ.",
         "trouble": "ಈಗ ಉತ್ತರಿಸಲು ಸ್ವಲ್ಪ ತೊಂದರೆ ಆಗುತ್ತಿದೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಕೇಳಿ.",
         "blocked": "ನಾವು ಸ್ನೇಹದಿಂದ ಮಾತನಾಡೋಣ. ಈ ಜಾಗದ ಬಗ್ಗೆ ನಿಮಗೆ ಏನು ತಿಳಿಯಬೇಕು?",
+        "declined": "ಆ ವಿಷಯದ ಬಗ್ಗೆ ನಾನು ಮಾತನಾಡುವುದಿಲ್ಲ. ಈ ಜಾಗದ ಬಗ್ಗೆ ಅಥವಾ ವಿಜ್ಞಾನದ ಬಗ್ಗೆ ಏನಾದರೂ ಕೇಳುತ್ತೀರಾ?",
+        "care": "ನಿಮಗೆ ಹೀಗೆ ಅನಿಸುತ್ತಿರುವುದು ಕೇಳಿ ತುಂಬಾ ಬೇಸರವಾಯಿತು. ದಯವಿಟ್ಟು ಈಗಲೇ ನಮ್ಮ ಸಿಬ್ಬಂದಿಯೊಂದಿಗೆ ಮಾತನಾಡಿ, ಅವರು ನಿಮಗೆ ಸಹಾಯ ಮಾಡುತ್ತಾರೆ. ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ 1 4 4 1 6 ಗೆ ಉಚಿತವಾಗಿ ಕರೆ ಮಾಡಬಹುದು.",
+        "pause": "ಸ್ವಲ್ಪ ಹೊತ್ತು ವಿರಾಮ ತೆಗೆದುಕೊಳ್ಳೋಣ. ನಾನು ಈಗಲೇ ಮರಳಿ ಬರುತ್ತೇನೆ.",
         "nudge": "ನನ್ನನ್ನು ಏನಾದರೂ ಕೇಳಲು ಬಯಸುತ್ತೀರಾ?",
     },
 )
 
-LANGUAGES: dict[str, Language] = {x.code: x for x in (ENGLISH, HINDI, KANNADA)}
+ASSAMESE = Language(
+    "as", "Assamese", "অসমীয়া", (0x0980, 0x09FF), "Assamese, in Assamese script (with ৰ and ৱ, never Bengali), in simple everyday spoken words", sentence_end=".?!…।",
+    more_to_come=("আৰু", "কিন্তু", "বা", "নাইবা", "যে", "কাৰণ", "কিয়নো", "যদি", "যেতিয়া", "এই", "সেই", "এটা", "মানে", "তাৰ", "আপোনাৰ", "মোৰ"),
+    done_endings=("আছে", "নাই", "হয়", "নহয়", "কি", "ক'ত", "কত", "কেতিয়া", "কেনেকৈ", "কিমান", "কিয়", "কওক", "কোৱা", "আছিল", "হ'ল", "নে", "নেকি", "লাগে", "লাগিব", "কৰে", "যায়", "পাৰি"),
+    phrases={
+        "greeting": "নমস্কাৰ! মই {name}। এই ঠাইৰ বিষয়ে মোক যিকোনো কথা সুধিব পাৰে।",
+        "listening": "মই শুনি আছোঁ",
+        "thinking": "এক মুহূৰ্ত, ভাবি চাওঁ",
+        "not_heard": "ক্ষমা কৰিব, মই ভালকৈ শুনা নাপালোঁ। অনুগ্ৰহ কৰি আকৌ এবাৰ ক'বনে?",
+        "no_answer": "এই বিষয়ে মই নিশ্চিত নহওঁ। অনুগ্ৰহ কৰি আমাৰ কৰ্মচাৰীসকলক সোধক, তেওঁলোকে আপোনাক সহায় কৰিব।",
+        "trouble": "এতিয়া উত্তৰ দিবলৈ অলপ অসুবিধা হৈছে। অনুগ্ৰহ কৰি অলপ পিছত আকৌ সোধক।",
+        "blocked": "আহক, আমি ভাল কথা পাতোঁ। এই ঠাইৰ বিষয়ে আপুনি কি জানিব বিচাৰে?",
+        "declined": "সেই বিষয়ে মই কথা নাপাতোঁ। এই ঠাইৰ বিষয়ে বা বিজ্ঞানৰ বিষয়ে কিবা সুধিব নেকি?",
+        "care": "আপোনাৰ এনে লাগিছে বুলি জানি মোৰ বৰ বেয়া লাগিল। অনুগ্ৰহ কৰি এতিয়াই আমাৰ কোনো কৰ্মচাৰীৰ লগত কথা পাতক, তেওঁলোকে আপোনাক সহায় কৰিব। আপুনি যিকোনো সময়তে 1 4 4 1 6 নম্বৰত বিনামূলীয়াকৈ ফোনো কৰিব পাৰে।",
+        "pause": "এতিয়া অলপ জিৰণি লওঁ আহক। মই অলপ পিছতে উভতি আহিম।",
+        "nudge": "মোক কিবা সুধিব বিচাৰে নেকি?",
+    },
+)
+
+LANGUAGES: dict[str, Language] = {x.code: x for x in (ENGLISH, HINDI, KANNADA, ASSAMESE)}
 DEFAULT = "en"
 
 
@@ -97,7 +125,7 @@ def detect(text: str, allowed: list[str] | None = None, fallback: str = DEFAULT)
 
 
 # Vowel signs are "marks", not letters, to Python, so Indic words need them listed or they fall apart.
-_MARKS = "\u0900-\u0903\u093A-\u094F\u0951-\u0957\u0962\u0963\u0C81-\u0C83\u0CBC-\u0CD6\u0CE2\u0CE3\u200c\u200d"
+_MARKS = "\u0900-\u0903\u093A-\u094F\u0951-\u0957\u0962\u0963\u0981-\u0983\u09BC\u09BE-\u09CD\u09D7\u09E2\u09E3\u0C81-\u0C83\u0CBC-\u0CD6\u0CE2\u0CE3\u200c\u200d"
 _WORD = re.compile(rf"(?:[^\W_]|[{_MARKS}])+(?:['’\-][^\W_](?:[^\W_]|[{_MARKS}])*)*")
 
 

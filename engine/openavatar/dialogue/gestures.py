@@ -7,7 +7,7 @@ import random
 import re
 
 _G = lambda *w: re.compile("|".join(w), re.I)  # noqa: E731
-_HELLO = _G(r"\b(hello|hi|welcome|good (morning|afternoon|evening)|greetings)\b", "नमस्ते", "नमस्कार", "स्वागत", "ನಮಸ್ಕಾರ", "ನಮಸ್ತೆ", "ಸ್ವಾಗತ")
+_HELLO = _G(r"\b(hello|hi|welcome|good (morning|afternoon|evening)|greetings)\b", "नमस्ते", "नमस्कार", "स्वागत", "ನಮಸ್ಕಾರ", "ನಮಸ್ತೆ", "নমস্কাৰ", "স্বাগতম", "ಸ್ವಾಗತ")
 _BYE = _G(r"\b(goodbye|bye|see you|have a (nice|great|good)|enjoy your)\b", "अलविदा", "फिर मिलेंगे", "ಮತ್ತೆ ಸಿಗೋಣ", "ಶುಭ ದಿನ")
 _THANKS = _G(r"\b(thank|thanks|you're welcome|glad|happy to help|my pleasure)\b", "धन्यवाद", "शुक्रिया", "खुशी", "ಧನ್ಯವಾದ", "ಸಂತೋಷ")
 _NO = _G(r"\b(no|not|never|cannot|can't|isn't|wasn't|don't|doesn't|nothing)\b", r"(?<!\S)नहीं(?!\S)", r"(?<!\S)मत(?!\S)", "ಇಲ್ಲ", "ಅಲ್ಲ", "ಬೇಡ")

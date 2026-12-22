@@ -1,12 +1,19 @@
-"""English words and names inside Hindi or Kannada answers, written the way they sound, so that Indian voices can say them.
+"""English words and names inside Hindi, Kannada or Assamese answers, written the way they sound, so that Indian voices can say them.
 Common words and names come from lists; the rest are respelled by rule, with separate rules for Indian and for English words."""
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from functools import lru_cache
 
 from ..knowledge.phonetic import common_words
+
+LETTERS = {
+    "hi": "ए बी सी डी ई एफ़ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड".split(),
+    "kn": "ಎ ಬಿ ಸಿ ಡಿ ಇ ಎಫ್ ಜಿ ಎಚ್ ಐ ಜೆ ಕೆ ಎಲ್ ಎಂ ಎನ್ ಒ ಪಿ ಕ್ಯೂ ಆರ್ ಎಸ್ ಟಿ ಯು ವಿ ಡಬ್ಲ್ಯೂ ಎಕ್ಸ್ ವೈ ಝಡ್".split(),
+    "as": "এ বি চি ডি ই এফ জি এইচ আই জে কে এল এম এন অ' পি কিউ আৰ এছ টি ইউ ভি ডাব্লিউ এক্স ৱাই জেড".split(),
+}
 
 # English: (Devanagari, Kannada)
 _KNOWN: dict[str, tuple[str, str]] = {
@@ -29,7 +36,7 @@ _KNOWN: dict[str, tuple[str, str]] = {
 # Names that visitors of an Indian museum are likely to hear. Roman spelling hides long vowels, so rules alone get many of them wrong.
 _NAMES: dict[str, tuple[str, str]] = {
     # titles
-    "dr": ("डॉ.", "ಡಾ."), "mr": ("मिस्टर", "ಮಿಸ್ಟರ್"), "mrs": ("मिसेज़", "ಮಿಸೆಸ್"), "ms": ("मिस", "ಮಿಸ್"), "prof": ("प्रो.", "ಪ್ರೊ."), "professor": ("प्रोफ़ेसर", "ಪ್ರೊಫೆಸರ್"),
+    "dr": ("डॉक्टर", "ಡಾಕ್ಟರ್"), "mr": ("मिस्टर", "ಮಿಸ್ಟರ್"), "mrs": ("मिसेज़", "ಮಿಸೆಸ್"), "ms": ("मिस", "ಮಿಸ್"), "prof": ("प्रो.", "ಪ್ರೊ."), "professor": ("प्रोफ़ेसर", "ಪ್ರೊಫೆಸರ್"),
     "shri": ("श्री", "ಶ್ರೀ"), "sri": ("श्री", "ಶ್ರೀ"), "smt": ("श्रीमती", "ಶ್ರೀಮತಿ"), "guide": ("गाइड", "ಗೈಡ್"),
     # first names
     "asha": ("आशा", "ಆಶಾ"), "arjun": ("अर्जुन", "ಅರ್ಜುನ್"), "arjuna": ("अर्जुन", "ಅರ್ಜುನ"), "meera": ("मीरा", "ಮೀರಾ"), "mira": ("मीरा", "ಮೀರಾ"), "rao": ("राव", "ರಾವ್"), "ravi": ("रवि", "ರವಿ"),
@@ -54,6 +61,49 @@ _NAMES: dict[str, tuple[str, str]] = {
     "jog": ("जोग", "ಜೋಗ"), "tungabhadra": ("तुंगभद्रा", "ತುಂಗಭದ್ರಾ"), "andaman": ("अंडमान", "ಅಂಡಮಾನ್"), "goa": ("गोवा", "ಗೋವಾ"), "kerala": ("केरल", "ಕೇರಳ"), "bharat": ("भारत", "ಭಾರತ"), "himalaya": ("हिमालय", "ಹಿಮಾಲಯ"), "vidhana": ("विधान", "ವಿಧಾನ"), "soudha": ("सौध", "ಸೌಧ"),
     "namma": ("नम्मा", "ನಮ್ಮ"), "chandrayaan": ("चंद्रयान", "ಚಂದ್ರಯಾನ"), "mangalyaan": ("मंगलयान", "ಮಂಗಳಯಾನ"), "gaganyaan": ("गगनयान", "ಗಗನಯಾನ"), "pragyan": ("प्रज्ञान", "ಪ್ರಜ್ಞಾನ"), "tejas": ("तेजस", "ತೇಜಸ್"), "akash": ("आकाश", "ಆಕಾಶ್"),
 }
+
+# Assamese writes borrowed words in its own way: "s" is চ or ছ, because স is the sound "kh"
+_AS: dict[str, str] = {
+    # science centre and museum
+    "museum": "মিউজিয়াম", "gallery": "গেলেৰী", "galleries": "গেলেৰী", "theatre": "থিয়েটাৰ", "theater": "থিয়েটাৰ", "planetarium": "প্লেনেটেৰিয়াম", "ticket": "টিকট", "tickets": "টিকট", "counter": "কাউণ্টাৰ",
+    "computer": "কম্পিউটাৰ", "internet": "ইণ্টাৰনেট", "robot": "ৰবট", "robo": "ৰবো", "science": "চায়েন্স", "city": "চিটি", "centre": "চেণ্টাৰ", "center": "চেণ্টাৰ", "engine": "ইঞ্জিন", "engines": "ইঞ্জিন",
+    "machine": "মেচিন", "motor": "মটৰ", "electricity": "ইলেক্ট্ৰিচিটি", "electric": "ইলেক্ট্ৰিক", "energy": "এনাৰ্জি", "power": "পাৱাৰ", "show": "শ্ব'", "shows": "শ্ব'", "floor": "ফ্ল'ৰ", "lift": "লিফ্ট", "toilet": "টয়লেট",
+    "parking": "পাৰ্কিং", "canteen": "কেণ্টিন", "cafe": "কেফে", "shop": "শ্বপ", "school": "স্কুল", "student": "ষ্টুডেণ্ট", "students": "ষ্টুডেণ্ট", "film": "ফিল্ম", "video": "ভিডিঅ'", "photo": "ফটো", "rocket": "ৰকেট",
+    "satellite": "চেটেলাইট", "telescope": "টেলিস্ক'প", "space": "স্পেচ", "eureka": "ইউৰেকা", "odyssey": "অডিচি", "building": "বিল্ডিং", "digital": "ডিজিটেল", "adventure": "এডভেঞ্চাৰ", "astronomy": "এষ্ট্ৰনমি",
+    "hydrogen": "হাইড্ৰ'জেন", "oxygen": "অক্সিজেন", "nitrogen": "নাইট্ৰ'জেন", "carbon": "কাৰ্বন", "helium": "হিলিয়াম", "pendulum": "পেণ্ডুলাম", "camera": "কেমেৰা", "dinosaur": "ডাইন'চৰ", "simulator": "চিমুলেটৰ",
+    "sphere": "স্ফিয়াৰ", "knowledge": "নলেজ", "omni": "অমনি", "vr": "ভি আৰ", "ai": "এ আই", "lion": "লায়ন", "carved": "কাৰ্ভড", "time": "টাইম", "ascent": "এচেণ্ট", "exhibition": "এক্সিবিশ্বন", "exhibit": "এক্সিবিট",
+    "minute": "মিনিট", "app": "এপ", "wifi": "ৱাই ফাই", "phone": "ফোন", "mobile": "ম'বাইল", "website": "ৱেবচাইট", "online": "অনলাইন", "map": "মেপ", "gate": "গেট", "bus": "বাছ", "train": "ট্ৰেইন", "car": "কাৰ",
+    "help": "হেল্প", "desk": "ডেস্ক", "office": "অফিচ", "ok": "অ'কে", "sorry": "ছৰি", "please": "প্লিজ", "the": "দ্য", "of": "অৱ", "and": "এণ্ড", "in": "ইন", "on": "অন", "gravity": "গ্ৰেভিটি", "laser": "লেজাৰ", "light": "লাইট",
+    "sound": "চাউণ্ড", "technology": "টেকনলজি", "industrial": "ইণ্ডাষ্ট্ৰিয়েল", "national": "নেশ্বনেল", "council": "কাউঞ্চিল", "museums": "মিউজিয়ামছ", "hall": "হল", "park": "পাৰ্ক", "dome": "ডোম", "x-ray": "এক্স ৰে",
+    "guide": "গাইড", "sir": "ছাৰ", "madam": "মেডাম", "dr": "ডক্টৰ", "mr": "মিষ্টাৰ", "mrs": "মিচেছ", "ms": "মিছ", "prof": "প্ৰফেচৰ", "shri": "শ্ৰী", "sri": "শ্ৰী", "smt": "শ্ৰীমতী",
+    # places
+    "assam": "অসম", "guwahati": "গুৱাহাটী", "sonapur": "সোণাপুৰ", "tepesia": "টেপেচিয়া", "kamrup": "কামৰূপ", "brahmaputra": "ব্ৰহ্মপুত্ৰ", "kaziranga": "কাজিৰঙা", "majuli": "মাজুলী", "dibrugarh": "ডিব্ৰুগড়", "jorhat": "যোৰহাট",
+    "tezpur": "তেজপুৰ", "silchar": "শিলচৰ", "nagaon": "নগাঁও", "bongaigaon": "বঙাইগাঁও", "tinsukia": "তিনিচুকীয়া", "sivasagar": "শিৱসাগৰ", "shillong": "শ্বিলং", "meghalaya": "মেঘালয়", "dispur": "দিছপুৰ", "kamakhya": "কামাখ্যা",
+    "khanapara": "খানাপাৰা", "digboi": "ডিগবৈ", "saraighat": "শৰাইঘাট", "arunachal": "অৰুণাচল", "nagaland": "নাগালেণ্ড", "manipur": "মণিপুৰ", "mizoram": "মিজোৰাম", "tripura": "ত্ৰিপুৰা", "sikkim": "ছিকিম", "india": "ইণ্ডিয়া",
+    "bharat": "ভাৰত", "delhi": "দিল্লী", "mumbai": "মুম্বাই", "kolkata": "কলকাতা", "chennai": "চেন্নাই", "bengaluru": "বেংগালুৰু", "bangalore": "বাংগালোৰ", "karnataka": "কৰ্ণাটক", "bihu": "বিহু",
+    # people and names
+    "lachit": "লাচিত", "barphukan": "বৰফুকন", "borphukan": "বৰফুকন", "veer": "বীৰ", "bhupen": "ভূপেন", "hazarika": "হাজৰিকা", "bezbaroa": "বেজবৰুৱা", "bezbarua": "বেজবৰুৱা", "sankardev": "শংকৰদেৱ", "sankardeva": "শংকৰদেৱ",
+    "jonaki": "জোনাকী", "rupahi": "ৰূপহী", "asha": "আশা", "arjun": "অৰ্জুন", "meera": "মীৰা", "robi": "ৰবি", "mina": "মিনা", "newton": "নিউটন", "einstein": "আইনষ্টাইন", "edison": "এডিচন", "faraday": "ফেৰাডে", "darwin": "ডাৰউইন",
+    "galileo": "গেলিলিঅ'", "archimedes": "আৰ্কিমিডিছ", "raman": "ৰমণ", "bhabha": "ভাভা", "kalam": "কালাম", "sarabhai": "সাৰাভাই", "aryabhata": "আৰ্যভট্ট", "bose": "বসু", "gandhi": "গান্ধী", "nehru": "নেহৰু", "tata": "টাটা",
+    "visvesvaraya": "বিশ্বেশ্বৰায়া", "chandrayaan": "চন্দ্ৰযান", "mangalyaan": "মংগলযান", "gaganyaan": "গগনযান", "isro": "ইছৰো", "nasa": "নাছা", "sharma": "শৰ্মা", "das": "দাস", "kumar": "কুমাৰ",
+}
+_AS = {k: unicodedata.normalize("NFC", v) for k, v in _AS.items()}
+
+
+def _assamese(deva: str, english: bool) -> str:
+    """The same sounds in Assamese letters, starting from the Hindi spelling."""
+    s = unicodedata.normalize("NFD", deva)
+    if english:  # gallery is গেলেৰী; the open "o" of "shop" is the vowel every consonant has; "s" is ছ
+        s = re.sub("[\u0948\u0945]", "\u0947", s).replace("\u0949", "").replace("\u0911", "\u0905").replace("\u0910", "\u090f").replace("\u090d", "\u090f")
+        s = re.sub("\u0938(?!\u094d)", "\u091b", s).replace("\u0936", "\u0936\u094d\u092c")
+    s = re.sub("(?<=[\u0915\u0916\u0917\u091c\u092b])\u093c", "", s).replace("\u0901", "\u0902")
+    s = re.sub("(?<![\u0900-\u097f])\u092f(?=\u0942)" if not english else "(?<![\u0900-\u097f])\u092f", "\u0907\u092f\u093c", s)
+    for near, nasal in (("\u091f\u0920\u0921\u0922", "\u0923"), ("\u0924\u0925\u0926\u0927", "\u0928"), ("\u091a\u091b\u091c\u091d", "\u091e"), ("\u092a\u092b\u092c\u092d", "\u092e")):
+        s = re.sub(f"\u0902(?=[{near}])", nasal + "\u094d", s)  # Assamese ং is only the "ng" sound
+    s = re.sub("(?<=[\u0900-\u097f])(?<!\u094d)\u092f(?!\u093c)", "\u092f\u093c", s)
+    odd = {"\u0930": "\u09f0", "\u0935": "\u09f1", "\u0933": "\u09b2", "\u0929": "\u09a8", "\u0931": "\u09f0", "\u0949": "\u09be", "\u0911": "\u0985", "\u0943": "\u09c3"}
+    return unicodedata.normalize("NFC", "".join(odd.get(c, chr(ord(c) + 0x80) if "\u0900" <= c <= "\u097f" and c not in "\u0964\u0965" else c) for c in s))
+
 
 # Indian words in Roman letters: aspirated and dental sounds, short "a", long last vowel
 _I_CONS = {"sht": ("ष्ट", "ಷ್ಟ"), "shn": ("ष्ण", "ಷ್ಣ"), "ksh": ("क्ष", "ಕ್ಷ"), "chh": ("छ", "ಛ"), "kh": ("ख", "ಖ"), "gh": ("घ", "ಘ"), "ch": ("च", "ಚ"), "jh": ("झ", "ಝ"), "th": ("थ", "ತ"), "dh": ("ध", "ಧ"), "ph": ("फ", "ಫ"), "bh": ("भ", "ಭ"), "sh": ("श", "ಶ"), "jn": ("ज्ञ", "ಜ್ಞ"), "gy": ("ज्ञ", "ಜ್ಞ"),
@@ -165,6 +215,14 @@ def _sounds(w: str) -> list[str]:
 def latin_to_indic(word: str, lang: str) -> str:
     key = word.lower().replace("’", "'")
     base = key.removesuffix("'s")
+    if len(base) == 1 and base.isascii() and base.isalpha():  # an initial, as in M. Visvesvaraya
+        return LETTERS[lang][ord(base) - 97]
+    if lang == "as":
+        if base in _AS:
+            return _AS[base]
+        deva = latin_to_indic(word, "hi")
+        plain = re.sub(r"[^a-z]", "", base)
+        return _assamese(deva, base in _KNOWN or bool(_ENGLISH.search(plain)) or not _INDIAN.search(plain) and base not in _NAMES)
     ix = {"hi": 0, "kn": 1}[lang]
     if found := _KNOWN.get(base) or _NAMES.get(base):
         return found[ix]
@@ -194,8 +252,8 @@ def latin_to_indic(word: str, lang: str) -> str:
 
 
 def spell_name(name: str, lang: str) -> str:
-    """The avatar's name in the visitor's script: Asha becomes आशा or ಆಶಾ. The curator can write it differently."""
-    if lang not in _IND:
+    """The avatar's name in the visitor's script: Asha becomes आशा, ಆಶಾ or আশা. The curator can write it differently."""
+    if lang not in _IND and lang != "as":
         return name
     return re.sub(r"[A-Za-z][A-Za-z'’]*\.?", lambda m: latin_to_indic(m[0].rstrip("."), lang), name)
 

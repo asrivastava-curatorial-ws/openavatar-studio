@@ -66,7 +66,8 @@ def _english(word: str) -> tuple[tuple[int, int], ...]:
 
 
 # ------------------------------------------------------------------ Hindi and Kannada
-# Kannada letters sit exactly 0x380 above their Devanagari cousins, so one table serves both.
+# Kannada letters sit exactly 0x380 above their Devanagari cousins and Assamese ones 0x80, so one table serves all.
+_DEVANAGARI = {"\u09f0": "र", "\u09f1": "व", "\u09ce": "त", "\u09dc": "ड", "\u09dd": "ढ", "\u09df": "य"}
 _CONS: dict[str, tuple[str, float, float]] = {}
 for _chars, _v, _l, _w in (("कखगघङ", "kk", 0.75, 0.5), ("क़ख़ग़", "kk", 0.75, 0.5), ("चछजझशष", "CH", 0.95, 0.75), ("टठडढड़ढ़", "DD", 0.65, 0.6), ("तथदध", "DD", 0.65, 0.65),
                           ("नणञळल", "nn", 0.7, 0.55), ("पफबभम", "PP", 0.8, 0.95), ("फ़व", "FF", 0.75, 0.75), ("सज़", "SS", 1.0, 0.65), ("रऱ", "RR", 0.55, 0.6), ("यह", "I", 0.6, 0.4)):
@@ -79,7 +80,7 @@ _VIRAMA, _NUKTA, _ANUSVARA, _CHANDRA, _VISARGA = "्", "़", "ं", "ँ", "�
 
 
 def _indic(word: str, drop_schwa: bool) -> list[tuple[str, float, float, int]]:
-    w = "".join(chr(ord(c) - 0x380) if 0x0C80 <= ord(c) <= 0x0CFF else c for c in word)
+    w = "".join(_DEVANAGARI.get(c) or (chr(ord(c) - 0x380) if 0x0C80 <= ord(c) <= 0x0CFF else chr(ord(c) - 0x80) if 0x0980 <= ord(c) <= 0x09DF else c) for c in word)
     syll: list[dict] = []
     i = 0
     while i < len(w):
@@ -125,7 +126,7 @@ def _indic(word: str, drop_schwa: bool) -> list[tuple[str, float, float, int]]:
 
 
 # ------------------------------------------------------------------ text -> units
-_TOKEN = re.compile(r"(?P<en>[A-Za-z]+(?:['’][A-Za-z]+)*)|(?P<ind>[\u0900-\u097F\u0C80-\u0CFF\u200c\u200d]+)|(?P<pause>[,.;:?!।॥…\n]+)")
+_TOKEN = re.compile(r"(?P<en>[A-Za-z]+(?:['’][A-Za-z]+)*)|(?P<ind>[\u0900-\u09FF\u0C80-\u0CFF\u200c\u200d]+)|(?P<pause>[,.;:?!।॥…\n]+)")
 
 
 def units(text: str, lang: str) -> list[Unit]:

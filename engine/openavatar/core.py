@@ -40,7 +40,7 @@ log = logging.getLogger("openavatar")
 DEFAULTS: dict[str, Any] = {
     "answering": {"use": "local", "model": "", "context": 8192, "cloud": {"service": "", "base": "", "model": ""}},
     "ollama": {"mode": "own", "url": "http://127.0.0.1:11434"},
-    "hearing": {"en": "nemotron", "hi": "nemotron", "kn": "omnilingual", "remote": {"url": "", "model": "whisper-1", "languages": []}},
+    "hearing": {"en": "nemotron", "hi": "nemotron", "kn": "omnilingual", "as": "omnilingual", "remote": {"url": "", "model": "whisper-1", "languages": []}},
     "speaking": {"steps": 5, "zonos_on": "auto", "remote": {"url": "", "model": "", "voices": [], "languages": []}},
     "meaning": {"use": "auto"},
     "privacy": {"keep_text": True, "keep_days": 90},
@@ -265,10 +265,10 @@ class Core:
         if d := self.installer.model_dir("hear-nemotron"):
             makers["nemotron"] = (("en", "hi"), partial(Nemotron, d, n))
         if o := self.installer.model_dir("hear-omnilingual"):
-            makers["omnilingual"] = (("kn", "hi", "en"), partial(Omnilingual, o, n))
+            makers["omnilingual"] = (Omnilingual.languages, partial(Omnilingual, o, n))
         r = self.settings["hearing"]["remote"]
         if r["url"]:
-            langs = tuple(r["languages"]) or ("en", "hi", "kn")
+            langs = tuple(r["languages"]) or tuple(languages.LANGUAGES)
             makers["remote"] = (langs, partial(RemoteStt, r["url"], r["model"], self.secret("stt_key"), langs))
         self.stt.configure(makers, {k: self.settings["hearing"].get(k, "") for k in languages.LANGUAGES})
 
@@ -295,7 +295,7 @@ class Core:
         r = self.settings["speaking"]["remote"]
         if r["url"]:
             makers["remote"] = partial(voices.RemoteTts, r["url"], r["model"], self.secret("tts_key"))
-            known += voices.RemoteTts.catalog(r["voices"], tuple(r["languages"]) or ("en", "hi", "kn"))
+            known += voices.RemoteTts.catalog(r["voices"], tuple(r["languages"]) or tuple(languages.LANGUAGES))
         self.tts.configure(makers, known)
         for v in self.db.all("SELECT * FROM voices"):
             with contextlib.suppress(OSError, ValueError):

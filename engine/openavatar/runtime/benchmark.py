@@ -16,8 +16,9 @@ from . import hardware
 if TYPE_CHECKING:
     from ..core import Core
 
-QUESTIONS = {"en": "How heavy is the largest machine in this hall?", "hi": "इस हॉल की सबसे बड़ी मशीन कितनी भारी है?", "kn": "ಈ ಸಭಾಂಗಣದ ಅತಿ ದೊಡ್ಡ ಯಂತ್ರ ಎಷ್ಟು ಭಾರವಾಗಿದೆ?"}
-ANSWERS = {"en": "The largest machine here weighs thirty eight tonnes.", "hi": "यहाँ की सबसे बड़ी मशीन का वज़न अड़तीस टन है।", "kn": "ಇಲ್ಲಿನ ಅತಿ ದೊಡ್ಡ ಯಂತ್ರ ಮೂವತ್ತೆಂಟು ಟನ್ ತೂಗುತ್ತದೆ."}
+QUESTIONS = {"en": "How heavy is the largest machine in this hall?", "hi": "इस हॉल की सबसे बड़ी मशीन कितनी भारी है?", "kn": "ಈ ಸಭಾಂಗಣದ ಅತಿ ದೊಡ್ಡ ಯಂತ್ರ ಎಷ್ಟು ಭಾರವಾಗಿದೆ?",
+             "as": "এই হলৰ আটাইতকৈ ডাঙৰ যন্ত্ৰটোৰ ওজন কিমান?"}
+ANSWERS = {"as": "ইয়াৰ আটাইতকৈ ডাঙৰ যন্ত্ৰটোৰ ওজন আঠত্ৰিশ টন।", "en": "The largest machine here weighs thirty eight tonnes.", "hi": "यहाँ की सबसे बड़ी मशीन का वज़न अड़तीस टन है।", "kn": "ಇಲ್ಲಿನ ಅತಿ ದೊಡ್ಡ ಯಂತ್ರ ಮೂವತ್ತೆಂಟು ಟನ್ ತೂಗುತ್ತದೆ."}
 
 
 async def benchmark(core: Core, langs: list[str]) -> dict:

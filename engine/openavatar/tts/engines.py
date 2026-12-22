@@ -140,6 +140,9 @@ class Kokoro:
 
 
 # ------------------------------------------------------------------ Indic voices with exact timing
+_WHOLE = (("\u09a1\u09bc", "\u09dc"), ("\u09a2\u09bc", "\u09dd"), ("\u09af\u09bc", "\u09df"))
+
+
 class IndicVoice:
     """AI4Bharat Indic-TTS (FastPitch + HiFi-GAN, MIT), converted to ONNX. Knows when each letter is spoken."""
 
@@ -171,6 +174,9 @@ class IndicVoice:
     def _mel(self, text: str, ref: str | Clone, speed: float) -> tuple[str, np.ndarray, list[int], np.ndarray, int]:
         """The melody of the sentence: text as spoken, spectrum, character and first frame of each sound, and the last frame."""
         text = text.replace("|", ".").replace("।", ".")
+        for pair, one in _WHOLE:  # this voice learnt the dotted letters as one sign
+            if pair in text and one in self._ids:
+                text = text.replace(pair, one)
         if text and text[-1] not in ".?!,":
             text += "."
         where = [i for i, ch in enumerate(text) if ch in self._ids]

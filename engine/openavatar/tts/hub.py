@@ -124,7 +124,7 @@ class TtsHub:
     def warm(self, voice: str | None, lang: str, gender: str = "F") -> None:
         """Load the voice and speak one word into the void: the first run of every model is slow."""
         vid = self.pick(voice, lang, gender)
-        self._speak({"hi": "नमस्ते", "kn": "ನಮಸ್ಕಾರ"}.get(lang, "Hello"), lang, vid, 1.0)
+        self._speak({"hi": "नमस्ते", "kn": "ನಮಸ್ಕಾರ", "as": "নমস্কাৰ"}.get(lang, "Hello"), lang, vid, 1.0)
 
     # speaking ------------------------------------------------------------------------------------
     def _key(self, spoken: str, lang: str, voice: str, speed: float) -> str:

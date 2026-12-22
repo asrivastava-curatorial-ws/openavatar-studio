@@ -1,11 +1,12 @@
 """Turns written answers into words a voice can say: numbers, years, money, units, times and initials,
-in English, Hindi and Kannada, with the Indian lakh and crore system."""
+in English, Hindi, Kannada and Assamese, with the Indian lakh and crore system."""
 
 from __future__ import annotations
 
 import re
 
 from ..languages import LANGUAGES
+from .translit import LETTERS, latin_to_indic
 
 # ------------------------------------------------------------------ numbers
 _EN1 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
@@ -23,6 +24,15 @@ _KN = (
 _KN10 = ["", "", "ಇಪ್ಪತ್ತ", "ಮೂವತ್ತ", "ನಲವತ್ತ", "ಐವತ್ತ", "ಅರವತ್ತ", "ಎಪ್ಪತ್ತ", "ಎಂಬತ್ತ", "ತೊಂಬತ್ತ"]
 _KN_JOIN = ["ು", "ೊಂದು", "ೆರಡು", "ಮೂರು", "ನಾಲ್ಕು", "ೈದು", "ಾರು", "ೇಳು", "ೆಂಟು", "ೊಂಬತ್ತು"]
 _KN100 = ["", "ನೂರ", "ಇನ್ನೂರ", "ಮುನ್ನೂರ", "ನಾನೂರ", "ಐನೂರ", "ಆರುನೂರ", "ಏಳುನೂರ", "ಎಂಟುನೂರ", "ಒಂಬೈನೂರ"]
+
+# checked against AI4Bharat's indic-numtowords (MIT)
+_AS = (
+    "শূন্য এক দুই তিনি চাৰি পাঁচ ছয় সাত আঠ ন দহ এঘাৰ বাৰ তেৰ চৈধ্য পোন্ধৰ ষোল্ল সোতৰ ওঠৰ ঊনৈশ বিশ একৈশ বাইশ তেইশ চৌবিশ পঁচিশ ছাব্বিশ সাতাইশ আঠাইশ ঊনত্ৰিশ ত্ৰিশ একত্ৰিশ বত্ৰিশ তেত্ৰিশ চৌত্ৰিশ পঁয়ত্ৰিশ "
+    "ছয়ত্ৰিশ সাতত্ৰিশ আঠত্ৰিশ ঊনচল্লিশ চল্লিশ একচল্লিশ বিয়াল্লিশ তিয়াল্লিশ চৌচল্লিশ পঁয়তাল্লিশ ছয়চল্লিশ সাতচল্লিশ আঠচল্লিশ ঊনপঞ্চাশ পঞ্চাশ একাৱন বাৱন তেপন চৌৱন পঁচপন ছাপন সাতাৱন আঠাৱন ঊনষাঠি ষাঠি একষষ্ঠি বাষষ্ঠি "
+    "তেষষ্ঠি চৌষষ্ঠি পঁয়ষষ্ঠি ছয়ষষ্ঠি সাতষষ্ঠি আঠষষ্ঠি ঊনসত্তৰ সত্তৰ এসত্তৰ বাসত্তৰ তেসত্তৰ চৌসত্তৰ পঁয়সত্তৰ ছয়সত্তৰ সাতসত্তৰ আঠসত্তৰ ঊনাশী আশী একাশী বিৰাশী তিৰাশী চৌৰাশী পঁচাশী ছিয়াশী সাতাশী আঠাশী ঊননব্বৈ "
+    "নব্বৈ একানব্বৈ বিৰানব্বৈ তিৰানব্বৈ চৌৰানব্বৈ পঁচানব্বৈ ছিয়ানব্বৈ সাতানব্বৈ আঠানব্বৈ নিৰানব্বৈ"
+).split()
+_AS100 = ["", "এশ", "দুশ", "তিনিশ", "চাৰিশ", "পাঁচশ", "ছয়শ", "সাতশ", "আঠশ", "নশ"]
 
 
 def _en_small(n: int) -> str:
@@ -81,9 +91,21 @@ def _kn(n: int) -> str:
     return " ".join(out)
 
 
-_CARD = {"en": _en, "hi": _hi, "kn": _kn}
-_POINT = {"en": "point", "hi": "दशमलव", "kn": "ಪಾಯಿಂಟ್"}
-_MINUS = {"en": "minus", "hi": "माइनस", "kn": "ಮೈನಸ್"}
+def _as(n: int) -> str:
+    if n < 100:
+        return _AS[n]
+    if n < 1000:
+        return _AS100[n // 100] + (" " + _AS[n % 100] if n % 100 else "")
+    out = []
+    for v, u in _groups(n):
+        if v:
+            out.append({(1, 3): "এহেজাৰ", (2, 3): "দুহেজাৰ"}.get((v, u)) or _as(v) + {7: " কোটি", 5: " লাখ", 3: " হাজাৰ", 0: ""}[u])
+    return " ".join(out)
+
+
+_CARD = {"en": _en, "hi": _hi, "kn": _kn, "as": _as}
+_POINT = {"en": "point", "hi": "दशमलव", "kn": "ಪಾಯಿಂಟ್", "as": "দশমিক"}
+_MINUS = {"en": "minus", "hi": "माइनस", "kn": "ಮೈನಸ್", "as": "মাইনাছ"}
 
 
 def cardinal(n: int, lang: str) -> str:
@@ -105,6 +127,8 @@ def year(n: int, lang: str) -> str:
         return _en_small(hi) + " " + ("oh " + _EN1[lo] if lo < 10 else _en_small(lo))
     if lang == "hi" and n < 2000:
         return _HI[n // 100] + " सौ" + (" " + _HI[n % 100] if n % 100 else "")
+    if lang == "as" and n < 2000:
+        return _AS[n // 100] + " শ" + (" " + _AS[n % 100] if n % 100 else "")
     return cardinal(n, lang)
 
 
@@ -136,16 +160,17 @@ _UNITS: dict[str, tuple[str, str, str]] = {
     "Hz": ("hertz", "हर्ट्ज़", "ಹರ್ಟ್ಸ್"), "ft": ("feet", "फ़ुट", "ಅಡಿ"), "L": ("litres", "लीटर", "ಲೀಟರ್"), "GB": ("gigabytes", "गीगाबाइट", "ಗಿಗಾಬೈಟ್"), "MB": ("megabytes", "मेगाबाइट", "ಮೆಗಾಬೈಟ್"),
 }
 _SINGULAR = {"kilometres": "kilometre", "metres": "metre", "centimetres": "centimetre", "millimetres": "millimetre", "kilograms": "kilogram", "grams": "gram", "degrees Celsius": "degree Celsius", "degrees": "degree", "feet": "foot", "litres": "litre", "volts": "volt", "watts": "watt", "kilowatts": "kilowatt", "megawatts": "megawatt"}
-_IX = {"en": 0, "hi": 1, "kn": 2}
-_RUPEES = {"en": "rupees", "hi": "रुपये", "kn": "ರೂಪಾಯಿ"}
-_TO = {"en": " to ", "hi": " से ", "kn": " ರಿಂದ "}
-_AND = {"en": " and ", "hi": " और ", "kn": " ಮತ್ತು "}
-_SCALE_WORDS = r"crore|lakh|million|billion|thousand|hundred|करोड़|लाख|हज़ार|हजार|ಕೋಟಿ|ಲಕ್ಷ|ಸಾವಿರ"
-
-_LETTERS = {
-    "hi": "ए बी सी डी ई एफ़ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई ज़ेड".split(),
-    "kn": "ಎ ಬಿ ಸಿ ಡಿ ಇ ಎಫ್ ಜಿ ಎಚ್ ಐ ಜೆ ಕೆ ಎಲ್ ಎಂ ಎನ್ ಒ ಪಿ ಕ್ಯೂ ಆರ್ ಎಸ್ ಟಿ ಯು ವಿ ಡಬ್ಲ್ಯೂ ಎಕ್ಸ್ ವೈ ಝಡ್".split(),
+_UNITS_AS = {
+    "km/h": "কিলোমিটাৰ প্ৰতি ঘণ্টা", "kmph": "কিলোমিটাৰ প্ৰতি ঘণ্টা", "m/s": "মিটাৰ প্ৰতি ছেকেণ্ড", "°C": "ডিগ্ৰী চেলছিয়াছ", "°F": "ডিগ্ৰী ফাৰেনহাইট", "°": "ডিগ্ৰী", "%": "শতাংশ", "km": "কিলোমিটাৰ", "cm": "চেণ্টিমিটাৰ",
+    "mm": "মিলিমিটাৰ", "m": "মিটাৰ", "kg": "কিলোগ্ৰাম", "mg": "মিলিগ্ৰাম", "g": "গ্ৰাম", "kV": "কিলোভল্ট", "V": "ভল্ট", "MW": "মেগাৱাট", "kW": "কিলোৱাট", "W": "ৱাট", "hp": "হৰ্চপাৱাৰ", "HP": "হৰ্চপাৱাৰ", "rpm": "আৰ পি এম",
+    "Hz": "হাৰ্টজ", "ft": "ফুট", "L": "লিটাৰ", "GB": "গিগাবাইট", "MB": "মেগাবাইট",
 }
+_IX = {"en": 0, "hi": 1, "kn": 2}
+_RUPEES = {"en": "rupees", "hi": "रुपये", "kn": "ರೂಪಾಯಿ", "as": "টকা"}
+_TO = {"en": " to ", "hi": " से ", "kn": " ರಿಂದ ", "as": "ৰ পৰা "}
+_AND = {"en": " and ", "hi": " और ", "kn": " ಮತ್ತು ", "as": " আৰু "}
+_SCALE_WORDS = r"crore|lakh|million|billion|thousand|hundred|करोड़|लाख|हज़ार|हजार|ಕೋಟಿ|ಲಕ್ಷ|ಸಾವಿರ|কোটি|লাখ|হাজাৰ"
+
 _SAID_AS_WORDS = {"NASA", "ISRO", "LASER", "RADAR", "SONAR", "SCUBA", "UNESCO", "UNICEF", "AIDS", "SIM", "PIN", "RAM", "ROM", "OK"}
 _ABBR = [(r"\bDr\.?(?=\s+[A-Z])", "Doctor"), (r"\bMr\.?(?=\s+[A-Z])", "Mister"), (r"\bMrs\.?(?=\s+[A-Z])", "Missus"), (r"\bProf\.?(?=\s+[A-Z])", "Professor"),
          (r"\be\.g\.,?", "for example,"), (r"\bi\.e\.,?", "that is,"), (r"\betc\.", "and so on."), (r"\bvs\.?\b", "versus"), (r"\bapprox\.", "approximately"),
@@ -153,7 +178,7 @@ _ABBR = [(r"\bDr\.?(?=\s+[A-Z])", "Doctor"), (r"\bMr\.?(?=\s+[A-Z])", "Mister"),
 
 
 def _digits_to_ascii(t: str) -> str:
-    return t.translate({**{0x0966 + i: str(i) for i in range(10)}, **{0x0CE6 + i: str(i) for i in range(10)}})
+    return t.translate({base + i: str(i) for base in (0x0966, 0x09E6, 0x0CE6) for i in range(10)})
 
 
 def _plain(t: str) -> str:
@@ -185,8 +210,8 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
     t = re.sub(rf"(?:₹|\bRs\.?|\bINR)\s*({num})(\s*(?:{_SCALE_WORDS}))?", lambda m: f"{value(m[1])}{m[2] or ''} {_RUPEES.get(lang, 'rupees')}", t)
     t = re.sub(r"\b([AaPp])\.\s?[Mm]\.(?=\s+[a-z,]|,)", r"\1m", t)  # p.m. inside a sentence
     t = re.sub(r"\b([AaPp])\.\s?[Mm]\b\.?", r"\1m.", t)
-    t = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)(?:\s*([AaPp])[Mm]\b)?(?:\s*(?:बजे|ಗಂಟೆ))?", lambda m: _clock(m, lang), t)
-    t = re.sub(r"(?<![\d.])(\d{1,2})\s*([AaPp])[Mm]\b", lambda m: f"{cardinal(int(m[1]), lang)} {_ampm(m[2], lang)}", t)
+    t = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)(?:\s*([AaPp])[Mm]\b)?(?:\s*(?:बजे|ಗಂಟೆ|বজা))?", lambda m: _clock(m, lang), t)
+    t = re.sub(r"(?<![\d.])(\d{1,2})\s*([AaPp])[Mm]\b", lambda m: _clock_as(int(m[1]), 0, m[2]) if lang == "as" else f"{cardinal(int(m[1]), lang)} {_ampm(m[2], lang)}", t)
     t = re.sub(rf"({num})\s*[–—-]\s*(?=\d)", lambda m: m[1] + _TO.get(lang, " to "), t)
     if lang == "en":
         t = re.sub(r"\b(\d+)(?:st|nd|rd|th)\b", lambda m: ordinal_en(int(m[1])), t)
@@ -196,7 +221,7 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
     units = "|".join(re.escape(u) for u in sorted(_UNITS, key=len, reverse=True))
 
     def with_unit(m: re.Match) -> str:
-        name = _UNITS[m[2]][i]
+        name = _UNITS_AS[m[2]] if lang == "as" else _UNITS[m[2]][i]
         if lang == "en" and m[1] in ("1", "1.0"):
             name = _SINGULAR.get(name, name)
         return f"{value(m[1])} {name}"
@@ -205,11 +230,10 @@ def speakable(text: str, lang: str = "en", pronounce: list[tuple[str, str]] | No
     t = re.sub(r"(?<![\d.,])(1[1-9]\d\d|20\d\d)(?!\d|[.,]\d)", lambda m: year(int(m[1]), lang), t)
     t = re.sub(rf"(?<![\w.])-({num})", lambda m: f"{_MINUS.get(lang, 'minus')} {value(m[1])}", t)
     t = re.sub(num, lambda m: value(m[0]), t)
-    t = t.replace("&", _AND.get(lang, " and ")).replace("+", {"en": " plus ", "hi": " प्लस ", "kn": " ಪ್ಲಸ್ "}.get(lang, " ")).replace("=", {"en": " equals ", "hi": " बराबर ", "kn": " ಸಮ "}.get(lang, " "))
+    t = t.replace("&", _AND.get(lang, " and ")).replace("+", {"en": " plus ", "hi": " प्लस ", "kn": " ಪ್ಲಸ್ ", "as": " প্লাছ "}.get(lang, " ")).replace("=", {"en": " equals ", "hi": " बराबर ", "kn": " ಸಮ ", "as": " সমান "}.get(lang, " "))
     t = _initials(t, lang)
-    if lang in _LETTERS:
-        from .translit import latin_to_indic
-
+    if lang in LETTERS:
+        t = re.sub(r"\b(Dr|Mr|Mrs|Ms|Prof|Smt)\.", r"\1", t)
         t = re.sub(r"[A-Za-z][A-Za-z'’]*", lambda m: latin_to_indic(m[0], lang), t)
         if lang == "kn":
             t = re.sub(r"ು\s+(ನೇ|ನೆಯ|ರ(?:ಲ್ಲಿ|ಂದು|ಿಂದ|ವರೆಗೆ)?)(?![\w\u0CBC-\u0CD6])", r"\1", t.replace("।", "."))  # 1908 ರಲ್ಲಿ is said as one word
@@ -228,6 +252,8 @@ def _clock(m: re.Match, lang: str) -> str:
     h, mi = int(m[1]), int(m[2])
     if h > 24 or mi > 59:
         return m[0].replace(":", " ")
+    if lang == "as":
+        return _clock_as(h, mi, m[3] or "")
     hw = cardinal(h, lang)
     if lang == "hi":
         nxt = cardinal(h % 12 + 1, lang)
@@ -237,6 +263,17 @@ def _clock(m: re.Match, lang: str) -> str:
     else:
         out = hw if mi == 0 and m[3] else f"{hw} o'clock" if mi == 0 else f"{hw} " + (f"oh {_EN1[mi]}" if mi < 10 else cardinal(mi, lang))
     return out + (" " + _ampm(m[3], lang) if m[3] else "")
+
+
+def _clock_as(h: int, mi: int, half: str) -> str:
+    """Quarter past, half past and quarter to have their own words; morning and evening come first."""
+    day = h if not half else h % 12 + (12 if half.lower() == "p" else 0)
+    part = ("ৰাতিপুৱা " if day < 12 else "আবেলি " if day < 17 else "সন্ধিয়া " if day < 20 else "ৰাতি ") if half or h > 12 else ""
+    h12 = h % 12 or 12
+    w = _AS[h12]
+    if mi == 30:
+        return part + ({1: "ডেৰ", 2: "আঢ়ৈ"}.get(h12) or f"চাৰে {w}") + " বজা"
+    return part + {0: f"{w} বজা", 15: f"ছোৱা {w} বজা", 45: f"পোনে {_AS[h12 % 12 + 1]} বজা"}.get(mi, f"{w} বাজি {_AS[mi]} মিনিট")
 
 
 def _decade(n: int) -> str:
@@ -258,8 +295,8 @@ def _initials(t: str, lang: str) -> str:
         return " ".join(w)
 
     t = re.sub(r"\b[A-Z]{2,}\b", spell, t)
-    if lang in _LETTERS:
-        names = _LETTERS[lang]
+    if lang in LETTERS:
+        names = LETTERS[lang]
         t = re.sub(r"(?<![A-Za-z])([A-Z])(?![A-Za-z])", lambda m: names[ord(m[1]) - 65], t)
     return t
 

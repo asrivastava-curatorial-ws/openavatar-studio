@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import unicodedata
 from pathlib import Path
 from typing import Protocol
 
@@ -80,13 +81,23 @@ class _NemotronStream:
         return self._drain(self._s)
 
 
-# ------------------------------------------------------------------ whole phrase: Kannada and others
+# ------------------------------------------------------------------ whole phrase: Kannada, Assamese and others
+_BLOCKS = tuple(range(0x0900, 0x0D80, 0x80))  # Devanagari to Malayalam: the same letter sits at the same place in each block
+# places that a script leaves empty, or fills with a letter of its own
+_ODD = {
+    "as": {0x2F: "\u09af\u09bc", 0x30: "\u09f0", 0x31: "\u09f0", 0x35: "\u09f1", 0x33: "ল", 0x34: "ল", 0x29: "ন", 0x0E: "এ", 0x46: "ে", 0x0D: "এ", 0x45: "ে", 0x12: "ও", 0x4A: "ো", 0x11: "অ", 0x49: "ো"},
+    "kn": {0x0D: "ಎ", 0x45: "ೆ", 0x11: "ಆ", 0x49: "ಾ", 0x29: "ನ", 0x34: "ಳ"},
+    "hi": {0x0E: "ए", 0x46: "े", 0x12: "ओ", 0x4A: "ो", 0x29: "न", 0x31: "र", 0x33: "ल", 0x34: "ल"},
+}
+
+
 class Omnilingual:
-    """Meta Omnilingual ASR (CTC). It knows 1600 languages but is never told which one it hears, so it can
-    drift into another script. Decoding is therefore limited to the characters of the chosen language."""
+    """Meta Omnilingual ASR (CTC). It knows 1600 languages but is never told which one it hears, so it may write
+    Assamese in Devanagari. The Indian scripts are therefore folded into one: whatever script a letter came in, it is
+    written in the script of the visitor's language."""
 
     id = "omnilingual"
-    languages = ("kn", "hi", "en")
+    languages = ("kn", "as", "hi", "en")
     live = False
 
     def __init__(self, folder: Path, threads: int = 4):
@@ -102,36 +113,58 @@ class Omnilingual:
         for line in (folder / "tokens.txt").read_text(encoding="utf-8").splitlines():
             sym, _, i = line.rpartition(" ")
             self._tok[int(i)] = sym or " "
-        self._masks: dict[str, np.ndarray] = {}
+        self._folds: dict[str, list[tuple[str, np.ndarray]]] = {}
 
-    def _mask(self, lang: str) -> np.ndarray:
-        if lang not in self._masks:
-            script = languages.get(lang).script
-            keep = np.zeros(max(self._tok) + 1, bool)
+    def _fold(self, lang: str) -> list[tuple[str, np.ndarray]]:
+        """For every letter of the language: the outputs that mean it, in its own and in the related scripts."""
+        if lang not in self._folds:
+            script, odd, to = languages.get(lang).script, _ODD.get(lang, {}), {}
             for i, s in self._tok.items():
                 if s in (" ", "▁"):
-                    keep[i] = True
-                elif not s.startswith("<"):
-                    keep[i] = all((script[0] <= ord(c) <= script[1]) if script else c.isascii() for c in s if c not in " ?.,!'-\u200c\u200d")
-            self._masks[lang] = keep
-        return self._masks[lang]
+                    to.setdefault(" ", []).append(i)
+                elif s.startswith("<") or len(s) != 1:
+                    continue
+                elif script is None:
+                    if s.isascii():
+                        to.setdefault(s, []).append(i)
+                elif s in "'?.,!-\u200c\u200d":
+                    to.setdefault(s, []).append(i)
+                else:
+                    c = ord(s)
+                    base = next((b for b in _BLOCKS if b <= c < b + 0x80), None)
+                    if base is None:
+                        continue
+                    own = base == script[0]
+                    if own:
+                        t = {"\u09b0": "\u09f0"}.get(s, s) if lang == "as" else s
+                    elif lang == "as" and c - base == 0x38:
+                        t = "ছ"  # in the other scripts "s" is the sound that Assamese writes চ or ছ; its own স is heard as "h"
+                    else:
+                        t = odd.get(c - base) or chr(script[0] + c - base)
+                    if t and unicodedata.category(t[0]) != "Cn":
+                        to.setdefault(t, []).append(i)
+            self._folds[lang] = [(t, np.array(ids)) for t, ids in to.items()]
+        return self._folds[lang]
 
     def decode(self, x: np.ndarray, lang: str) -> str:
         if x.size < RATE // 5:
             return ""
         x = (x - x.mean()) / (x.std() + 1e-7)
         y = self._s.run(None, {self._in: x[None].astype(np.float32)})[0][0]
-        keep = self._mask(lang)
-        blank = y[:, 0]
-        best = np.where(keep, y, -np.inf)
-        ids = best.argmax(-1)
-        ids = np.where(best.max(-1) > blank, ids, 0)
+        fold = self._fold(lang)
+        z = np.stack([y[:, ids].max(1) for _, ids in fold], 1)
+        ids = np.where((z.max(1) > y[:, 0]) | ((y.argmax(-1) != 0) & (languages.get(lang).script is not None)), z.argmax(1), -1)
         out, prev = [], -1
         for i in ids:
-            if i != prev and i != 0:
-                out.append(self._tok[int(i)])
+            if i != prev and i >= 0:
+                out.append(fold[int(i)][0])
             prev = i
-        return tidy("".join(out).replace("▁", " "))
+        text = tidy("".join(out))
+        if lang == "as":
+            from .assamese import speller
+
+            text = speller()(text)
+        return text
 
     def stream(self, lang: str) -> _WholePhrase:
         return _WholePhrase(lambda x: self.decode(x, lang))
@@ -167,7 +200,7 @@ class RemoteStt:
     id = "remote"
     live = False
 
-    def __init__(self, url: str, model: str = "whisper-1", key: str = "", langs: tuple[str, ...] = ("en", "hi", "kn")):
+    def __init__(self, url: str, model: str = "whisper-1", key: str = "", langs: tuple[str, ...] = tuple(languages.LANGUAGES)):
         self.languages = langs
         self._url, self._model = url.rstrip("/") + "/audio/transcriptions", model
         self._http = httpx.Client(timeout=20, headers={"Authorization": f"Bearer {key}"} if key else {})

@@ -169,6 +169,7 @@ function TypeBox({ send, lang }: { send: (t: string) => void; lang: string }) {
 const WORDS: Record<string, Record<string, string>> = {
   en: { start: "Tap to talk", hold: "Hold to talk", type: "Or type a question", page: "page", stop: "Tap to stop", ask: "Ask me something" },
   hi: { start: "बात करने के लिए छुएँ", hold: "बोलते समय दबाए रखें", type: "या सवाल लिखें", page: "पृष्ठ", stop: "रोकने के लिए छुएँ", ask: "मुझसे कुछ पूछिए" },
+  as: { start: "কথা পাতিবলৈ স্পৰ্শ কৰক", hold: "কওঁতে হেঁচি ধৰি থাকক", type: "বা প্ৰশ্নটো লিখক", page: "পৃষ্ঠা", stop: "ৰখাবলৈ স্পৰ্শ কৰক", ask: "মোক কিবা এটা সোধক" },
   kn: { start: "ಮಾತನಾಡಲು ಸ್ಪರ್ಶಿಸಿ", hold: "ಮಾತನಾಡುವಾಗ ಒತ್ತಿಹಿಡಿಯಿರಿ", type: "ಅಥವಾ ಪ್ರಶ್ನೆ ಬರೆಯಿರಿ", page: "ಪುಟ", stop: "ನಿಲ್ಲಿಸಲು ಸ್ಪರ್ಶಿಸಿ", ask: "ನನ್ನನ್ನು ಏನಾದರೂ ಕೇಳಿ" },
 };
 const word = (lang: string, key: string) => (WORDS[lang] ?? WORDS.en)[key];

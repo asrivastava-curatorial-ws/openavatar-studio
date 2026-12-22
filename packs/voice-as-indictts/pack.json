@@ -1,0 +1,11 @@
+{
+ "id": "voice-as-indictts",
+ "kind": "tts",
+ "title": "Assamese voices (AI4Bharat Indic-TTS)",
+ "languages": [
+  "as"
+ ],
+ "license": "MIT",
+ "source": "https://github.com/AI4Bharat/Indic-TTS",
+ "version": "1"
+}

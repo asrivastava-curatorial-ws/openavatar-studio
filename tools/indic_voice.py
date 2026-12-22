@@ -241,7 +241,7 @@ def main() -> None:
     voices = {k: {"name": getattr(a, k) or k.capitalize(), "gender": k[0].upper(), "speaker": int(v)} for k, v in speakers.items() if k in ("female", "male")}
     meta = {"language": a.language, "voices": voices, "sample_rate": cfg["audio"]["sample_rate"], "hop": cfg["audio"]["hop_length"], "characters": cfg["characters"]}
     (a.out / "voice.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
-    (a.out / "pack.json").write_text(json.dumps({"id": f"voice-{a.language}-indictts", "kind": "tts", "title": f"{a.language} voices (AI4Bharat Indic-TTS)", "languages": [a.language], "license": "MIT",
+    (a.out / "pack.json").write_text(json.dumps({"id": f"voice-{a.language}-indictts", "kind": "tts", "title": f"{ {"kn": "Kannada", "as": "Assamese"}.get(a.language, a.language)} voices (AI4Bharat Indic-TTS)", "languages": [a.language], "license": "MIT",
                                                  "source": "https://github.com/AI4Bharat/Indic-TTS", "version": "1"}, ensure_ascii=False, indent=1), "utf-8")
     print(", ".join(f"{f.name} {f.stat().st_size / 1e6:.0f} MB" for f in sorted(a.out.glob("*.onnx"))), "voices:", ", ".join(v["name"] for v in voices.values()))
 
