@@ -133,7 +133,15 @@ The Questions page shows on which kiosk each one was asked.
 
 In the Studio's terminal, `openavatar project list` and `openavatar project save "Entrance hall" hall.oav` write the file without the pages.
 
-If the Runner does not start, `openavatar-runner doctor` tells why. The log is in `logs/engine.log` in the projects folder.
+## Problems
+
+| What you see | What to do |
+|---|---|
+| The Runner does not start, or the monitors stay dark | Press F10: a message tells the reason. `openavatar-runner doctor` checks everything. The logs are `logs/engine.log` in the projects folder and `~/.config/OpenAvatar Runner/windows.log`. |
+| A display is on the wrong monitor | **Displays, Number the monitors**, then choose again. |
+| The avatar does not hear, or answers itself | **Sound**: choose the microphone, look at the meter, and use the PC's standard speaker. |
+| "models missing" in the Studio | The project needs models that this kiosk does not have. Send it again with **Send missing models too**, or download them on the kiosk. |
+| The picture flickers on a Wayland desktop | `openavatar-runner --ozone-platform=wayland` draws without XWayland. With several monitors, the desktop then decides which display goes where. |
 
 ## What has been tested
 
