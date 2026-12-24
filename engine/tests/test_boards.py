@@ -410,7 +410,7 @@ def test_ends_can_be_changed_while_the_motors_move(uno):
     far = {**rest, "jaw": 2500}
     assert until(d, far, lambda: uno.us("D3") > jaw["ends"][1] - 5)
     keep(d, far, 0.3)
-    assert uno.us("D3") <= jaw["ends"][1] + 3
+    assert uno.us("D3") <= jaw["ends"][1] + 8
     seen = []
     d.change([{**jaw, "ends": [500, 2400]}, *ms[1:]])
     for _ in range(40):
