@@ -40,6 +40,7 @@ export type ServerMessage =
   | { type: "adjust"; stage: Partial<StageSettings> }
   | { type: "test"; on: boolean }
   | { type: "sound"; sound: Sound | null }
+  | { type: "figure"; on: boolean; lead: number } // a physical figure follows: tell it every movement, and let speech start `lead` ms later
   | { type: "error"; code: string; message: string }
   | { type: "pong"; t: number }
   | ({ type: "metrics"; turn: string } & Metrics);

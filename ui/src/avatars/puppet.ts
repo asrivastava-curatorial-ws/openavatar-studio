@@ -1,6 +1,7 @@
 /** An illustrated person, drawn live on a canvas. Colours, hair, clothes and accessories can be chosen freely. */
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Vector3 } from "three";
 import type { Look, State } from "../common/protocol";
+import { AT } from "./signals";
 import { between, Blink, clamp, drift, ease, lerp, mouth, type Avatar, type Frame } from "./types";
 
 const W = 1000, H = 1250;
@@ -30,13 +31,13 @@ function shade(hex: string, f: number): string { // f < 0 darker, f > 0 lighter
 export class Puppet implements Avatar {
   readonly root: Mesh;
   readonly frames: Record<"head" | "upper" | "mid" | "full", Frame> = { head: { y: 1.62, h: 0.66 }, upper: { y: 1.4, h: 1.2 }, mid: { y: 1.37, h: 1.3 }, full: { y: 1.37, h: 1.34 } };
-  readonly flat = true;
+  readonly flat = true; readonly limbs = false;
   private c = document.createElement("canvas"); private g: CanvasRenderingContext2D; private tex: CanvasTexture;
   private k: typeof PUPPET_COLOURS; private style: string; private marks: string; private f: boolean;
   private t = Math.random() * 30; private blink = new Blink(); private now: State = "idle";
   private m = { open: 0, wide: 0, round: 0 }; private smile = 0.5; private smileTo = 0.5; private smileFor = 0; private brow = 0;
   private head = { x: 0, y: 0, r: 0 }; private eye = { x: 0, y: 0 }; private wander = { x: 0, y: 0, in: 1 }; private gaze: { x: number; y: number } | null = null;
-  private nod = 0; private shake = 0; private waving = 0; private last = 0;
+  private nod = 0; private shake = 0; private waving = 0; private last = 0; private shut = 0;
   private arm: { l: ArmPose; r: ArmPose } = { l: copy(REST), r: copy(REST) }; private goal = { l: REST, r: REST, left: 0 };
 
   constructor(look: Look, private energy: number) {
@@ -73,7 +74,7 @@ export class Puppet implements Avatar {
       a.turn = ease(a.turn, b.turn + (s === "l" && this.waving > 0 ? Math.sin(t * 9) * 0.4 : 0), dt, 0.07);
       if (Math.hypot(a.hand[0] - b.hand[0], a.hand[1] - b.hand[1]) < 260 || b.shape !== "relax") a.shape = b.shape;
     }
-    this.draw(this.blink.update(dt));
+    this.draw((this.shut = this.blink.update(dt)));
   }
 
   // ---------------------------------------------------------------- drawing
@@ -225,6 +226,10 @@ export class Puppet implements Avatar {
     if (g) { this.goal = { l: g.l ?? REST, r: g.r ?? REST, left: g.hold }; if (name === "wave") this.waving = 1.8; }
   }
   state(s: State): void { this.now = s; if (s === "thinking") this.cue("think"); if (s === "hearing") { this.goal = { l: REST, r: REST, left: 0 }; this.nod = 0.5; } }
+  signals(out: Float32Array): void {
+    out[AT.turn] = this.head.x * 15; out[AT.nod] = -this.head.y * 9; out[AT.tilt] = this.head.r * 57; out[AT.eyeX] = this.eye.x * 18; out[AT.eyeY] = -this.eye.y * 12; out[AT.lidL] = out[AT.lidR] = this.shut;
+    out[AT.smile] = clamp((this.smile - 0.5) * 2, -1, 1); out[AT.browL] = out[AT.browR] = clamp(this.brow); out[AT.breath] = 0.5 + 0.5 * Math.sin(this.t * 1.6); out[AT.bodyTurn] = this.head.x * 4;
+  }
   look(at: Vector3 | null): void { this.gaze = at ? { x: clamp(at.x / Math.max(0.5, at.z), -1, 1), y: clamp((1.55 - at.y) / Math.max(0.5, at.z), -1, 1) } : null; }
   dispose(): void { this.tex.dispose(); this.root.geometry.dispose(); (this.root.material as MeshBasicMaterial).dispose(); }
 }

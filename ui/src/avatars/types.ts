@@ -13,6 +13,9 @@ export interface Avatar {
   cue(name: string): void;
   state(s: State): void;
   look(at: Vector3 | null): void;
+  readonly limbs: boolean; // it has arms that can be copied
+  /** How it is held at this moment, in the terms of signals.ts, for a figure that copies it. The mouth is left out: it is sent ahead of the sound. */
+  signals(out: Float32Array): void;
   dispose(): void;
 }
 

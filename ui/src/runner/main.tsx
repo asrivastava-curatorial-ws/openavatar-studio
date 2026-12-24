@@ -1,10 +1,11 @@
 /** The set-up page of the Runner: for the people who look after a kiosk, on the kiosk itself or on their phone. */
 import { render } from "preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect } from "preact/hooks";
 import "../common/theme.css";
 import "../common/pages.css";
 import "./runner.css";
 import { api, type Status } from "../common/api";
+import { Pin, useAdmin, useRoute } from "../common/pin";
 import { Bar, Button, Icon, NoteProvider, useLoad, useRun } from "../common/ui";
 import { local, type About, type Display, type Person, type Props } from "./about";
 import { Answering } from "./answers";
@@ -19,32 +20,11 @@ import { Visitors } from "./visitors";
 const PAGES = [["overview", "Overview", "home"], ["project", "Project", "folder"], ["displays", "Displays", "screen"], ["sound", "Sound", "voice"], ["answers", "Engines", "engine"], ["desk", "Front desk", "book"], ["visitors", "Visitors", "chat"], ["pc", "This PC", "gear"]] as const;
 
 function App() {
-  const [admin, setAdmin] = useState<boolean | null>(null);
-  useEffect(() => {
-    const out = () => setAdmin(false); addEventListener("signed-out", out);
-    void (async () => {
-      const said = new URLSearchParams(location.hash.slice(1)), key = said.get("key");
-      if (key) { history.replaceState(null, "", `${location.pathname}#${said.get("go") ?? "/overview"}`); await api.post("/api/login", { key }).catch(() => {}); }
-      for (let i = 0; i < 90; i++) { try { const me = await api.get<{ admin: boolean; has_pin: boolean }>("/api/me"); setAdmin(me.admin || (local && !me.has_pin && (await api.post("/api/login", { here: true }).then(() => true, () => false)))); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } }
-    })();
-    return () => removeEventListener("signed-out", out);
-  }, []);
+  const [admin, setAdmin] = useAdmin("/overview", async () => local && (await api.post("/api/login", { here: true }).then(() => true, () => false)));
   if (admin === null) return <div class="center"><p class="dim">One moment…</p></div>;
-  return admin ? <Setup /> : <Pin done={() => setAdmin(true)} />;
+  return admin ? <Setup /> : <Pin title="OpenAvatar Runner" done={() => setAdmin(true)} where={<><h2>Open the set-up on the kiosk itself</h2><p class="dim">To sign in from a phone or another PC, set a PIN there first, under This PC.</p></>}>{local && <Leave />}</Pin>;
 }
 
-/** With large keys, because many kiosks have a touch screen and no keyboard. */
-function Pin({ done }: { done: () => void }) {
-  const [pin, show] = useState(""), [wrong, setWrong] = useState(""), [busy, setBusy] = useState(false), typed = useRef(""), [me] = useLoad(() => api.get<{ has_pin: boolean }>("/api/me"), []);
-  const set = (p: string) => { typed.current = p.slice(0, 20); show(typed.current); }, press = (k: string) => { setWrong(""); set(typed.current + k); }, back = () => set(typed.current.slice(0, -1)); // kept beside the state, because fast fingers are ahead of the picture
-  const enter = async () => { const p = typed.current; if (!p) return; set(""); setBusy(true); try { await api.post("/api/login", { pin: p }); done(); } catch (e) { setWrong(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === "Backspace") back(); else if (e.key === "Enter") { e.preventDefault(); void enter(); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, []);
-  if (me && !me.has_pin) return <div class="center"><div class="card"><h2>Open the set-up on the kiosk itself</h2><p class="dim">To sign in from a phone or another PC, set a PIN there first, under This PC.</p></div></div>;
-  return <div class="pin"><div class="brand"><img src="/icon.svg" alt="" />OpenAvatar Runner</div><h1>Enter the PIN</h1><p class="dots" aria-label={`${pin.length} digits`}>{Array.from({ length: Math.max(6, pin.length) }, (_, i) => <i key={i} class={i < pin.length ? "on" : ""} />)}</p>
-    <p role="alert" class="wrong">{wrong}</p>
-    <div class="keys">{["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}<button aria-label="Delete" onClick={back}><Icon name="back" size={24} /></button><button onClick={() => press("0")}>0</button><button class="go" aria-label="Enter" disabled={!pin || busy} onClick={() => void enter()}><Icon name="check" size={26} /></button></div>
-    {local && <Leave />}</div>;
-}
 /** Back to the visitors. The kiosk's own window closes; a browser goes to the display. */
 export async function leave(): Promise<void> {
   const first = local ? (await api.get<{ windows: { url: string }[] }>("/api/runner/shell")).windows[0] : null;
@@ -54,12 +34,6 @@ export async function leave(): Promise<void> {
 }
 interface Shell { openavatar?: { closeSetup?: () => void } }
 function Leave() { return <button class="plain" onClick={() => { const w = window as unknown as Shell; if (w.openavatar?.closeSetup) w.openavatar.closeSetup(); else history.back(); }}>Back to the avatar</button>; }
-
-function useRoute(): string[] {
-  const read = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent), [r, set] = useState(read);
-  useEffect(() => { const f = () => { set(read()); document.querySelector("main")?.scrollTo(0, 0); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
-  return r;
-}
 
 function Setup() {
   const route = useRoute(), page = route[0] || "overview", [about, loadAbout] = useLoad(() => api.get<About>("/api/runner"), [], 3000), [status, loadStatus] = useLoad(() => api.get<Status>("/api/status"), [], 4000), [displays, loadDisplays] = useLoad(() => api.get<Display[]>("/api/stages"), [], 5000), [people, loadPeople] = useLoad(() => api.get<Person[]>("/api/avatars"), []), [, run] = useRun();

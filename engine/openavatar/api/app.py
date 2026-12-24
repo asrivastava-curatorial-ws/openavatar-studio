@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from starlette.middleware.gzip import GZipMiddleware
 
 from .. import __version__
-from ..paths import PACKAGE, TITLES, Paths
+from ..paths import PACKAGE, TITLES
 from .common import body
 from .security import COOKIE, SESSION_HOURS, Gate, good_host, same_origin
 
@@ -28,7 +28,7 @@ MIME = {".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".webp": "imag
 def create_app(core, gate: Gate, control) -> FastAPI:
     name = TITLES[core.app]
     app = FastAPI(title=name, version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
-    ui = Paths.ui()
+    ui = core.paths.ui()
 
     def lan() -> bool:
         return bool(core.settings["network"]["lan"])

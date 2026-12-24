@@ -1,10 +1,10 @@
 /** Finds the 468 face points of a picture with MediaPipe Face Mesh. The program is part of the app; the picture never leaves this PC. */
 import type { FaceMarks } from "../avatars/photo";
 
-type Point = { x: number; y: number; z: number };
-interface Mesh { setOptions(o: object): void; onResults(f: (r: { multiFaceLandmarks?: Point[][] }) => void): void; send(i: { image: HTMLCanvasElement }): Promise<void>; close(): Promise<void> }
+export type Point = { x: number; y: number; z: number };
+export interface Mesh { setOptions(o: object): void; onResults(f: (r: { multiFaceLandmarks?: Point[][] }) => void): void; send(i: { image: HTMLCanvasElement }): Promise<void>; close(): Promise<void> }
 
-function script(src: string): Promise<void> {
+export function script(src: string): Promise<void> {
   return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok(); s.onerror = () => no(new Error("The face finder could not be loaded.")); document.head.append(s); });
 }
 

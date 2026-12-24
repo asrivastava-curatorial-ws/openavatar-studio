@@ -2,6 +2,8 @@
 import { CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Look, State } from "../common/protocol";
+import { Posture, type Limb } from "./body";
+import { AT } from "./signals";
 import { between, Blink, clamp, drift, ease, mouth, type Avatar, type Frame } from "./types";
 
 type Arm = { shoulder: Group; elbow: Group; hand: Group; side: 1 | -1 };
@@ -18,7 +20,7 @@ const POSES: Record<string, { l?: ArmPose; r?: ArmPose; hold: number }> = {
 export class Robot implements Avatar {
   readonly root = new Group();
   readonly frames: Record<"head" | "upper" | "mid" | "full", Frame> = { head: { y: 1.2, h: 0.72 }, upper: { y: 1.03, h: 1.08 }, mid: { y: 0.92, h: 1.3 }, full: { y: 0.76, h: 1.72 } };
-  readonly flat = false;
+  readonly flat = false; readonly limbs = true;
   private body = new Group();
   private head = new Group();
   private arms: Arm[] = [];
@@ -33,6 +35,7 @@ export class Robot implements Avatar {
   private goal: { l: ArmPose; r: ArmPose; left: number } = { l: REST, r: REST, left: 0 };
   private waving = 0; private nod = 0; private shake = 0; private last = "";
   private yaw = 0; private pitch = 0; private gaze: Vector3 | null = null; private wander = { x: 0, y: 0, in: 1 };
+  private shut = 0; private posture!: Posture;
   private lipsOpen = 0; private lipsWide = 0; private lipsRound = 0;
 
   constructor(look: Look, private energy: number) {
@@ -90,6 +93,8 @@ export class Robot implements Avatar {
       this.arms.push({ shoulder, elbow, hand, side });
     }
     this.root.traverse((o) => { o.frustumCulled = false; });
+    const [R, L] = this.arms.map((a): Limb => ({ arm: a.shoulder, fore: a.elbow, hand: a.hand, fingers: {} })), ahead = new Vector3(0, 0, 1), up = new Vector3(0, 1, 0);
+    this.posture = new Posture({ root: this.root, chest: this.body, chestAxes: [ahead, up], head: this.head, headAxes: [ahead, up], L, R });
     this.draw(0);
   }
   private glow: string;
@@ -131,7 +136,7 @@ export class Robot implements Avatar {
     if (this.smileFor > 0 && (this.smileFor -= dt) <= 0) this.smileTo = 0.55;
     this.smile = ease(this.smile, this.smileTo, dt, 0.25);
     if ((this.wander.in -= dt) <= 0) this.wander = { x: between(-1, 1) * (this.now === "idle" ? 1 : 0.25), y: between(-0.6, 0.6) * (this.now === "idle" ? 1 : 0.3), in: between(0.8, 3.2) };
-    this.draw(this.blink.update(dt));
+    this.draw((this.shut = this.blink.update(dt)));
 
     // body: breathing, swaying, turning towards the visitor
     let yaw = this.wander.x * 0.12 + drift(t, 3) * 0.05, pitch = this.wander.y * -0.05 + (this.now === "thinking" ? -0.12 : 0) + (this.now === "hearing" ? 0.05 : 0);
@@ -181,5 +186,9 @@ export class Robot implements Avatar {
     if (s === "hearing") { this.goal = { l: REST, r: REST, left: 0 }; this.nod = 0.5; }
   }
   look(at: Vector3 | null): void { this.gaze = at; }
+  signals(out: Float32Array): void {
+    this.posture.read(out); out[AT.lidL] = out[AT.lidR] = this.shut; out[AT.smile] = clamp((this.smile - 0.55) / 0.45, -1, 1); out[AT.browL] = out[AT.browR] = this.now === "thinking" ? 0.6 : this.now === "hearing" ? 0.35 : 0;
+    out[AT.eyeX] = this.wander.x * 11; out[AT.eyeY] = this.wander.y * 8 + (this.now === "thinking" ? 10 : 0); out[AT.breath] = 0.5 + 0.5 * Math.sin(this.t * 1.7);
+  }
   dispose(): void { this.tex.dispose(); this.root.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshStandardMaterial).dispose(); } }); }
 }

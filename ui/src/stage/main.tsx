@@ -7,6 +7,7 @@ import type { LanguageInfo, Metrics, Sound, Source, StageConfig, State } from ".
 import { Speaker } from "./audio";
 import { Link } from "./link";
 import { Mic } from "./mic";
+import { Motion } from "./motion";
 import { Show } from "./show";
 import { straight, warp } from "./warp";
 
@@ -38,13 +39,14 @@ function Stage() {
   const [mute, setMute] = useState(false); // no usable microphone: visitors can type instead
   const [size, setSize] = useState([innerWidth, innerHeight]), [testing, setTesting] = useState(false);
   const node = useRef<HTMLDivElement>(null), meter = useRef<HTMLDivElement>(null), dbg = useRef<HTMLPreElement>(null);
-  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string; last: number }>(null!), fade = useRef(0);
+  const it = useRef<{ link: Link; mic: Mic; speaker: Speaker; show: Show | null; motion: Motion; lang: string; state: State; cfg: StageConfig | null; turn: string; q: string; a: string; wanted: boolean; deaf: string; last: number }>(null!), fade = useRef(0);
 
   useEffect(() => {
     const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), null, () => deaf("lost", "The microphone was disconnected."));
-    const me = (it.current = { link, mic, speaker, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "", last: 0 });
-    speaker.onCue = (c) => me.show?.avatar?.cue(c.do);
-    speaker.onStart = (h) => { link.send({ type: "played", id: h.id, state: "start" }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
+    const motion: Motion = new Motion((m) => link.send(m), speaker, () => me.show?.avatar, () => me.state, () => me.cfg?.avatar.energy ?? 0.5);
+    const me = (it.current = { link, mic, speaker, motion, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "", last: 0 });
+    speaker.onCue = (c) => { me.show?.avatar?.cue(c.do); motion.cue(c.do); };
+    speaker.onStart = (h, at) => { link.send({ type: "played", id: h.id, state: "start", at }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
     speaker.onEnd = (h) => link.send({ type: "played", id: h.id, state: "end" });
     link.onStatus = setOnline;
     link.onSpeech = (h, pcm) => { if (h.turn !== me.turn) { me.turn = h.turn; me.a = ""; setAnswer([]); setSources([]); setPage(null); } speaker.play(h, pcm); if (!h.filler && h.text) setAnswer((a) => [...a, { id: h.id, text: h.text, on: false }]); };
@@ -52,7 +54,7 @@ function Stage() {
       switch (m.type) {
         case "ready": void begin(m); break;
         case "state": {
-          const woke = me.state === "asleep" && m.state !== "asleep"; me.state = m.state; setState(m.state); me.show?.setState(m.state);
+          const woke = me.state === "asleep" && m.state !== "asleep"; me.state = m.state; setState(m.state); me.show?.setState(m.state); motion.changed(m.state);
           if (m.state === "hearing") { setPartial(""); setSources([]); setPage(null); }
           if (m.state === "asleep") { me.mic.open = false; me.mic.stop(); setAwake(false); } else if (woke) void wake(); // outside the opening hours the microphone is off
           break;
@@ -60,6 +62,7 @@ function Stage() {
         case "adjust": if (me.cfg) { me.cfg = { ...me.cfg, stage: { ...me.cfg.stage, ...m.stage } }; setCfg(me.cfg); document.documentElement.style.setProperty("--accent", me.cfg.stage.accent); me.show?.apply(me.cfg.stage); } break;
         case "test": me.show?.test(m.on); setTesting(m.on); break;
         case "sound": void newSound(m.sound); break;
+        case "figure": motion.set(m.on, m.lead); break;
         case "partial": setPartial(m.text); me.q = m.text; me.last = performance.now(); break;
         case "final": me.last = performance.now(); me.turn = m.turn; me.q = m.text; me.a = ""; setQuestion(m.text); setPartial(""); setAnswer([]); setSources([]); setPage(null); break;
         case "sources": if (me.cfg?.stage.sources && m.turn === me.turn) { setSources(m.items); void showPage(m.items[0]); } break;
@@ -110,7 +113,7 @@ function Stage() {
     const fresh = window.setInterval(() => { const age = performance.now(); if ("openavatar" in window && link.online && age - me.last > 900_000 && age > (me.state === "asleep" ? 6 : 24) * 3_600_000) location.reload(); }, 60_000);
     link.open();
     if (debug) (window as unknown as { stage: unknown }).stage = me;
-    return () => { clearTimeout(timer); clearInterval(fresh); removeEventListener("resize", grown); navigator.mediaDevices?.removeEventListener?.("devicechange", later); link.close(); mic.stop(); me.show?.dispose(); };
+    return () => { clearTimeout(timer); clearInterval(fresh); removeEventListener("resize", grown); navigator.mediaDevices?.removeEventListener?.("devicechange", later); motion.set(false, 0); link.close(); mic.stop(); me.show?.dispose(); };
   }, []);
 
   /** Meant for the staff: it leaves the avatar's face after a while, and the Studio goes on showing it. */

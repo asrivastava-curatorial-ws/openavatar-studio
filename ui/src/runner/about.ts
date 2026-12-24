@@ -22,6 +22,6 @@ export interface Props {
   /** Saves something about this PC; shows errors itself. */
   change: (p: Partial<About>, done?: string) => Promise<boolean>;
 }
-export const local = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+export { local } from "../common/pin";
 export const same = (a: Use["monitor"], b: Monitor) => !!a && (a.id === b.id || (a.label === b.label && a.width === b.width && a.height === b.height));
 export const nameOf = (p: Props, use: Use) => (use.display.startsWith("link:") ? p.about.links.find((l) => `link:${l.id}` === use.display)?.name : p.displays.find((d) => d.id === use.display)?.name) ?? "a display that is no longer in the project";

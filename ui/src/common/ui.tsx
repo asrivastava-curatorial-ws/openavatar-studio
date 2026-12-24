@@ -70,10 +70,12 @@ export const Tag = ({ tone = "", children }: Kids & { tone?: "" | "good" | "bad"
 export function Card({ title, extra, children, id }: Kids & { title?: ComponentChildren; extra?: ComponentChildren; id?: string }) { return <section class="card" id={id}>{(title || extra) && <header><h2>{title}</h2><div class="row">{extra}</div></header>}{children}</section>; }
 export const Empty = ({ icon, title, children }: Kids & { icon: string; title: string }) => <div class="empty"><Icon name={icon} size={30} /><h3>{title}</h3>{children}</div>;
 
+/** What must stay in reach while a dialog is open: everything outside of a dialog cannot be clicked. */
+export const Inside = createContext<ComponentChildren>(null);
 export function Modal({ title, close, children, wide }: Kids & { title: string; close: () => void; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), inside = useContext(Inside);
   useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
-  return <dialog ref={ref} class={wide ? "wide" : ""} onCancel={(e) => { e.preventDefault(); close(); }} aria-label={title}><header><h2>{title}</h2><Button kind="quiet" icon="x" aria-label="Close" onClick={close} /></header>{children}</dialog>;
+  return <dialog ref={ref} class={wide ? "wide" : ""} onCancel={(e) => { e.preventDefault(); close(); }} aria-label={title}><header><h2>{title}</h2><Button kind="quiet" icon="x" aria-label="Close" onClick={close} /></header>{children}{inside}</dialog>;
 }
 /** Asks before something is deleted for good. */
 export function Sure({ title, text, action, close, run }: { title: string; text: string; action: string; close: () => void; run: () => Promise<unknown> }) {

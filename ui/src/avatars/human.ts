@@ -2,7 +2,9 @@
 import { TalkingHead } from "@met4citizen/talkinghead";
 import { Object3D, PerspectiveCamera, Quaternion, Scene, SkinnedMesh, Vector3 } from "three";
 import { VISEMES, type State } from "../common/protocol";
+import { boundAxes, FINGERS, Posture, type Limb } from "./body";
 import { ARKIT } from "./own/names";
+import { AT } from "./signals";
 import { between, clamp, ease, type Avatar, type Frame } from "./types";
 
 const GESTURES: Record<string, [string, number]> = {
@@ -18,7 +20,7 @@ const UP = new Vector3(0, 1, 0), BROW = 0.4, REST = 0.55; // a friendly face at 
 export class Human implements Avatar {
   readonly root: Object3D;
   readonly frames: Record<"head" | "upper" | "mid" | "full", Frame>;
-  readonly flat = false;
+  readonly flat = false; readonly limbs = true;
   private lips: Float32Array | null = null;
   private wasTalking = false;
   private now: State = "idle";
@@ -32,6 +34,7 @@ export class Human implements Avatar {
   private crown = new Vector3(0, 1, 0); // and which way its top points
   private turn = { yaw: 0, pitch: 0, roll: 0 };
   private age = 0;
+  private gaze = { x: 0, y: 0 }; private posture: Posture;
 
   private constructor(private head: any, private energy: number) {
     this.root = head.armature;
@@ -45,6 +48,12 @@ export class Human implements Avatar {
       const m = o as SkinnedMesh, i = m.isSkinnedMesh ? m.skeleton.bones.findIndex((b) => b.name === "Head") : -1;
       if (i >= 0) { const q = new Quaternion().setFromRotationMatrix(m.skeleton.boneInverses[i]); this.ahead.set(0, 0, 1).applyQuaternion(q).normalize(); this.crown.set(0, 1, 0).applyQuaternion(q).normalize(); }
     });
+    const bone = (n: string) => this.root.getObjectByName(n), limb = (s: string): Limb | undefined => {
+      const [arm, fore, hand] = ["Arm", "ForeArm", "Hand"].map((n) => bone(s + n)); if (!arm || !fore || !hand) return undefined;
+      return { arm, fore, hand, fingers: Object.fromEntries(FINGERS.map((f) => [f, [1, 2, 3].map((i) => bone(`${s}Hand${f === "little" ? "Pinky" : f[0].toUpperCase() + f.slice(1)}${i}`))]).filter(([, l]) => (l as unknown[]).every(Boolean))) as Limb["fingers"] };
+    };
+    const chest = bone("Spine2") ?? bone("Spine1") ?? bone("Spine") ?? this.root;
+    this.posture = new Posture({ root: this.root, chest, chestAxes: boundAxes(this.root, chest.name), head: head.objectHead, headAxes: [this.ahead, this.crown], L: limb("Left"), R: limb("Right") });
   }
 
   static async load(url: string, gender: "F" | "M", energy: number, scene: Scene, camera: PerspectiveCamera, node: HTMLElement): Promise<Human> {
@@ -118,6 +127,7 @@ export class Human implements Avatar {
 
     // what is left is for the eyes
     const x = clamp((wantYaw - isYaw - this.turn.yaw) * Math.max(0.35, this.heed) + this.dart.x, -0.6, 0.6) / 0.62, y = clamp((wantPitch - isPitch - this.turn.pitch) * Math.max(0.35, this.heed) + this.dart.y, -0.4, 0.4) / 0.5;
+    this.gaze = { x: x * 0.62, y: y * 0.5 };
     this.face("eyeLookOutLeft", Math.max(0, x)); this.face("eyeLookInRight", Math.max(0, x)); this.face("eyeLookInLeft", Math.max(0, -x)); this.face("eyeLookOutRight", Math.max(0, -x));
     this.face("eyesLookUp", Math.max(0, y)); this.face("eyesLookDown", Math.max(0, -y));
   }
@@ -159,5 +169,14 @@ export class Human implements Avatar {
   }
 
   look(at: Vector3 | null): void { this.target = at ? new Vector3(at.x, at.y, at.z) : null; }
+
+  signals(out: Float32Array): void {
+    this.posture.read(out);
+    const shape = (n: string): number => this.head.mtAvatar[n]?.applied ?? 0, s = this.smile - REST, brow = (shape("browInnerUp") - BROW) / (1 - BROW), deg = 180 / Math.PI;
+    out[AT.smile] = clamp(s > 0 ? s / (1 - REST) : s / (REST + 0.6), -1, 1); out[AT.browL] = out[AT.browR] = clamp(brow, -1, 1);
+    for (const [k, n] of [["lidL", "eyeBlinkLeft"], ["lidR", "eyeBlinkRight"]]) out[AT[k]] = clamp(shape(n) + shape("eyesClosed"));
+    out[AT.eyeX] = this.gaze.x * deg; out[AT.eyeY] = this.gaze.y * deg;
+    out[AT.breath] = clamp(0.5 + 0.5 * Math.sin(this.age * 1.55));
+  }
   dispose(): void { this.head.dispose(); }
 }

@@ -3,6 +3,8 @@ import { VRMLoaderPlugin, VRMUtils, type VRM, type VRMHumanBoneName } from "@pix
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { State } from "../common/protocol";
+import { FINGERS, Posture, presentAxes, type Limb } from "./body";
+import { AT } from "./signals";
 import { between, Blink, clamp, drift, ease, type Avatar, type Frame } from "./types";
 
 type Pose = Partial<Record<VRMHumanBoneName, [number, number, number]>>;
@@ -29,7 +31,7 @@ const MAP: [string, Partial<Record<number, number>>][] = [ // mouth expression f
 export class Vrm implements Avatar {
   readonly root: Object3D;
   readonly frames: Record<"head" | "upper" | "mid" | "full", Frame>;
-  readonly flat = false;
+  readonly flat = false; readonly limbs = true;
   private t = Math.random() * 40;
   private blink = new Blink();
   private now: State = "idle";
@@ -37,7 +39,7 @@ export class Vrm implements Avatar {
   private goal: { p: Pose; left: number } = { p: REST, left: 0 };
   private nod = 0; private shake = 0; private waving = 0; private happy = 0; private happyTo = 0; private sad = 0; private moodFor = 0;
   private target = new Object3D(); private headY: number; private wander = { x: 0, y: 0, in: 1 }; private gaze: Vector3 | null = null; private side = 1;
-  private e = new Euler(); private q = new Quaternion();
+  private e = new Euler(); private q = new Quaternion(); private posture: Posture;
 
   private constructor(private vrm: VRM, private energy: number) {
     this.root = vrm.scene;
@@ -49,6 +51,12 @@ export class Vrm implements Avatar {
     this.root.add(this.target);
     if (vrm.lookAt) vrm.lookAt.target = this.target;
     for (const b of BONES) this.rot.set(b, new Vector3(...(REST[b] ?? [0, 0, 0])));
+    this.root.updateWorldMatrix(true, true); const h = vrm.humanoid, get = (n: string) => h.getRawBoneNode(n as VRMHumanBoneName), limb = (s: "left" | "right"): Limb | undefined => {
+      const [arm, fore, hand] = [get(`${s}UpperArm`), get(`${s}LowerArm`), get(`${s}Hand`)]; if (!arm || !fore || !hand) return undefined;
+      return { arm, fore, hand, fingers: Object.fromEntries(FINGERS.map((f) => [f, (f === "thumb" ? ["Metacarpal", "Proximal", "Distal"] : ["Proximal", "Intermediate", "Distal"]).map((j) => get(s + f[0].toUpperCase() + f.slice(1) + j))]).filter(([, l]) => (l as unknown[]).every(Boolean))) as Limb["fingers"] };
+    };
+    const chest = h.getNormalizedBoneNode("upperChest") ?? h.getNormalizedBoneNode("chest") ?? h.getNormalizedBoneNode("spine")!, head = h.getNormalizedBoneNode("head")!; // still in the pose of the file: arms out, looking ahead
+    this.posture = new Posture({ root: this.root, chest, chestAxes: presentAxes(chest), head, headAxes: presentAxes(head), L: limb("left"), R: limb("right") });
   }
 
   static async load(url: string, energy: number): Promise<Vrm> {
@@ -115,5 +123,10 @@ export class Vrm implements Avatar {
   }
   state(s: State): void { this.now = s; if (s === "hearing") { this.goal = { p: REST, left: 0 }; this.nod = 0.6; } }
   look(at: Vector3 | null): void { this.gaze = at; }
+  signals(out: Float32Array): void {
+    this.posture.read(out); const ex = this.vrm.expressionManager, shut = clamp(ex?.getValue("blink") ?? 0), p = this.target.position, deg = 180 / Math.PI;
+    out[AT.lidL] = out[AT.lidR] = shut; out[AT.smile] = clamp(this.happy - this.sad, -1, 1); out[AT.browL] = out[AT.browR] = this.now === "thinking" ? 0.6 : this.now === "hearing" ? 0.35 : 0; out[AT.breath] = 0.5 + 0.5 * Math.sin(this.t * 1.6);
+    out[AT.eyeX] = clamp(Math.atan2(p.x, Math.max(0.3, p.z)) * deg - out[AT.turn] - out[AT.bodyTurn], -30, 30); out[AT.eyeY] = clamp(Math.atan2(p.y - this.headY, Math.hypot(p.x, p.z)) * deg - out[AT.nod], -20, 20);
+  }
   dispose(): void { VRMUtils.deepDispose(this.root); this.root.removeFromParent(); }
 }

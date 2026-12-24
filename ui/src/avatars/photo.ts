@@ -1,6 +1,7 @@
 /** A talking picture: one photo, bent gently so that it speaks, blinks and moves its head. Everything happens on this PC. */
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShapeUtils, SRGBColorSpace, Texture, Vector2, type Vector3 } from "three";
 import type { State } from "../common/protocol";
+import { AT } from "./signals";
 import { between, Blink, clamp, drift, ease, mouth, type Avatar, type Frame } from "./types";
 import { TRIANGLES } from "./facemesh";
 
@@ -25,6 +26,7 @@ export class Photo implements Avatar {
   private pos: BufferAttribute; private inner: BufferAttribute; private geo = new BufferGeometry(); private mouthGeo = new BufferGeometry(); private mouthTex: CanvasTexture;
   private scale: number; private centre: [number, number]; private faceH: number; private mid: [number, number]; private lipW: number;
   private t = Math.random() * 30; private blink = new Blink(); private now: State = "idle"; private m = { open: 0, wide: 0, round: 0 };
+  readonly limbs = false; private shut = 0;
   private yaw = 0; private pitch = 0; private roll = 0; private nod = 0; private shake = 0; private smile = 0; private smileTo = 0; private smileFor = 0; private brow = 0;
   private wander = { x: 0, y: 0, in: 1 }; private gaze: { x: number; y: number } | null = null;
 
@@ -102,7 +104,7 @@ export class Photo implements Avatar {
     this.yaw = ease(this.yaw, g.x * 0.085 + drift(t, 1) * 0.05 + Math.sin(this.shake * 12) * 0.12 * Math.min(1, this.shake * 3), dt, 0.22);
     this.pitch = ease(this.pitch, -g.y * 0.05 + drift(t, 5) * 0.03 + Math.sin(this.nod * 11) * 0.1 * Math.min(1, this.nod * 3) + loud * 0.05 * Math.sin(t * 7.5), dt, 0.12);
     this.roll = ease(this.roll, drift(t, 3) * 0.028 + (this.now === "listening" || this.now === "hearing" ? 0.03 : 0), dt, 0.4);
-    this.shape(this.blink.update(dt));
+    this.shape((this.shut = this.blink.update(dt)));
   }
 
   private shape(closed: number): void {
@@ -147,6 +149,11 @@ export class Photo implements Avatar {
     else if (name === "beat" || name === "wide" || name === "index") this.nod = Math.max(this.nod, 0.35);
   }
   state(s: State): void { this.now = s; if (s === "hearing") this.nod = 0.4; }
+  /** A photo moves little; a head of metal and silicone may move more. */
+  signals(out: Float32Array): void {
+    const k = 130, x = this.gaze?.x ?? this.wander.x * 0.5; out[AT.turn] = this.yaw * k; out[AT.nod] = -this.pitch * k; out[AT.tilt] = -this.roll * k; out[AT.eyeX] = x * 14; out[AT.eyeY] = (this.gaze?.y ?? this.wander.y * 0.4) * 9 + (this.now === "thinking" ? 8 : 0);
+    out[AT.lidL] = out[AT.lidR] = this.shut; out[AT.smile] = clamp(this.smile, -1, 1); out[AT.browL] = out[AT.browR] = clamp(this.brow); out[AT.breath] = 0.5 + 0.5 * Math.sin(this.t * 1.6);
+  }
   look(at: Vector3 | null): void { this.gaze = at ? { x: clamp(at.x / Math.max(0.5, at.z), -1, 1), y: clamp((at.y - 1.55) / Math.max(0.5, at.z), -1, 1) } : null; }
   dispose(): void { this.tex.dispose(); this.mouthTex.dispose(); this.geo.dispose(); this.mouthGeo.dispose(); }
 }

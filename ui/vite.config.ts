@@ -7,16 +7,16 @@ import { copyFaceFinder } from "./face-finder";
 const here = (p: string) => resolve(import.meta.dirname, p);
 
 /** The face finder and the unpackers for compressed 3D models are copied into the app, never fetched from the internet. */
-function helpers(out: string, faces: boolean): Plugin {
-  const copy = (to: string) => { if (faces) copyFaceFinder(here(`${to}/face`)); for (const [d, from] of [["draco", "draco/gltf"], ["basis", "basis"]]) cpSync(here(`node_modules/three/examples/jsm/libs/${from}`), here(`${to}/decoders/${d}`), { recursive: true, filter: (f) => !f.endsWith(".md") }); };
+function helpers(out: string, faces: boolean, models: boolean): Plugin {
+  const copy = (to: string) => { if (faces) copyFaceFinder(here(`${to}/face`)); for (const [d, from] of models ? [["draco", "draco/gltf"], ["basis", "basis"]] : []) cpSync(here(`node_modules/three/examples/jsm/libs/${from}`), here(`${to}/decoders/${d}`), { recursive: true, filter: (f) => !f.endsWith(".md") }); };
   return { name: "helpers", closeBundle() { for (const x of ["dev", "face", "decoders"]) rmSync(here(`${out}/${x}`), { recursive: true, force: true }); copy(out); }, configureServer() { copy("public"); } };
 }
 
-/** `vite build` makes everything, `vite build --mode runner` only what a kiosk needs. */
+/** `vite build` makes the Studio, `--mode runner` only what a kiosk needs, `--mode animator` the pages of the Animator. */
 export default defineConfig(({ mode }) => {
-  const runner = mode === "runner", out = runner ? "dist-runner" : "dist", pages = runner ? ["stage", "setup"] : ["studio", "stage", "setup"];
+  const runner = mode === "runner", animator = mode === "animator", out = runner ? "dist-runner" : animator ? "dist-animator" : "dist", pages = runner ? ["stage", "setup"] : animator ? ["animator"] : ["studio", "stage", "setup"];
   return {
-    plugins: [preact(), helpers(out, !runner)],
+    plugins: [preact(), helpers(out, !runner, !animator)],
     base: "/",
     resolve: { dedupe: ["three"] }, // two copies of three.js in one page break textures
     build: {

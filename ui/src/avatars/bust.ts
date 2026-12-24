@@ -2,6 +2,7 @@
 import { Euler, Object3D, Quaternion, type Mesh, type Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VISEMES, type State } from "../common/protocol";
+import { AT } from "./signals";
 import { between, Blink, clamp, drift, ease, type Avatar, type Frame } from "./types";
 
 /** Noted in the file when the model was added: height of the eyes, size of the face, extent of the model. */
@@ -10,10 +11,10 @@ export interface BustFacts { eye: number; face: number; top: number; bottom: num
 export class Bust implements Avatar {
   readonly root: Object3D;
   readonly frames: Record<"head" | "upper" | "mid" | "full", Frame>;
-  readonly flat = false;
+  readonly flat = false; readonly limbs = false;
   private shapes = new Map<string, [number[], number][]>(); private neck: Object3D | null = null; private head: Object3D | null = null; private rest = new Map<Object3D, Quaternion>();
   private t = Math.random() * 40; private blink = new Blink(); private now: State = "idle"; private smile = 0.12; private smileTo = 0.12; private smileFor = 0; private brow = 0; private nod = 0; private shake = 0;
-  private dart = { x: 0, y: 0, in: 0.5 };
+  private dart = { x: 0, y: 0, in: 0.5 }; private shut = 0; private eyes = { x: 0, y: 0 };
   private yaw = 0; private pitch = 0; private roll = 0; private wander = { x: 0, y: 0, in: 1 }; private gaze: Vector3 | null = null; private beat = 0; private e = new Euler(); private q = new Quaternion();
 
   private constructor(scene: Object3D, private f: BustFacts, private energy: number) {
@@ -41,7 +42,7 @@ export class Bust implements Avatar {
     VISEMES.forEach((v, i) => { if (v !== "sil") this.set(`viseme_${v}`, lips ? lips[i] : 0); });
     if (this.smileFor > 0 && (this.smileFor -= dt) <= 0) this.smileTo = 0.12;
     this.smile = ease(this.smile, this.smileTo, dt, 0.3); this.brow = ease(this.brow, (this.now === "thinking" ? 0.6 : this.now === "hearing" ? 0.35 : 0.08) + loud * 0.4, dt, 0.18);
-    const s = Math.max(0, this.smile) * (lips ? 0.45 : 1), sad = Math.max(0, -this.smile), shut = this.blink.update(dt);
+    const s = Math.max(0, this.smile) * (lips ? 0.45 : 1), sad = Math.max(0, -this.smile), shut = (this.shut = this.blink.update(dt));
     for (const e of ["Left", "Right"]) { this.set(`mouthSmile${e}`, s); this.set(`cheekSquint${e}`, s * 0.7); this.set(`mouthFrown${e}`, sad * 0.7); this.set(`eyeBlink${e}`, shut); }
     this.set("browInnerUp", clamp(this.brow));
 
@@ -54,6 +55,7 @@ export class Bust implements Avatar {
     this.roll = ease(this.roll, drift(t, 3) * 0.035 * k + (this.now === "listening" || this.now === "hearing" ? 0.045 : 0), dt, 0.4);
     if ((this.dart.in -= dt) <= 0) this.dart = { x: between(-0.06, 0.06), y: between(-0.04, 0.04), in: between(0.4, 1.9) };
     const x = clamp((wantYaw - this.yaw) * 1.6 + this.dart.x, -1, 1), y = clamp((this.pitch - wantPitch) * 1.6 + this.dart.y, -1, 1); // the eyes go first, the head follows
+    this.eyes = { x, y };
     this.set("eyeLookOutLeft", Math.max(0, x)); this.set("eyeLookInRight", Math.max(0, x)); this.set("eyeLookInLeft", Math.max(0, -x)); this.set("eyeLookOutRight", Math.max(0, -x));
     for (const e of ["Left", "Right"]) { this.set(`eyeLookUp${e}`, Math.max(0, y)); this.set(`eyeLookDown${e}`, Math.max(0, -y)); }
     for (const [b, part] of [[this.neck, 0.4], [this.head, 0.6]] as const) if (b) b.quaternion.copy(this.rest.get(b)!).multiply(this.q.setFromEuler(this.e.set(this.pitch * part, this.yaw * part, this.roll * part, "YXZ")));
@@ -66,5 +68,9 @@ export class Bust implements Avatar {
   }
   state(s: State): void { this.now = s; if (s === "hearing") this.nod = 0.5; }
   look(at: Vector3 | null): void { this.gaze = at; }
+  signals(out: Float32Array): void {
+    const deg = 180 / Math.PI; out[AT.turn] = this.yaw * deg; out[AT.nod] = -this.pitch * deg; out[AT.tilt] = -this.roll * deg; out[AT.eyeX] = this.eyes.x * 24; out[AT.eyeY] = this.eyes.y * 16; out[AT.lidL] = out[AT.lidR] = this.shut;
+    out[AT.smile] = clamp((this.smile - 0.12) / 0.8, -1, 1); out[AT.browL] = out[AT.browR] = clamp(this.brow - 0.08); out[AT.breath] = 0.5 + 0.5 * Math.sin(this.t * 1.6);
+  }
   dispose(): void { this.root.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); for (const x of [m.material].flat()) { for (const v of Object.values(x)) if ((v as { isTexture?: boolean } | null)?.isTexture) (v as { dispose(): void }).dispose(); x.dispose(); } } }); this.root.removeFromParent(); }
 }

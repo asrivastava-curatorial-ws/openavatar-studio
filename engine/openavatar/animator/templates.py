@@ -106,7 +106,7 @@ READY: dict[str, tuple[str, str, Callable[[], dict]]] = {
 
 
 def listing() -> list[dict]:
-    return [{"id": k, "title": t, "about": a} for k, (t, a, _) in READY.items()]
+    return [{"id": k, "name": t, "about": a} for k, (t, a, _) in READY.items()]
 
 
 def make(tid: str) -> dict:

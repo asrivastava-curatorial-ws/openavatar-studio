@@ -3,7 +3,8 @@ import type { Cue, Sound, SpeechHead } from "../common/protocol";
 import { clamp } from "../avatars/types";
 import { locate } from "./mic";
 
-interface Piece { head: SpeechHead; at: number; end: number; src: AudioBufferSourceNode; started: boolean; cue: number }
+interface Piece { head: SpeechHead; at: number; end: number; src: AudioBufferSourceNode; started: boolean; cue: number; loud: Uint8Array }
+const SLICE = 0.02; // seconds for which the loudness is kept
 
 export class Speaker {
   readonly ctx: AudioContext;
@@ -13,8 +14,9 @@ export class Speaker {
   private loud = 0;
   private ending = ""; // the last words handed over, which decide how long the pause after them is
   volume = 1;
+  lead = 0; // seconds by which speech starts later, so that a physical figure can move in time
   onCue: (c: Cue) => void = () => {};
-  onStart: (h: SpeechHead) => void = () => {};
+  onStart: (h: SpeechHead, at: number) => void = () => {}; // `at`: when it is heard, by the clock of the page
   onEnd: (h: SpeechHead) => void = () => {};
 
   constructor() {
@@ -53,15 +55,15 @@ export class Speaker {
     const pause = !last || head.joined ? 0 : /[.!?।…]["')\]]*\s*$/.test(this.ending) ? 0.16 : 0.03;
     if (head.text) this.ending = head.text;
     const soon = this.ctx.currentTime + 0.015, grid = this.ctx.sampleRate;
-    const at = Math.round((last && last.end + pause > soon ? last.end + pause : soon) * grid) / grid;
-    const p: Piece = { head, at, end: at + buf.duration, src, started: false, cue: 0 };
+    const at = Math.round((last && last.end + pause > soon ? last.end + pause : soon + this.lead) * grid) / grid;
+    const p: Piece = { head, at, end: at + buf.duration, src, started: false, cue: 0, loud: this.lead ? envelope(pcm, head.rate) : new Uint8Array(0) };
     src.onended = () => { this.begin(p); this.pieces = this.pieces.filter((q) => q !== p); this.onEnd(head); };
     if (!last) { this.gain.gain.cancelScheduledValues(0); this.gain.gain.value = this.volume; }
     src.start(at);
     this.pieces.push(p);
     setTimeout(() => this.begin(p), Math.max(0, (at - this.ctx.currentTime) * 1000)); // also when the window is hidden
   }
-  private begin(p: Piece): void { if (!p.started && this.pieces.includes(p)) { p.started = true; this.onStart(p.head); } }
+  private begin(p: Piece): void { if (!p.started && this.pieces.includes(p)) { p.started = true; this.onStart(p.head, Math.round(this.heardAt(p) * 1000) / 1000); } }
 
   duck(on: boolean): void { this.gain.gain.setTargetAtTime(on ? this.volume * 0.22 : this.volume, this.ctx.currentTime, on ? 0.04 : 0.12); }
 
@@ -71,6 +73,15 @@ export class Speaker {
     for (const p of this.pieces) { p.src.onended = null; try { p.src.stop(t + fade / 1000 + 0.01); } catch { /* not started yet */ } }
     this.pieces = [];
     setTimeout(() => { if (!this.pieces.length) { g.cancelScheduledValues(0); g.value = this.volume; } }, fade + 40);
+  }
+
+  /** When something that is heard at a moment of the sound's clock is heard by the clock of the page, in seconds. */
+  heardAt(p: { at: number }): number { return performance.now() / 1000 + p.at - this.ctx.currentTime + (this.ctx.outputLatency || this.ctx.baseLatency || 0); }
+  /** Mouth weights and loudness for what will be heard in `s` seconds. Changes nothing, so it can be asked at any time. */
+  ahead(s: number, out: Float32Array): { lips: Float32Array | null; loud: number } {
+    const t = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0) + s, p = this.pieces.find((q) => t >= q.at - 0.08 && t < q.end);
+    if (!p) return { lips: null, loud: 0 };
+    return { lips: lipsAt(p.head.lips, (t - p.at) * 1000, out), loud: (p.loud[Math.max(0, Math.floor((t - p.at) / SLICE))] ?? 0) / 255 };
   }
 
   /** Mouth weights and loudness for what the visitor hears right now. */
@@ -86,6 +97,13 @@ export class Speaker {
     this.loud = clamp(Math.sqrt(e / this.wave.length) * 5.5);
     return { lips: lipsAt(p.head.lips, ms, this.weights), loud: this.loud };
   }
+}
+
+/** How loud a piece of speech is, slice by slice, on the same scale as `now()`. */
+export function envelope(pcm: Int16Array, rate: number): Uint8Array {
+  const n = Math.max(1, Math.round(rate * SLICE)), out = new Uint8Array(Math.ceil(pcm.length / n));
+  for (let i = 0; i < out.length; i++) { let e = 0, k = 0; for (let j = i * n; j < Math.min(pcm.length, (i + 1) * n); j++, k++) e += (pcm[j] / 32768) ** 2; out[i] = Math.round(clamp(Math.sqrt(e / Math.max(1, k)) * 5.5) * 255); }
+  return out;
 }
 
 /** Overlapping mouth shapes: each one grows shortly before its sound and fades into the next, as real lips do. */
