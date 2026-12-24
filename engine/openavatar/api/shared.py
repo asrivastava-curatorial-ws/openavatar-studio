@@ -47,7 +47,7 @@ def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
     async def overview() -> dict[str, Any]:
         return {"version": core.version, "hardware": hardware.profile(), "threads": hardware.threads(), **core.readiness(), "uptime": round(time.time() - core.started),
                 "displays": [{"stage": s.stage.get("id"), "state": s.state, "lang": s.lang, "awake": s.awake} for s in core.sessions.values()],
-                "storage": storage_info(), "programs": {p.name: {"state": p.state, "detail": p.detail} for p in (core.ollama, core.zonos)},
+                "figures": [k for k, v in core.figures.followers.items() if v] if core.figures else [], "storage": storage_info(), "programs": {p.name: {"state": p.state, "detail": p.detail} for p in (core.ollama, core.zonos)},
                 "existing_ollama": core._existing_ollama, "ollama_mode": core.settings["ollama"]["mode"], "ollama_installed": bool(core.ollama_binary()),
                 "counts": {t: core.db.one(f"SELECT count(*) n FROM {t}")["n"] for t in ("avatars", "documents", "turns", "voices")},
                 "services": {c: s["name"] for c, s in SERVICES.items()}, "languages_all": {c: x.native for c, x in languages.LANGUAGES.items()}}

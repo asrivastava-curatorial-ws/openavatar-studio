@@ -1,7 +1,7 @@
 {
  "name": "openavatar-studio",
  "productName": "OpenAvatar Studio",
- "version": "1.1.0",
+ "version": "1.2.0",
  "description": "Talking avatars for museums and science centres: they listen, answer from your documents and speak English, Hindi, Kannada and Assamese",
  "homepage": "https://github.com/asrivastava-curatorial-ws/openavatar-studio",
  "author": {
@@ -14,9 +14,11 @@
  "scripts": {
   "start": "electron .",
   "runner": "electron runner.js",
+  "animator": "electron animator.js",
   "dist": "electron-builder --linux deb AppImage --publish never",
   "dist:runner": "electron-builder --config runner.build.js --linux deb AppImage --publish never",
-  "dist:win": "electron-builder --win nsis --publish never && electron-builder --config runner.build.js --win nsis --publish never"
+  "dist:animator": "electron-builder --config animator.build.js --linux deb AppImage --publish never",
+  "dist:win": "electron-builder --win nsis --publish never && electron-builder --config runner.build.js --win nsis --publish never && electron-builder --config animator.build.js --win nsis --publish never"
  },
  "devDependencies": {
   "electron": "45.8.2",

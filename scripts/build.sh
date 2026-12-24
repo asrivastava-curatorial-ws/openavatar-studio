@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds OpenAvatar Studio and OpenAvatar Runner on Linux: interface, bundled engine, then .deb and AppImage in release/.
+# Builds OpenAvatar Studio, Runner and Animator on Linux: interface, bundled engine, then .deb and AppImage in release/.
 #   scripts/build.sh            everything
-#   scripts/build.sh ui|engine|packs|app|runner   one step (app: the Studio)
+#   scripts/build.sh ui|engine|packs|app|runner|animator   one step (app: the Studio)
 # Needs: bash, Node 22+, uv (https://docs.astral.sh/uv/). The packs folder must hold the Kannada voice; see docs/BUILDING.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,6 +22,7 @@ if [[ $STEP == all || $STEP == engine ]]; then
   P=$B/engine/python
   rm -f "$P"/lib/python$PYV/EXTERNALLY-MANAGED
   cp docs/THIRD_PARTY.md engine/openavatar/data/THIRD_PARTY.md
+  rm -rf engine/openavatar/animator/firmware/OpenAvatarBoard && cp -r board/OpenAvatarBoard engine/openavatar/animator/firmware/  # the source, for the Arduino IDE
   uv pip install --quiet --python "$P/bin/python3" --no-cache --link-mode copy ./engine
   # leave out what a museum PC never needs
   L=$P/lib/python$PYV S=$P/lib/python$PYV/site-packages
@@ -32,7 +33,7 @@ if [[ $STEP == all || $STEP == engine ]]; then
   find "$P" \( -name '*.so' -o -name '*.so.*' \) -type f -exec strip --strip-unneeded {} + 2>/dev/null || true
   "$P/bin/python3" -m compileall -q -j 0 --invalidation-mode unchecked-hash "$L" || true
   "$P/bin/python3" -I - <<'PY'
-import numpy as np, onnxruntime, openavatar.server, sherpa_onnx, pypdfium2, cryptography, PIL
+import numpy as np, onnxruntime, openavatar.server, sherpa_onnx, pypdfium2, cryptography, PIL, serial
 from pathlib import Path
 s = onnxruntime.InferenceSession(str(Path(openavatar.__file__).parent / "data" / "silero_vad.onnx"), providers=["CPUExecutionProvider"])
 assert s.get_inputs(), "the speech detector does not load"
@@ -50,11 +51,12 @@ if [[ $STEP == all || $STEP == packs ]]; then
   if [[ -x bin/zonos3-server ]]; then cp bin/zonos3-server "$B/bin/"; else echo "WARNING: without the ZONOS3 cloning server (bin/zonos3-server)"; fi
 fi
 
-if [[ $STEP == all || $STEP == app || $STEP == runner ]]; then
+if [[ $STEP == all || $STEP == app || $STEP == runner || $STEP == animator ]]; then
   say "Installers"
   (cd desktop && npm ci --no-audit --no-fund)
-  [[ $STEP == runner ]] || (cd desktop && npm run dist)
-  [[ $STEP == app ]] || (cd desktop && npm run dist:runner)
+  [[ $STEP != all && $STEP != app ]] || (cd desktop && npm run dist)
+  [[ $STEP != all && $STEP != runner ]] || (cd desktop && npm run dist:runner)
+  [[ $STEP != all && $STEP != animator ]] || (cd desktop && npm run dist:animator)
   (cd release && rm -rf builder-* latest*.yml *.blockmap && sha256sum *.deb *.AppImage 2>/dev/null | tee SHA256SUMS)
 fi
 say "Done"; ls -lh release 2>/dev/null || true

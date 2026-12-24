@@ -13,4 +13,5 @@ packs/voice-*-indictts/*.onnx
 .DS_Store
 desktop/build/
 engine/openavatar/data/THIRD_PARTY.md
+engine/openavatar/animator/firmware/OpenAvatarBoard/
 dist-animator/

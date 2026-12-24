@@ -84,11 +84,11 @@ async function askAbout(e, { title, config, folder }) {
 }
 
 // ------------------------------------------------------------------ pages
-/** Pages get a microphone and nothing else, and only if `ours` says that they are ours. */
-function permit(ours) {
+/** Pages get a microphone and nothing else, and only if `ours` says that they are ours. A camera only those of the Animator, `sees`. */
+function permit(ours, sees = () => false) {
   const s = session.defaultSession, may = new Set(["media", "fullscreen", "clipboard-sanitized-write", "clipboard-read", "pointerLock"]);
   s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); // it would fetch dictionaries from the internet
-  s.setPermissionRequestHandler((wc, what, ok, d) => ok(may.has(what) && ours(d.requestingUrl || wc.getURL()) && (what !== "media" || !(d.mediaTypes || []).includes("video"))));
+  s.setPermissionRequestHandler((wc, what, ok, d) => ok(may.has(what) && ours(d.requestingUrl || wc.getURL()) && (what !== "media" || !(d.mediaTypes || []).includes("video") || sees(d.requestingUrl || wc.getURL()))));
   s.setPermissionCheckHandler((_wc, what, from) => (may.has(what) || what === "speaker-selection") && ours(from));
 }
 /** A display that has crashed or frozen, or could not be loaded, comes back by itself. */

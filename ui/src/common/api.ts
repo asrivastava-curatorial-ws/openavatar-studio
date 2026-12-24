@@ -46,7 +46,7 @@ export interface Status {
   version: string; hardware: { cpu: string; cores: number; ram_gb: number; ram_free_gb: number; gpu_gb: number; gpus: { name: string; vram_gb: number; used_gb: number }[] };
   languages: Record<string, { name: string; native: string; hear: string | null; speak: string[]; clone: string | null }>;
   answering: { ready: boolean; model: string; local: boolean; kind: string }; meaning: string; semantic: boolean; busy: string; problems: Record<string, { message: string; at: number }>;
-  displays: { stage: string; state: string; lang: string }[]; storage: Storage; programs: Record<string, { state: string; detail: string }>;
+  displays: { stage: string; state: string; lang: string }[]; figures: string[]; storage: Storage; programs: Record<string, { state: string; detail: string }>;
   existing_ollama: { running: boolean; models: string[] }; ollama_mode: string; ollama_installed: boolean; counts: Record<string, number>; services: Record<string, string>; languages_all: Record<string, string>;
 }
 export interface Storage { projects: string; models: string; projects_free_gb: number; models_free_gb: number; chosen: boolean; job: Job | null; projects_bytes?: number; models_bytes?: number; suggestions?: { folder: string; free_gb: number }[] }

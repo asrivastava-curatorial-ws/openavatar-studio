@@ -296,7 +296,7 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
     @r.get("/boards/sketch")
     async def sketch():
         """The source of the board program, for the Arduino IDE."""
-        folder = next((p for p in (Path(__file__).parent / "firmware" / "OpenAvatarBoard", paths.PACKAGE.parent.parent / "board" / "OpenAvatarBoard") if p.is_dir()), None)
+        folder = next((p for p in (paths.PACKAGE.parent.parent / "board" / "OpenAvatarBoard", Path(__file__).parent / "firmware" / "OpenAvatarBoard") if p.is_dir()), None)
         if folder is None:
             raise HTTPException(404, "The source is not part of this installation.")
         out = io.BytesIO()
