@@ -56,7 +56,7 @@ def python_parts() -> list[tuple]:
     out = []
     for d in sorted(SITE.glob("*.dist-info"), key=lambda p: p.name.lower()) if SITE else []:
         m = (d / "METADATA").read_text("utf-8", "replace").split("\n\n")[0]
-        get = lambda k, m=m: re.findall(rf"^{k}: (.*)$", m, re.M)  # noqa: E731
+        get = lambda k, m=m: re.findall(rf"^{k}: (.*)$", m, re.MULTILINE)
         name = get("Name")[0]
         if name == "openavatar-engine":
             continue

@@ -73,6 +73,8 @@ class Driver:
 KNOWN: dict[tuple[int, int | None], tuple[str, str]] = {
     (0x2341, 0x0043): ("arduino", "Arduino Uno"), (0x2341, 0x0001): ("arduino", "Arduino Uno"), (0x2341, 0x0243): ("arduino", "Arduino Uno"), (0x2A03, 0x0043): ("arduino", "Arduino Uno"),
     (0x2341, 0x0042): ("mega", "Arduino Mega"), (0x2341, 0x0010): ("mega", "Arduino Mega"), (0x2341, 0x0242): ("mega", "Arduino Mega"), (0x2A03, 0x0042): ("mega", "Arduino Mega"),
+    **{k: ("", f"{name}: not suited, use an Uno (R3), Nano, Mega or Pico") for name, all_ in {"Arduino Leonardo": ((0x2341, 0x8036), (0x2341, 0x0036), (0x2A03, 0x8036)), "Arduino Micro": ((0x2341, 0x8037), (0x2341, 0x0037)),
+                                                                                         "Arduino Uno R4": ((0x2341, 0x0069), (0x2341, 0x1002), (0x2341, 0x006D))}.items() for k in all_},
     (0x1FFB, 0x0089): ("maestro", "Pololu Maestro 6"), (0x1FFB, 0x008A): ("maestro", "Pololu Maestro 12"), (0x1FFB, 0x008B): ("maestro", "Pololu Maestro 18"), (0x1FFB, 0x008C): ("maestro", "Pololu Maestro 24"),
     (0x2E8A, None): ("pico", "Raspberry Pi Pico"), (0x303A, None): ("esp32", "ESP32"), (0x0403, 0x6014): ("dynamixel", "ROBOTIS U2D2 or similar"), (0x1A86, 0x55D3): ("feetech", "Servo bus adapter (CH343)"),
     (0x10C4, 0xEA60): ("esp32", "Board with CP210x: ESP32 or servo bus adapter"), (0x1A86, 0x7523): ("arduino", "Board with CH340: Arduino Nano, Uno or ESP32"), (0x0403, 0x6001): ("arduino", "Board with FTDI: Arduino Nano or DMX adapter"),

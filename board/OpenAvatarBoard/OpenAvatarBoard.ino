@@ -36,7 +36,7 @@
 #define VERSION_MINOR 0
 
 // ------------------------------------------------------------------ boards
-#if defined(__AVR__)
+#if defined(__AVR__) && !defined(__AVR_ATmega32U4__)  // a Leonardo or Micro has its I2C on the pins 2 and 3, which are taken here
   #include <EEPROM.h>
   #include <Servo.h>
   #define ESTOP_PIN 2

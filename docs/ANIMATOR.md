@@ -50,7 +50,7 @@ What decides whether a figure works:
 
 A ready figure knows which motor does what. How far each one may turn depends on your mechanism, so every motor is set up once, with the real figure in view. A tablet in your hand is best for that, see below.
 
-Under **Motors** choose one and press **Move by hand**. Only this motor is on, and it moves slowly.
+Under **Motors** choose one and press **Move by hand**. A figure at work stops for that. Only this motor is on, and it moves slowly.
 
 1. Move it until the mouth is closed, and press **Set here** beside *0 %, the mouth is closed*. Do the same for *100 %, the mouth is wide open*. For head and arms the points are angles.
 2. **Never beyond** are its ends. Set them just before anything touches. They are kept whatever the avatar does, by the Animator and once more by the board itself.
@@ -101,7 +101,7 @@ With a webcam beside the figure, it looks at the people in front of it, and wake
 
 | Board | Motors | Notes |
 |---|---|---|
-| Arduino Uno, Nano | 9 on its pins D3 to D11, up to 40 with servo boards | program installed by the Animator |
+| Arduino Uno (R3), Nano | 9 on its pins D3 to D11, up to 40 with servo boards | program installed by the Animator |
 | Arduino Mega 2560 | 32 on its pins, up to 64 with servo boards | program installed by the Animator |
 | Raspberry Pi Pico | 16 on GP6 to GP21, up to 64 with servo boards | hold BOOTSEL while you plug it in, then install |
 | ESP32 | 9 on its pins, up to 64 with servo boards | open the program in the Arduino IDE: Boards, Install, Save the program |
@@ -109,6 +109,8 @@ With a webcam beside the figure, it looks at the people in front of it, and wake
 | Feetech STS and SMS, Dynamixel X | up to 252 on one data line | report position, load and temperature; the Animator gives them their numbers |
 | DMX with Enttec USB Pro, Art-Net | one or two channels for each motor | for lighting controllers and DMX servo cards |
 | Your own controller | any | OSC over the network, a number from 0 to 1 for each motor |
+
+Not suited are the Arduino Leonardo, the Micro and the Uno R4: their pins or their processor are different.
 
 **Servo boards PCA9685:** sockets are written as board and number, for example 2.13. The first board has the address 0x40; close the solder bridge A0 on the second one for 0x41. Their data cable goes to A4 and A5 (Mega: D20 and D21, Pico: GP4 and GP5, ESP32: IO21 and IO22).
 

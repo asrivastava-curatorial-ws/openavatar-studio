@@ -16,6 +16,7 @@
 In the Studio and the Runner:
 
 - Displays show when a figure follows them
+- Setting or removing the PIN signs out all other devices at once, but no longer the PC on which it is done
 
 ## 1.1.0 (December 2026)
 

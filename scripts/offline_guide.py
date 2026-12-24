@@ -92,7 +92,7 @@ def size(n: int) -> str:
 rows = ["| Item | Name on the command line | Size | For a 16 GB card |", "|---|---|---|---|"]
 rows += [f"| {i.title} | `{i.id}` | {size(i.bytes)} | {'yes' if i.id in FOR_16_GB else ''} |" for i in ITEMS]
 files = [(i, i.parts[0]) for i in ITEMS if len(i.parts) == 1]
-name = lambda p: p.url.rsplit("/", 1)[-1]  # noqa: E731
+name = lambda p: p.url.rsplit("/", 1)[-1]
 (Path(__file__).resolve().parent.parent / "docs/OFFLINE.md").write_text(TEXT.format(
     table="\n".join(rows), wget="\n".join(f"wget -c {p.url}" for _, p in files), sums="\n".join(f"{p.sha256}  {name(p)}" for _, p in files),
     first=files[0][0].id, first_file=name(files[0][1])), "utf-8")
