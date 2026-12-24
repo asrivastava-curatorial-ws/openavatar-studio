@@ -61,6 +61,8 @@ Tests of the board program run it in an imitated Arduino Uno. They are left out 
 sudo apt install libsimavr-dev simavr libelf-dev
 gcc -O2 -o uno_sim tools/board/uno_sim.c -I/usr/include/simavr -lsimavr -lelf -lutil
 export OPENAVATAR_UNO=$PWD/uno_sim
+wget https://raw.githubusercontent.com/arduino/ArduinoCore-avr/1.8.6/bootloaders/optiboot/optiboot_atmega328.hex   # the start program of a real Uno, for the test of the installer
+export OPENAVATAR_OPTIBOOT=$PWD/optiboot_atmega328.hex
 ```
 
 ## The board program

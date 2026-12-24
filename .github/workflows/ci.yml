@@ -27,7 +27,12 @@ jobs:
         with: { name: ui, path: ui/dist }
       - uses: astral-sh/setup-uv@v7
         with: { python-version: "${{ matrix.python }}" }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr simavr libsimavr-dev libelf-dev
+      - name: An imitated Arduino for the board program
+        run: |
+          gcc -O2 -o /tmp/uno_sim tools/board/uno_sim.c -I/usr/include/simavr -lsimavr -lelf -lutil
+          curl -fsSL -o /tmp/optiboot.hex https://raw.githubusercontent.com/arduino/ArduinoCore-avr/1.8.6/bootloaders/optiboot/optiboot_atmega328.hex
+          echo "OPENAVATAR_UNO=/tmp/uno_sim" >> "$GITHUB_ENV"; echo "OPENAVATAR_OPTIBOOT=/tmp/optiboot.hex" >> "$GITHUB_ENV"
       - run: |
           uv venv && uv pip install -e '.[dev]'
           uv run ruff check .

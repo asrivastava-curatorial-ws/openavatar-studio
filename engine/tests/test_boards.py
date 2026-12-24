@@ -320,7 +320,8 @@ def test_artnet_and_osc():
 
 
 # ---------------------------------------------------------------- our own board program, running in an imitated Arduino Uno
-SIM = Path(os.environ.get("OPENAVATAR_UNO", "/home/claude/board/uno_sim"))
+SIM = Path(os.environ.get("OPENAVATAR_UNO") or "uno_sim")  # see docs/BUILDING.md
+BOOT = Path(os.environ.get("OPENAVATAR_OPTIBOOT") or "optiboot_atmega328.hex")
 
 
 class Uno:
@@ -481,10 +482,9 @@ def test_servo_board_that_loses_its_supply_comes_back(uno):
 def test_installing_the_program(tmp_path):
     from openavatar.animator import firmware
 
-    boot = Path("/home/claude/board/ArduinoCore-avr-1.8.6/bootloaders/optiboot/optiboot_atmega328.hex")
-    if not SIM.is_file() or not boot.is_file():
+    if not SIM.is_file() or not BOOT.is_file():
         pytest.skip("needs the imitated Arduino and its start program")
-    u = Uno(tmp_path / "ttyNEW", boot=str(boot))
+    u = Uno(tmp_path / "ttyNEW", boot=str(BOOT))
     try:
         steps = []
         assert firmware.install(u.link, "arduino", lambda f, t: steps.append(f), reset=lambda: u.ask("reset")) == "arduino"
