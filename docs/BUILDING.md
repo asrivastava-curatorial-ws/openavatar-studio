@@ -43,6 +43,7 @@ npm ci
 export OPENAVATAR_PYTHON=$PWD/../engine/.venv/bin/python
 npm start             # the Studio
 npm run runner        # the Runner; add -- hall.oav to open a project
+npm run animator      # the Animator
 ```
 
 ## Test
@@ -54,12 +55,37 @@ cd ../ui && npm run check && npm run build
 
 The tests need no models, no microphone and no graphics card. They cover the conversation, storage and moving of folders, downloads, documents, permissions and the live connection.
 
+Tests of the board program run it in an imitated Arduino Uno. They are left out if that is not there:
+
+```bash
+sudo apt install libsimavr-dev simavr libelf-dev
+gcc -O2 -o uno_sim tools/board/uno_sim.c -I/usr/include/simavr -lsimavr -lelf -lutil
+export OPENAVATAR_UNO=$PWD/uno_sim
+```
+
+## The board program
+
+`board/OpenAvatarBoard` is an ordinary Arduino sketch. After a change, compile it for each board, put the results where the Animator looks for them, and run the tests:
+
+```bash
+arduino-cli compile -b arduino:avr:uno --output-dir out/uno board/OpenAvatarBoard
+arduino-cli compile -b arduino:avr:mega --output-dir out/mega board/OpenAvatarBoard
+arduino-cli compile -b rp2040:rp2040:rpipico --output-dir out/pico board/OpenAvatarBoard
+F=engine/openavatar/animator/firmware
+cp out/uno/OpenAvatarBoard.ino.hex $F/uno-nano.hex
+cp out/mega/OpenAvatarBoard.ino.hex $F/mega2560.hex
+cp out/pico/OpenAvatarBoard.ino.uf2 $F/pico.uf2
+```
+
+If the orders between PC and board change, raise `VERSION_MINOR` in the sketch and `PROGRAM` in `engine/openavatar/animator/boards/own.py`; the Animator then offers the update.
+
 ## Make the installers
 
 ```bash
 scripts/build.sh          # everything; results are in release/
 scripts/build.sh app      # only the Studio's installers, after a change in desktop/
 scripts/build.sh runner   # only the Runner's
+scripts/build.sh animator # only the Animator's
 ```
 
 The engine gets a Python of its own, so the result runs on any 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04). Build on an older system to support older ones.
@@ -67,15 +93,15 @@ The engine gets a Python of its own, so the result runs on any 64-bit Linux with
 ## Publish a release
 
 ```bash
-git tag v1.1.0
-git push origin main v1.1.0
+git tag v1.2.0
+git push origin main v1.2.0
 ```
 
 GitHub Actions then tests, builds and drafts the release (`.github/workflows/release.yml`). Check the draft and publish it. By hand:
 
 ```bash
 scripts/build.sh
-gh release create v1.1.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.1.0" --notes-file CHANGELOG.md
+gh release create v1.2.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.2.0" --notes-file CHANGELOG.md
 ```
 
 ## Make the large parts yourself

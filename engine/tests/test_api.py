@@ -5,6 +5,7 @@ import io
 import json
 import zipfile
 
+import httpx
 import numpy as np
 import pytest
 import websockets
@@ -53,8 +54,14 @@ async def test_sign_in_with_key_and_pin(web):
     await sign_in(web)
     assert (await web.get("/api/me")).json()["admin"] is True
     assert (await web.put("/api/pin", json={"pin": "123"})).status_code == 400
-    assert (await web.put("/api/pin", json={"pin": "museum-42"})).json() == {"has_pin": True}
-    assert (await web.get("/api/me")).json()["admin"] is False  # a new PIN ends old sessions
+    async with httpx.AsyncClient(base_url=web.base_url, cookies=dict(web.cookies)) as tablet:
+        assert (await tablet.get("/api/me")).json()["admin"] is True
+        assert (await web.put("/api/pin", json={"pin": "museum-42"})).json() == {"has_pin": True}
+        assert (await tablet.get("/api/me")).json()["admin"] is False  # a new PIN ends the sessions of all others
+        assert (await web.get("/api/me")).json()["admin"] is True  # but not of whoever set it
+        assert (await web.put("/api/pin", json={"pin": ""})).json() == {"has_pin": False}
+        assert (await web.get("/api/me")).json()["admin"] is True
+        await web.put("/api/pin", json={"pin": "museum-42"})
     for _ in range(5):
         assert (await web.post("/api/login", json={"pin": "nope"})).status_code == 401
     assert (await web.post("/api/login", json={"pin": "museum-42"})).status_code == 429

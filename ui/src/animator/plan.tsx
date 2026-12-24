@@ -95,7 +95,7 @@ function Expanded({ figure: f, servos, signals }: Data) {
   const x0 = (i: number) => 262 + i * wide, BW = 58, rails = (i: number): P => [x0(i) + BW + 40, x0(i) + BW + 60], end = cols.length - 1;
   const right: [string, string, string][] = [[c.five, RED, "VCC"], [c.sda, GREEN, "SDA"], [c.scl, BLUE, "SCL"], [c.ground, BLACK, "GND"]], py = (k: number) => cy + 34 + k * 26, bus = (k: number) => 602 + k * 12, bx = (k: number) => 212 + k * 9, tap = (i: number, k: number) => x0(i) + 8 + k * 14;
   const pad = (x: number, yy: number, name: string, dx: number, dy: number, anchor: "start" | "middle" | "end") => <g key={name + x + yy}><circle cx={x} cy={yy} r={4.6} fill="#ffd33d" stroke={BLACK} stroke-width={1.1} /><text x={x + dx} y={yy + dy} font-size={11} font-weight={700} text-anchor={anchor} style={{ fill: "#fff" }}>{name}</text></g>;
-  return <svg viewBox="0 0 1080 736" preserveAspectRatio="xMidYMid meet">
+  return <svg viewBox={`0 0 ${cols.length > 1 ? 1080 : 700} 736`} preserveAspectRatio="xMidYMid meet">
     <Computer x={84} y={8} /><Wire at={[[150, 80], [150, cy - 6]]} c={GREY} w={4} /><T x={161} y={105} s={9} c={GREY}>USB cable</T>
 
     {right.map(([, colour, name], k) => <g key={name}>

@@ -79,8 +79,8 @@ def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
         return await settings()
 
     @r.put("/pin")
-    async def pin(request: Request):
-        gate.set_pin(str((await body(request)).get("pin", "")))
+    async def pin(request: Request, response: Response):
+        gate.change_pin(str((await body(request)).get("pin", "")), request, response)
         return {"has_pin": gate.has_pin}
 
     @r.post("/answering/test")

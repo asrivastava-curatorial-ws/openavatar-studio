@@ -12,7 +12,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from .. import __version__
 from ..paths import PACKAGE, TITLES
 from .common import body
-from .security import COOKIE, SESSION_HOURS, Gate, good_host, same_origin
+from .security import COOKIE, Gate, good_host, same_origin
 
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' ws: wss: blob: data:; img-src 'self' blob: data:; "
        "media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
@@ -62,10 +62,6 @@ def create_app(core, gate: Gate, control) -> FastAPI:
         return JSONResponse({"detail": "Something went wrong. The log has the details."}, 500)
 
     # ------------------------------------------------------------ sign-in
-    def signed_in(r: Response, request: Request) -> Response:
-        r.set_cookie(COOKIE, gate.new_session(), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/")
-        return r
-
     @app.get("/api/health")
     async def health():
         return {"app": name, "version": __version__, "ok": True}
@@ -83,7 +79,9 @@ def create_app(core, gate: Gate, control) -> FastAPI:
     async def login(request: Request):
         d = await body(request)
         if gate.valid_key(d.get("key")) or (d.get("here") and gate.is_home(request)) or (d.get("pin") and gate.check_pin(str(d["pin"]), request.client.host if request.client else "?")):
-            return signed_in(JSONResponse({"admin": True}), request)
+            r = JSONResponse({"admin": True})
+            gate.welcome(r, request)
+            return r
         raise HTTPException(401, "That PIN is not right." if gate.has_pin else f"Open {name} on the PC it runs on, and set a PIN there first.")
 
     @app.post("/api/logout")

@@ -32,7 +32,8 @@ const TONE: Record<Mode, string> = { off: "", starting: "warn", on: "good", dozi
 export function useSaying(about: About): { mode: Mode; text: string; more: string } {
   const [mode, why, source, id] = usePart((m) => [m?.state ?? "off", m?.why ?? "", m?.source ?? "", m?.playing?.id ?? ""] as [Mode, string, string, string]);
   const show = id === "test" ? "Lips and sound" : about.shows.find((s) => s.id === id)?.name, who = about.follow.about?.avatar?.name;
-  return { mode, text: mode !== "on" ? SAYS[mode] : source === "show" ? `Plays “${show ?? "a show"}”` : source === "trial" ? "Tries movements" : source === "live" && about.follow.open && who ? `Does what ${who} does` : SAYS.on, more: why };
+  const text = mode !== "on" ? SAYS[mode] : source === "show" ? `Plays “${show ?? "a show"}”` : source === "trial" ? "Tries movements" : source === "live" && about.follow.open && who ? `Does what ${who} does` : SAYS.on;
+  return { mode, text, more: why === text ? "" : why };
 }
 
 function Animator() {
@@ -40,7 +41,7 @@ function Animator() {
   const reload = useCallback(async () => { try { setAbout(await api.get<About>("/api/animator")); } catch { /* tried again */ } }, []);
   useEffect(() => {
     live.start(); player.begin(desktop); void reload(); void (async () => { for (;;) { try { setWords(await api.get<Words>("/api/animator/words")); return; } catch { await new Promise((r) => setTimeout(r, 1000)); } } })();
-    let news = -1, t = 0; const off = live.each(() => { if (live.now && live.now.news !== news && !t) t = window.setTimeout(() => { t = 0; news = live.now?.news ?? -1; void reload(); }, 90); }), slow = setInterval(() => void reload(), 4000), no = live.on("no", (m) => note(String(m.why), true));
+    let news = -1, t = 0; const off = live.each(() => { if (live.now && live.now.news !== news && !t) t = window.setTimeout(() => { t = 0; news = live.now?.news ?? -1; void reload(); }, 90); }), slow = setInterval(() => void reload(), 4000), no = live.on("no", (m) => { hand.end(); note(String(m.why), true); });
     return () => { off(); no(); clearInterval(slow); clearTimeout(t); };
   }, []);
   const [figure, change, settled] = useFigure(about, reload, (e) => note(e, true));

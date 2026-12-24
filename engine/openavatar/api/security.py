@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import psutil
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 
 from ..paths import Paths, atomic_write
 
@@ -63,6 +63,16 @@ class Gate:
 
     def is_home(self, request: Request) -> bool:
         return self.at_home and not self.has_pin and request.client is not None and request.client.host in ("127.0.0.1", "::1")
+
+    def welcome(self, r: Response, request: Request) -> None:
+        r.set_cookie(COOKIE, self.new_session(), max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/")
+
+    def change_pin(self, pin: str, request: Request, r: Response) -> None:
+        """Everybody else has to sign in again, but not whoever changed it."""
+        here = self.valid_session(request.cookies.get(COOKIE))
+        self.set_pin(pin)
+        if here:
+            self.welcome(r, request)
 
     def set_pin(self, pin: str) -> None:
         if not pin:

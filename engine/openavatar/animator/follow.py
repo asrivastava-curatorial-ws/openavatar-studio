@@ -246,7 +246,8 @@ class Follow:
         elif kind == "final":
             self.talk.update(question=d["text"], answer="")
         elif kind == "say":
-            self.talk["answer"] = (self.talk["answer"] + " " + d["text"]).strip()[-600:]
+            if not d.get("filler"):  # "Let me think" is not part of the answer
+                self.talk["answer"] = (self.talk["answer"] + " " + d["text"]).strip()[-600:]
         elif kind == "reset":
             self.talk.update(question="", answer="")
         for tap in self.taps:

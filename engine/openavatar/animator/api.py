@@ -95,14 +95,22 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
         core.changed()
         return about()
 
-    @r.put("/pin")
-    async def pin(request: Request):
-        new = str((await body(request)).get("pin", ""))
-        gate.set_pin(new)
-        if not new and site["network"]:
-            site.change(network=False)
-            await control.network(False)
+    async def again() -> None:
+        """Every open page connects anew: a tablet that signed in with the old PIN is asked for the new one."""
+        await asyncio.sleep(0.2)  # the page that changed it gets its new session first
         core.changed()
+        for p in list(core.pages):
+            with contextlib.suppress(Exception):
+                await p.ws.close(1012)
+        await control.network(site["network"])
+
+    @r.put("/pin")
+    async def pin(request: Request, response: Response):
+        new = str((await body(request)).get("pin", ""))
+        gate.change_pin(new, request, response)
+        if not new:
+            site.change(network=False)
+        core.spawn(again(), "pin")
         return {"has_pin": gate.has_pin}
 
     @r.get("/animator/shell")
@@ -214,6 +222,7 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
         try:
             if what == "start":
                 drive.start()
+                core.unattended = site["begin"]
             elif what == "stop":
                 core.unattended = False
                 drive.stop()
@@ -559,6 +568,7 @@ class Page:
                     if (e := (d.get("free") or {}).get(m["id"])) and m["board"] in kinds:
                         lo, hi = figures.span(kinds[m["board"]])
                         free[m["id"]] = (max(lo, float(e[0])), min(hi, float(e[1])))
+                c.unattended = False  # whoever is at work on the figure must not be surprised by it
                 c.drive.hand({str(k): float(v) for k, v in goals.items()} if isinstance(goals, dict) else None, free)
             except BoardError as e:
                 await self.send({"type": "no", "why": str(e)})
@@ -605,10 +615,13 @@ def live(core: AnimatorCore, gate: Gate, lan) -> APIRouter:
     @r.websocket("/ws/animator")
     async def page(ws: WebSocket):
         host = ws.headers.get("host", "")
-        if not good_host(host, lan()) or not same_origin(ws.headers.get("origin"), host) or not gate.valid_session(ws.cookies.get(COOKIE)):
+        if not good_host(host, lan()) or not same_origin(ws.headers.get("origin"), host):
             await ws.close(4403)
             return
         await ws.accept()
+        if not gate.valid_session(ws.cookies.get(COOKIE)):
+            await ws.close(4403)  # after accepting, because a page is not told why it was refused
+            return
         p = Page(core, ws)
         core.pages.add(p)
         views = asyncio.create_task(p.views())

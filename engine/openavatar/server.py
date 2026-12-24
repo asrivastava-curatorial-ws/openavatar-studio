@@ -87,7 +87,7 @@ class Control:
             await asyncio.wait([t], timeout=5)
 
     def move(self, new: dict[str, Path], keep: bool) -> None:
-        self.moving = {"state": "working", "fraction": 0.0, "text": "Closing the displays", "error": ""}
+        self.moving = {"state": "working", "fraction": 0.0, "text": "Stopping the motors" if self.core.app == "animator" else "Closing the displays", "error": ""}
         self.core.spawn(self._move(new, keep), "move")
 
     async def _move(self, new: dict[str, Path], keep: bool) -> None:

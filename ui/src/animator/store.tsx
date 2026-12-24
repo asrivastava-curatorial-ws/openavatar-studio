@@ -40,7 +40,7 @@ class Live {
     const ws = (this.ws = new WebSocket(`${location.origin.replace("http", "ws")}/ws/animator`));
     ws.onopen = () => { this.ready = true; this.wait = 300; this.emit({ type: "opened" }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data) as Message; if (m.type === "view") { this.now = m as unknown as Moment; for (const f of this.ears) f(); } else this.emit(m); };
-    ws.onclose = (e) => { this.ready = false; this.now = null; for (const f of this.ears) f(); if (e.code === 4403) dispatchEvent(new Event("signed-out")); setTimeout(() => this.open(), (this.wait = Math.min(4000, this.wait * 1.6))); };
+    ws.onclose = (e) => { this.ready = false; this.now = null; for (const f of this.ears) f(); if (e.code === 4403) { this.ws = null; dispatchEvent(new Event("signed-out")); return; } setTimeout(() => this.open(), (this.wait = Math.min(4000, this.wait * 1.6))); };
   }
   private emit(m: Message): void { for (const f of this.hears.get(m.type) ?? []) f(m); }
   send(m: object): void { if (this.ready) this.ws!.send(JSON.stringify(m)); }
@@ -72,6 +72,11 @@ class Hand {
   private tell(): void { live.send({ type: "hand", goals: this.goals, free: this.free }); }
 }
 export const hand = new Hand();
+/** Before motors are moved by hand, a figure that is at work goes back to its rest. */
+export async function standstill(): Promise<void> {
+  const still = () => ["off", "hand", "dozing", "halted"].includes(live.now?.state ?? "off"); if (still()) return;
+  await api.post("/api/motors/stop"); for (let i = 0; i < 100 && !still(); i++) await new Promise((r) => setTimeout(r, 100));
+}
 
 // ---------------------------------------------------------------- for all pages
 export interface Store {

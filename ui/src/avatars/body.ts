@@ -20,7 +20,7 @@ export function presentAxes(o: Object3D): Axes { const q = o.getWorldQuaternion(
 
 const DEG = 180 / Math.PI, m4 = new Matrix4(), e = new Euler();
 export class Posture {
-  private last = { L: [0, 0, 0, 0], R: [0, 0, 0, 0] }; // forward, twist, forearm, elbow: kept where an angle has no meaning, for example the turn of a straight arm
+  private last = { L: [0, 0, 0, 0], R: [0, 0, 0, 0] }; // forward, twist, forearm, elbow: kept where an angle has no meaning
   constructor(private b: Bones) {}
 
   /** Left, up and ahead of a bone in the world. */
@@ -49,7 +49,7 @@ export class Posture {
     if (!straight) keep[0] = Math.atan2(u.z, -u.y); if (keep[0] < -1.6) keep[0] += 2 * Math.PI;
     const fwd = keep[0], back = new Quaternion().setFromEuler(new Euler(-fwd, 0, o, "XYZ")), unturn = back.clone().invert(), g = f.clone().applyQuaternion(unturn);
     const bend = Math.acos(clamp(-g.y, -1, 1)), sure = Math.sin(bend);
-    if (sure > 0.22) keep[1] = Math.atan2(-g.x, g.z);
+    if (sure > 0.22) keep[1] = Math.atan2(-g.x, g.z); else keep[1] += (0.17 - keep[1]) * 0.04; // the turn of a straight arm cannot be seen: it goes back to where an arm hangs at rest
     put("forward", fwd * DEG); put("out", o * DEG); put("twist", keep[1] * DEG); put("elbow", bend * DEG);
 
     const know = l.fingers.index?.[0], small = (l.fingers.little ?? l.fingers.ring)?.[0], mid = (l.fingers.middle ?? l.fingers.index)?.[0];

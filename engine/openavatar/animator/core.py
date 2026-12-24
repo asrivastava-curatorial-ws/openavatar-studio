@@ -217,7 +217,9 @@ class AnimatorCore:
             d = self.drive
             if self.playing and not self.playing.fresh(now):
                 await self.end_show()
-            # running unattended: the motors start by themselves, and again after a pulled cable; never after an emergency stop
+            if d.state == "halted":
+                self.unattended = False
+            # running unattended: the motors start by themselves, and again after a pulled cable; never after an emergency stop, nor while somebody sets up a motor
             if self.unattended and d.state == "off" and now - tried > 5 and any(x.connected and x.motors for x in d.links.values()):
                 tried = now
                 with contextlib.suppress(BoardError):

@@ -18,6 +18,8 @@ This file is made by `scripts/licenses.py`.
 | [MakeHuman and MPFB assets](http://www.makehumancommunity.org) | bodies, hair and clothes of the six built-in 3D characters | MakeHuman community | CC0-1.0 |
 | [Lachit, the Assamese spell checker](https://github.com/LibreOffice/dictionaries) | Assamese word list that corrects what was heard | Bhaxa Xahitya Xonmiloni, Axom; from the LibreOffice dictionaries | GPL-3.0 |
 | [Draco and Basis Universal decoders](https://github.com/mrdoob/three.js) | open compressed 3D models; they come with three.js | Google; Binomial LLC | Apache-2.0 |
+| [Arduino AVR core 1.8 and Servo library 1.2](https://github.com/arduino/ArduinoCore-avr) | in the ready board programs for Arduino Uno, Nano and Mega; the source of our part is in board/ | Arduino LLC and contributors | LGPL-2.1-or-later |
+| [Arduino-Pico 4.4 with the Pico SDK](https://github.com/earlephilhower/arduino-pico) | in the ready board program for the Raspberry Pi Pico | Earle F. Philhower, III and contributors; Raspberry Pi Ltd | LGPL-2.1-or-later; Pico SDK: BSD-3-Clause; TinyUSB: MIT |
 | [SCOWL word lists](http://wordlist.aspell.net) | ordinary English words, so that they are not mistaken for names | Kevin Atkinson | SCOWL licence, below |
 
 ### Interface
@@ -66,6 +68,7 @@ MediaPipe Face Mesh is changed in one respect: functions that its glue code buil
 | pydantic | 2.14.4 | MIT |
 | pydantic_core | 2.50.5 | MIT |
 | pypdfium2 | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses |
+| pyserial | 3.5 | BSD License |
 | python-multipart | 0.0.37 | Apache-2.0 |
 | segno | 1.6.6 | BSD License |
 | sherpa_onnx | 2.0.4 | Apache licensed, as found in the LICENSE file |

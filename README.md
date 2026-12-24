@@ -16,6 +16,7 @@ Talking avatars for museums and science centres. A visitor asks a question aloud
 - **Stays decent.** Unfit questions are stopped before they are answered. You choose the topics.
 - **Appears anywhere.** Screens and projectors, 3D screens, a hologram pane or pyramid, LED fans, tablets, and VR headsets.
 - **Goes to the gallery in one file.** The small **OpenAvatar Runner** plays it on the kiosk, with settings of its own and nothing to edit. New versions come on a USB stick or over the network.
+- **Gets a body.** With **OpenAvatar Animator** a physical figure with servo motors does what the avatar does: lips, eyes, head, arms and hands, in time with the voice.
 - **Learns from its gaps.** Questions it could not answer are listed. Write the answer once and it knows it from then on.
 - **Keeps your files where you want them.** One folder for models and one for projects, on any drive, movable at any time.
 
@@ -39,10 +40,10 @@ Listening, voices and lip movement use the processor. The graphics card is left 
 
 ## Install
 
-There are two apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, and the **Runner** for the PCs in the gallery. On your own PC:
+There are three apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, the **Runner** for the PCs in the gallery, and the **Animator** for physical figures. On your own PC:
 
 ```bash
-sudo apt install ./OpenAvatar-Studio-1.1.0-amd64.deb
+sudo apt install ./OpenAvatar-Studio-1.2.0-amd64.deb
 openavatar-studio
 ```
 
@@ -61,13 +62,24 @@ openavatar doctor --speed
 When the avatar is ready for visitors, open **Publish** in the Studio, save the project, and open that file on the kiosk:
 
 ```bash
-sudo apt install ./OpenAvatar-Runner-1.1.0-amd64.deb
+sudo apt install ./OpenAvatar-Runner-1.2.0-amd64.deb
 openavatar-runner "Entrance hall.oav"
 ```
 
 More in [docs/RUNNER.md](docs/RUNNER.md).
 
 ![The Runner's set-up](docs/images/runner.webp)
+
+For a figure with motors, install the Animator on the same PC as the Studio or the Runner:
+
+```bash
+sudo apt install ./OpenAvatar-Animator-1.2.0-amd64.deb
+openavatar-animator
+```
+
+[docs/ANIMATOR.md](docs/ANIMATOR.md) begins with a test on the table: one Arduino and up to eight small servos.
+
+![The Animator](docs/images/animator.webp)
 
 ## Guides
 
@@ -79,6 +91,7 @@ More in [docs/RUNNER.md](docs/RUNNER.md).
 | [Voices](docs/VOICES.md) | ready-made voices, cloning with permission, old recordings, pronunciation |
 | [Avatars](docs/AVATARS.md) | the kinds, your own 3D models, real people, the front desk, topics it declines |
 | [The Runner](docs/RUNNER.md) | projects on kiosks, new versions, 3D screens, adjusting on the spot |
+| [The Animator](docs/ANIMATOR.md) | figures with motors: a table test, wiring, setting up, shows, safety |
 | [Kiosk](docs/KIOSK.md) | running all day in a gallery, microphones, sensors and buttons |
 | [Hologram](docs/HOLOGRAM.md) | panes, pyramids with cutting sizes, LED fans |
 | [Headsets and tablets](docs/VR.md) | Quest 3 and other devices on the same network |
@@ -89,15 +102,16 @@ More in [docs/RUNNER.md](docs/RUNNER.md).
 
 ## What has been tested
 
-Version 1.1.0 was developed and tested on a PC without a graphics card.
+Version 1.2.0 was developed and tested on a PC without a graphics card.
 
 | Tested | Not tested yet |
 |---|---|
-| Installing both `.deb` files on Ubuntu 24.04, first start, folders, downloads, kiosk mode, recovery after a crash | NVIDIA graphics cards, and the delay on them |
+| Installing the three `.deb` files on Ubuntu 24.04, first start, folders, downloads, kiosk mode, recovery after a crash | NVIDIA graphics cards, and the delay on them |
 | The Runner with one and three monitors under GNOME, on X11 and Wayland; projects by file and over the network; a kiosk without internet | Other desktops than GNOME, touch screens |
 | Spoken questions in all four languages through a browser, with computer voices | Real microphones, noisy halls, children's voices and dialects |
 | Supertonic, Indic-TTS and Pocket TTS voices, cloning in English, also from an artificially aged recording | ZONOS3-Mini with its real model, so cloning in Hindi and Kannada; real recordings from archives |
 | The word and phrase check for unfit questions, with 88,789 public questions and lists in four languages | The judgement of a real answering model on such questions |
+| The Animator with a simulated Arduino Uno and Pico, imitated servo boards and imitated motor controllers; lips against sound with a real avatar | Any real board, servo or figure |
 | A small stand-in for the answering model, and Ollama itself | Gemma 4, Qwen 3.5, BGE-M3 and cloud services |
 | All kinds of avatars, eleven 3D models from other programs, and all display layouts, in a browser | Real glass pyramids, LED fans, 3D televisions and projectors, VR headsets |
 | Texts in Hindi, Kannada and Assamese by the script and by the voices | A review by native speakers, above all of the Assamese and Kannada texts |

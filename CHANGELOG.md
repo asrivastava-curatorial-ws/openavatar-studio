@@ -1,5 +1,22 @@
 # Changes
 
+## 1.2.0 (December 2026)
+
+**OpenAvatar Animator**, a third app: a physical figure does what the avatar does, at the same moment.
+
+- Follows the display of the Studio or the Runner on the same PC by itself, or one on another PC by its link: jaw, lips, eyes, eyelids, brows, head, body, arms and hands
+- Speech starts a moment later while a figure follows, so that motors and sound meet
+- Ready motor set-ups for Sir M. Visvesvaraya and Jonaki, each as a table test with one Arduino and as a full figure, with wiring plan and parts list
+- Boards: Arduino Uno, Nano and Mega, Raspberry Pi Pico, ESP32, with servo boards PCA9685; Pololu Maestro; Feetech and Dynamixel motors on a data line; DMX and Art-Net; own controllers over OSC. The program for the Arduinos and the Pico is installed with one click
+- Setting up each motor by hand with the real figure in view, also from a tablet; ends that are never passed
+- Emergency stop on every page, with the space bar and with a button on the figure; gentle start; motors go to rest by themselves when the PC or a cable fails
+- Shows: recorded from the avatar, made from a sound recording, or acted before a webcam; played at set times, by a push button, or when somebody comes
+- Eye contact with visitors through a webcam, lights that show when the avatar listens, and a count of how much each motor has worked
+
+In the Studio and the Runner:
+
+- Displays show when a figure follows them
+
 ## 1.1.0 (December 2026)
 
 **OpenAvatar Runner**, a small second app for the PCs in the gallery:

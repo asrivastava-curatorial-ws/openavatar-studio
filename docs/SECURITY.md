@@ -37,6 +37,14 @@ Use the network switch only on a network you trust. Do not make the ports reacha
 - **Pairing** needs a code that is shown on the kiosk for ten minutes; after five wrong ones it is gone. The code proves to both sides that nobody sits between them. After that, each side knows the other's key; another PC with the same address is refused. **Remove** ends it, on either side.
 - A paired Studio can send projects and models, fetch questions, and let the kiosk show one of its displays. It cannot change the PIN or see the kiosk's API keys.
 
+## Figures with motors
+
+- The Animator opens its pages only on its own PC. Other devices need the PIN and the network switch, as in the Studio.
+- Moving a motor needs the same sign-in as changing settings. The display of the avatar can only say how the avatar is held; ends, speed and stopping are decided by the Animator and the board.
+- For eye contact and for acting, pictures of the camera are looked at in memory and thrown away. Only the places of faces are used. Nothing is stored or sent, and nobody is recognised.
+- **Figure files** (`.oaf`) and **show files** (`.oas`) hold data, never programs.
+- The emergency stop in the program is no replacement for a button that cuts the supply. See [The Animator](ANIMATOR.md#safety).
+
 ## Documents and models
 
 - Instructions hidden inside documents are treated as text, not as orders. The model has no tools: the worst a bad document can do is a bad answer.

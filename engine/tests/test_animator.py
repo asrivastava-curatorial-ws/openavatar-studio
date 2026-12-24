@@ -523,6 +523,22 @@ async def test_the_motors_begin_by_themselves(animator):
     (await a.web.post("/api/motors/halt")).raise_for_status()
     await asyncio.sleep(2.5)
     assert a.drive.state == "halted"  # never after an emergency stop
+    (await a.web.post("/api/motors/release")).raise_for_status()
+    await asyncio.sleep(6.5)
+    assert a.drive.state == "off"  # nor after it was released
+    (await a.web.post("/api/motors/start")).raise_for_status()
+    await until(lambda: a.drive.state == "on")
+    assert a.unattended
+    (await a.web.post("/api/motors/stop")).raise_for_status()
+    await until(lambda: a.drive.state == "off")
+    a.unattended = True
+    async with page(a) as p:  # somebody sets up a motor: the others stay off when it is let go
+        await p.send({"type": "hand", "goals": {a.figure["motors"][0]["id"]: 1500}})
+        await until(lambda: a.drive.state == "hand")
+        await p.send({"type": "hand", "goals": None})
+        await until(lambda: a.drive.state == "off")
+    await asyncio.sleep(6.5)
+    assert a.drive.state == "off"
 
 
 async def test_care(animator):
@@ -552,7 +568,7 @@ async def test_nothing_is_open_to_strangers(animator):
         assert n > 30
         assert (await c.get("/api/animator", headers={"Host": "evil.example"})).status_code in (400, 403, 421)
     for headers in ({}, {"Cookie": "oa_session=forged"}, {"Origin": "https://evil.example"}):
-        with pytest.raises(websockets.InvalidStatus if False else Exception):  # noqa: B017
+        with pytest.raises((websockets.InvalidStatus, websockets.ConnectionClosed)):
             async with websockets.connect(f"ws://127.0.0.1:{a.port}/ws/animator", additional_headers=headers, proxy=None) as ws:
                 await asyncio.wait_for(ws.recv(), 2)
     r = await a.web.put("/api/animator", json={"network": True})
@@ -580,3 +596,33 @@ async def test_lips_and_sound_can_be_tried_with_tones(animator):
         assert abs(i[0] - k[0]) < 0.03 and abs(i[-1] - k[-1]) < 0.03
     (await a.web.post("/api/show/stop")).raise_for_status()
     assert a.playing is None
+
+
+async def test_a_tablet_is_signed_out_when_the_pin_changes(animator):
+    a = animator
+    key = {"json": {"key": a.gate.token}}
+    a.gate.set_pin("135790")
+    async with httpx.AsyncClient(base_url=a.web.base_url) as tablet:
+        theirs = (await tablet.post("/api/login", json={"pin": "135790"})).headers["set-cookie"].split(";")[0]
+        url = f"ws://127.0.0.1:{a.port}/ws/animator"
+
+        async def ends(cookie):
+            async with websockets.connect(url, additional_headers={"Cookie": cookie}, proxy=None) as ws:
+                try:
+                    async with asyncio.timeout(1.5):
+                        while True:
+                            await ws.recv()
+                except TimeoutError:
+                    return "open"
+                except websockets.exceptions.ConnectionClosed as e:
+                    return e.rcvd.code
+
+        a.web.cookies.clear()
+        (await a.web.post("/api/login", **key)).raise_for_status()
+        t = asyncio.create_task(ends(theirs))
+        await until(lambda: len(a.pages) == 1)
+        r = await a.web.put("/api/pin", json={"pin": "975310"})
+        assert r.json() == {"has_pin": True}
+        assert await t == 1012  # told to connect anew
+        assert await ends(theirs) == 4403  # and then asked for the new PIN
+        assert await ends(r.headers["set-cookie"].split(";")[0]) == "open"  # but not the page on the PC

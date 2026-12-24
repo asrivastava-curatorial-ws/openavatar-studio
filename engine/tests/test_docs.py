@@ -49,7 +49,19 @@ def test_every_command_of_the_runner_exists(capsys, monkeypatch):
     capsys.readouterr()
 
 
+def test_every_command_of_the_animator_exists(capsys, monkeypatch):
+    monkeypatch.setenv("OPENAVATAR_APP", "animator")
+    text = "\n".join(g.read_text("utf-8") for g in GUIDES)
+    used = set(re.findall(r"^(?:sudo )?openavatar-animator ([a-z]+)", text, re.M))
+    assert {"boards", "install", "add", "storage"} <= used
+    for c in used:
+        with pytest.raises(SystemExit) as e:
+            main([c, "--help"])
+        assert e.value.code == 0, c
+    capsys.readouterr()
+
+
 def test_nothing_is_missing_from_the_licences():
     text = (ROOT / "docs/THIRD_PARTY.md").read_text("utf-8")
-    for name in ("Nemotron", "Omnilingual", "Supertonic", "Kokoro", "Pocket TTS", "ZONOS3-Mini", "Ollama", "Gemma 4", "Qwen 3.5", "BGE-M3", "TalkingHead", "MediaPipe", "JetBrains", "SCOWL", "Electron"):
+    for name in ("Nemotron", "Omnilingual", "Supertonic", "Kokoro", "Pocket TTS", "ZONOS3-Mini", "Ollama", "Gemma 4", "Qwen 3.5", "BGE-M3", "TalkingHead", "MediaPipe", "JetBrains", "SCOWL", "Electron", "Arduino", "pyserial"):
         assert name in text, name

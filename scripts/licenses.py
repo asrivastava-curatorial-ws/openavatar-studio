@@ -23,6 +23,8 @@ INSIDE = [  # name, what for, owner, licence, address
     ("MakeHuman and MPFB assets", "bodies, hair and clothes of the six built-in 3D characters", "MakeHuman community", "CC0-1.0", "http://www.makehumancommunity.org"),
     ("Lachit, the Assamese spell checker", "Assamese word list that corrects what was heard", "Bhaxa Xahitya Xonmiloni, Axom; from the LibreOffice dictionaries", "GPL-3.0", "https://github.com/LibreOffice/dictionaries"),
     ("Draco and Basis Universal decoders", "open compressed 3D models; they come with three.js", "Google; Binomial LLC", "Apache-2.0", "https://github.com/mrdoob/three.js"),
+    ("Arduino AVR core 1.8 and Servo library 1.2", "in the ready board programs for Arduino Uno, Nano and Mega; the source of our part is in board/", "Arduino LLC and contributors", "LGPL-2.1-or-later", "https://github.com/arduino/ArduinoCore-avr"),
+    ("Arduino-Pico 4.4 with the Pico SDK", "in the ready board program for the Raspberry Pi Pico", "Earle F. Philhower, III and contributors; Raspberry Pi Ltd", "LGPL-2.1-or-later; Pico SDK: BSD-3-Clause; TinyUSB: MIT", "https://github.com/earlephilhower/arduino-pico"),
     ("SCOWL word lists", "ordinary English words, so that they are not mistaken for names", "Kevin Atkinson", "SCOWL licence, below", "http://wordlist.aspell.net"),
 ]
 FETCHED = [

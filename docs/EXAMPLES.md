@@ -31,6 +31,10 @@ The notes about the science centre come from the website of the National Council
 
 Open **Publish**, press **New project**, switch on the displays you want, and save the file. The [Runner](RUNNER.md) plays it on the kiosk. Both can stand in one project: on a kiosk with two monitors, he welcomes visitors on one and she answers at the other.
 
+## Give them a body
+
+Both have ready motor set-ups for [the Animator](ANIMATOR.md): a table test with eight small servos on one Arduino, and a full figure with face, head, arms and hands.
+
 ## A receptionist for another place
 
 Press **Copy** on the avatar's page, change name, place and greeting, choose another collection, and fill in the front desk.

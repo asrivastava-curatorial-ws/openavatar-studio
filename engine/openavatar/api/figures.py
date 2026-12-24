@@ -134,7 +134,7 @@ class Hub:
 
             raw = pack(message, pcm) if any(f.sound for f in fs) else b""
             for f in fs:
-                f.tell({"type": "say", "id": message["id"], "text": message["text"], "lang": message["lang"], "ms": message["ms"]})
+                f.tell({"type": "say", "id": message["id"], "text": message["text"], "lang": message["lang"], "ms": message["ms"], "filler": bool(message.get("filler"))})
                 if f.sound:
                     f.tell(raw)
         elif message.get("type") in PASSED_ON:

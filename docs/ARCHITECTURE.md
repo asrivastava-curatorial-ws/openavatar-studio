@@ -23,7 +23,8 @@ flowchart LR
 |---|---|
 | `engine/` | the engine: FastAPI, ONNX Runtime, sherpa-onnx, SQLite |
 | `ui/` | the Studio and the display: TypeScript, Preact, three.js |
-| `desktop/` | the two desktop apps: `main.js` is the Studio, `runner.js` the Runner, `common.js` what both need |
+| `desktop/` | the desktop apps: `main.js` is the Studio, `runner.js` the Runner, `animator.js` the Animator, `common.js` what they share |
+| `board/` | the program for motor boards, an Arduino sketch |
 | `packs/` | characters and voices that ship with the app |
 | `tools/` | scripts that made the characters, the Kannada voice and the cloning server |
 
@@ -40,6 +41,26 @@ Both start the same engine. The variable `OPENAVATAR_APP=runner` gives it other 
 - `runner.js` asks the engine which windows to open (`GET /api/runner/shell`) and tells it which monitors there are. The engine answers with a line on its output when something changes: `SHELL apply`, `start`, `identify` or `quit`.
 - On Wayland, a program may not choose its monitor. The Runner therefore runs through XWayland.
 - For pairing, both sides stretch the code with scrypt and exchange proofs that include the Runner's TLS key. Later connections trust that key alone.
+
+## The Animator
+
+```mermaid
+flowchart LR
+  d[Display<br/>works out all movements] -- 50 a second --> e[Engine of the Studio<br/>or Runner] --> a[Animator's engine<br/>movements to motor positions]
+  a --> b[Board: Arduino, Pico, ...] --> m[Motors]
+  a --> s[Shows, eye contact,<br/>hand movements]
+```
+
+It is the same engine with `OPENAVATAR_APP=animator`. Speech and language models are not loaded and not installed with it.
+
+- **Movements.** `engine/openavatar/animator/signals.py` lists what an avatar can move, 50 numbers in all: angles for joints, 0 to 1 for lips, lids and fingers, and what is happening, for example that the avatar listens. `ui/src/avatars/body.ts` reads the angles from any skeleton.
+- **Finding each other.** A running Studio or Runner leaves a small file, `running.json`, in its settings folder, readable only by the same user. The Animator reads it. For another PC it uses the display's link and remembers that PC's key.
+- **Lips and sound.** Every motor has a delay. The display sends the mouth ahead of time by the delay of the slowest mouth motor plus 40 ms, and speech starts that much later. Faster motors get their orders later. `rig.py` has no threads and no hardware, so all of this is tested as arithmetic.
+- **Motors.** A motor has calibration points and ends. `drive.py` works out new positions fifty times a second and gives them to one thread for each board. All ways of stopping end there.
+- **The board** gets positions in microseconds, with a checksum. It knows the ends of every motor and stops by itself when it hears nothing for half a second. The orders are listed at the top of `board/OpenAvatarBoard/OpenAvatarBoard.ino`.
+- **Shows** are folders with `show.json`, `motion.bin` (50 rows a second, one 16-bit number for each movement) and `sound.wav`. The page on the figure's PC plays the sound and reports when it is heard; the engine takes the movements from that clock.
+
+A figure of your own kind: follow `/ws/figure/ID` with `{"type": "hello", "token": "...", "lead": 0}` as the first message and you get the same movements, as `{"type": "motion", "t": seconds, "v": [50 numbers]}`.
 
 ## Where the time goes
 
