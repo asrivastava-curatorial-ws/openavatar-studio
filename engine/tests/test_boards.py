@@ -346,6 +346,16 @@ def keep(d, want, seconds, lamps=None):
         time.sleep(0.02)
 
 
+def until(d, want, ok, lamps=None, seconds=6.0):
+    """Goes on sending until `ok` holds: a busy test machine slows the imitated board down."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        keep(d, want, 0.2, lamps)
+        if ok():
+            return True
+    return False
+
+
 def test_own_board_moves_every_motor_and_keeps_its_ends(uno):
     uno.ask("pin 2 0")  # the emergency stop button is not pressed
     d, ms = own(uno, "jonaki-full")
@@ -354,11 +364,13 @@ def test_own_board_moves_every_motor_and_keeps_its_ends(uno):
     assert all(uno.us(m["port"]) == 0 for m in ms), "no pulses before go"
     d.go()
     rest = {m["id"]: m["rest"] for m in ms}
-    keep(d, rest, 1.6, {"ear": 1})
+    until(d, rest, lambda: all(uno.us(m["port"]) for m in ms), {"ear": 1})
     for m in ms:
         assert uno.us(m["port"]) == pytest.approx(m["rest"], abs=6), m["name"]
-    keep(d, {**rest, "jaw": 2600, "forwardL": 300}, 2.6)
     by = {m["id"]: m for m in ms}
+    far = {**rest, "jaw": 2600, "forwardL": 300}
+    until(d, far, lambda: uno.us(by["forwardL"]["port"]) <= by["forwardL"]["ends"][0] + 6)
+    keep(d, far, 0.5)
     assert uno.us(by["jaw"]["port"]) == pytest.approx(by["jaw"]["ends"][1], abs=6)
     assert uno.us(by["forwardL"]["port"]) == pytest.approx(by["forwardL"]["ends"][0], abs=6)
 
@@ -384,8 +396,7 @@ def test_emergency_stop_button(uno):
     d.open()
     d.go()
     rest = {m["id"]: m["rest"] for m in ms}
-    keep(d, rest, 1.5)
-    assert uno.us("1.0") > 0
+    assert until(d, rest, lambda: all(uno.us(m["port"]) for m in ms))
     uno.ask("pin 2 1")  # the button opens its contact; a broken wire does the same
     time.sleep(0.02)
     assert all(uno.us(m["port"]) == 0 for m in ms)
@@ -398,8 +409,7 @@ def test_emergency_stop_button(uno):
     keep(d, rest, 0.3)
     assert uno.us("1.0") == 0, "releasing the button alone moves nothing"
     d.go()
-    keep(d, rest, 1.5)
-    assert uno.us("1.0") > 0
+    assert until(d, rest, lambda: uno.us("1.0") > 0)
 
 
 def test_servo_board_that_loses_its_supply_comes_back(uno):
@@ -408,17 +418,14 @@ def test_servo_board_that_loses_its_supply_comes_back(uno):
     d.open()
     d.go()
     rest = {m["id"]: m["rest"] for m in ms}
-    keep(d, rest, 1.5)
+    assert until(d, rest, lambda: all(uno.us(m["port"]) for m in ms))
     uno.ask("sag 0")
     assert uno.us("1.0") == 0
-    keep(d, rest, 1.0)
-    assert uno.us("1.0") > 0
+    assert until(d, rest, lambda: uno.us("1.0") > 0)
     uno.ask("gone 1")
-    keep(d, rest, 1.0)
-    assert "does not answer" in d.last.trouble
+    assert until(d, rest, lambda: "does not answer" in d.last.trouble)
     uno.ask("back 1")
-    keep(d, rest, 1.0)
-    assert not d.last.trouble and uno.us("2.0") > 0
+    assert until(d, rest, lambda: not d.last.trouble and uno.us("2.0") > 0)
 
 
 def test_installing_the_program(tmp_path):
