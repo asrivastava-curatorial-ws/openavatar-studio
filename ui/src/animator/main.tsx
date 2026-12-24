@@ -71,7 +71,7 @@ function Top({ ready }: { ready: boolean }) {
 function State() {
   const { about } = useStore(), { mode, text, more } = useSaying(about), [busy, run] = useRun(), go = (what: string) => run(() => api.post(`/api/motors/${what}`)), powered = mode !== "off" && mode !== "halted";
   return <><i class={`lamp ${TONE[mode]}`} /><span class="grow"><b>{text}</b>{more && <small>{more}</small>}</span>
-    {mode === "halted" ? <Button icon="check" busy={busy} onClick={() => void go("release")}>Release the emergency stop</Button> : powered ? <Button icon="stop" busy={busy} onClick={() => { hand.end(); void go("stop"); }}>Stop</Button> : <Button kind="main" icon="play" disabled={!about.figure?.motors.length} busy={busy} onClick={() => void go("start")}>Start the motors</Button>}</>;
+    {mode === "halted" ? <Button icon="check" busy={busy} onClick={() => void go("release")}>Release<span class="long"> the emergency stop</span></Button> : powered ? <Button icon="stop" busy={busy} onClick={() => { hand.end(); void go("stop"); }}>Stop</Button> : <Button kind="main" icon="play" disabled={!about.figure?.motors.length} busy={busy} onClick={() => void go("start")}>Start<span class="long"> the motors</span></Button>}</>;
 }
 
 /** Always in reach, on every page. */

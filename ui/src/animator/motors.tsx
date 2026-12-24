@@ -17,7 +17,7 @@ export function Motors() {
   const go = (id: string) => { location.hash = `#/motors/${id}`; };
   return <><header><div><h1>Motors</h1><p class="lead">Choose a motor in the list or in the picture. Blue joints have a motor.</p></div><div class="row"><Button onClick={() => setHorns(true)} disabled={!figure.motors.length}>All to the middle</Button><Button kind={figure.motors.length ? "" : "main"} icon="plus" onClick={() => setAdd(true)}>Add a motor</Button></div></header>
     {!figure.motors.length ? <Empty icon="gear" title="No motors yet"><Button kind="main" icon="plus" onClick={() => setAdd(true)}>Add a motor</Button></Empty>
-      : <div class="motor-cols"><List figure={figure} chosen={chosen?.id} />{chosen ? <Editor key={chosen.id} m={chosen} /> : <div class="scene" style={{ height: "min(70vh, 640px)", position: "sticky", top: "92px" }}><Doll figure={figure} pick={(j) => { const m = figure.motors.find((x) => x.follows.some(([s]) => JOINTS[j]?.includes(s))); if (m) go(m.id); }} /><div class="low"><span>Click a joint</span></div></div>}</div>}
+      : <div class={`motor-cols ${chosen ? "chosen" : ""}`}>{chosen && <a class="link narrow" href="#/motors"><Icon name="back" size={13} /> All motors</a>}<List figure={figure} chosen={chosen?.id} />{chosen ? <Editor key={chosen.id} m={chosen} /> : <div class="scene" style={{ height: "min(70vh, 640px)", position: "sticky", top: "92px" }}><Doll figure={figure} pick={(j) => { const m = figure.motors.find((x) => x.follows.some(([s]) => JOINTS[j]?.includes(s))); if (m) go(m.id); }} /><div class="low"><span>Click a joint</span></div></div>}</div>}
     {add && <Add close={() => setAdd(false)} />}{horns && <Horns close={() => setHorns(false)} />}
     {figure.motors.length > 0 && <Problems />}</>;
 }
