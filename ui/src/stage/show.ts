@@ -5,6 +5,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { loadAvatar, type Avatar } from "../avatars";
+import { clamp } from "../avatars/types";
 import type { Look, StageSettings, State } from "../common/protocol";
 import { Eyes } from "./eyes";
 
@@ -18,7 +19,7 @@ export class Show {
   readonly camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
   avatar: Avatar | null = null;
   fps = 0;
-  private holder = new Group(); private last = 0; private env: WebGLRenderTarget; private room: Group | null = null; private board: Board | null = null;
+  private holder = new Group(); private last = 0; private drawn = 0; private env: WebGLRenderTarget; private room: Group | null = null; private board: Board | null = null;
   private look: Look | null = null; private set: StageSettings; private loading = 0; private quality = 1; private slow = 0; private seen = 0; private xrPlace = false; private state: State = "idle"; private eyes = new Eyes(); private card: TestCard | null = null; private far = 3;
   onFrame: (dt: number) => void = () => {};
 
@@ -92,14 +93,20 @@ export class Show {
   }
   private unboard(): void { this.board?.mesh.removeFromParent(); this.board = null; }
 
+  /** For a physical figure the avatar goes on moving when no pictures are drawn: its window is hidden, or the PC is too slow. */
+  pump(): void { const ms = performance.now(); if (this.last && ms - this.last > 40 && this.state !== "asleep" && !this.renderer.xr.isPresenting) this.step(ms); }
+  private step(ms: number): void {
+    const dt = clamp((ms - (this.last || ms - 16)) / 1000, 0, 0.25), v = this.voice.now(); this.last = Math.max(ms, this.last);
+    this.avatar?.update(dt, v.lips, v.loud);
+  }
+
   private frame(ms: number): void {
-    const dt = Math.min(0.25, this.last ? (ms - this.last) / 1000 : 0.016); this.last = ms;
-    if (this.state === "asleep") return; // nothing to see, nothing to compute
-    const v = this.voice.now();
+    const dt = Math.min(0.25, this.drawn ? (ms - this.drawn) / 1000 : 0.016); this.drawn = ms;
+    if (this.state === "asleep") { this.last = ms; return; } // nothing to see, nothing to compute
     this.onFrame(dt);
     const xr = this.renderer.xr.isPresenting;
     if (xr) this.inHeadset(dt);
-    this.avatar?.update(dt, v.lips, v.loud);
+    this.step(ms);
     if (!xr && this.set.layout === "stereo") this.eyes.draw(this.renderer, this.scene, this.camera, this.set, this.node.clientWidth, this.node.clientHeight, this.far);
     else if (xr || this.views === 1) { this.renderer.setScissorTest(false); if (!xr) this.renderer.setViewport(0, 0, this.node.clientWidth, this.node.clientHeight); this.renderer.render(this.scene, this.camera); }
     else this.four();

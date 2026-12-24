@@ -10,6 +10,12 @@ import type { State } from "../common/protocol";
 import type { Speaker } from "./audio";
 
 const EVERY = 20;
+/** A clock that keeps its pace while the page is hidden: the timers of a hidden page are slowed down to one a second, those of a worker are not. */
+function clock(f: () => void): () => void {
+  let t = 0, w: Worker | null = null; const plain = () => { t ||= window.setInterval(f, EVERY); };
+  try { const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${EVERY})`], { type: "text/javascript" })); w = new Worker(url); w.onmessage = f; w.onerror = () => { w?.terminate(); plain(); }; setTimeout(() => URL.revokeObjectURL(url), 5000); } catch { plain(); }
+  return () => { w?.terminate(); w = null; clearInterval(t); };
+}
 
 /** What a mouth of metal and silicone does for the 15 mouth shapes. */
 export function mouthSignals(lips: Float32Array | null, loud: number, out: Float32Array): void {
@@ -22,23 +28,25 @@ export function mouthSignals(lips: Float32Array | null, loud: number, out: Float
 }
 
 export class Motion {
-  private timer = 0; private lead = 0; private arms: Arms | null = null; private v = Float32Array.from(REST); private lips = new Float32Array(15); private last = 0; private slow = 0;
-  constructor(private send: (m: object) => void, private speaker: Speaker, private avatar: () => Avatar | null | undefined, private state: () => State, private energy: () => number) {}
-  get on(): boolean { return this.timer !== 0; }
+  private stop: (() => void) | null = null; private lead = 0; private arms: Arms | null = null; private v = Float32Array.from(REST); private lips = new Float32Array(15); private last = 0; private slow = 0;
+  /** `pump` lets the avatar move on if no picture has been drawn for a while. */
+  constructor(private send: (m: object) => void, private speaker: Speaker, private avatar: () => Avatar | null | undefined, private state: () => State, private energy: () => number, private pump: () => void) {}
+  get on(): boolean { return this.stop !== null; }
 
   set(on: boolean, lead: number): void {
     this.lead = on ? lead / 1000 : 0; this.speaker.lead = this.lead;
-    if (on && !this.timer) { this.last = performance.now(); this.timer = window.setInterval(() => this.tick(), EVERY); } else if (!on && this.timer) { clearInterval(this.timer); this.timer = 0; }
+    if (on && !this.stop) { this.last = performance.now(); this.stop = clock(() => this.tick()); } else if (!on) { this.stop?.(); this.stop = null; }
   }
   cue(name: string): void { this.arms?.cue(name); }
   changed(s: State): void { this.arms?.state(s); }
 
   private tick(): void {
-    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), a = this.avatar(), s = this.state(), v = this.v; this.last = now;
+    const now = performance.now(); if (!this.stop || now - this.last < EVERY / 2) return; // several at once after a pause count as one
+    const dt = Math.min(0.1, (now - this.last) / 1000), a = this.avatar(), s = this.state(), v = this.v; this.last = now;
     if (s === "asleep" && (this.slow = (this.slow + 1) % 10)) return; // at night a word now and then is enough
     if (s === "asleep" || !a) { v.set(REST); v[AT.lidL] = v[AT.lidR] = s === "asleep" ? 1 : 0; v[AT.awake] = s === "asleep" ? 0 : 1; }
     else {
-      a.signals(v); if (!a.limbs) { this.arms ??= new Arms(this.energy()); this.arms.update(dt); this.arms.signals(v); } else this.arms = null;
+      this.pump(); a.signals(v); if (!a.limbs) { this.arms ??= new Arms(this.energy()); this.arms.update(dt); this.arms.signals(v); } else this.arms = null;
       v[AT.awake] = 1;
     }
     const m = this.speaker.ahead(this.lead, this.lips), talks = m.lips !== null; mouthSignals(m.lips, m.loud, v); v[AT.voice] = ease(v[AT.voice], m.loud, dt, 0.03);

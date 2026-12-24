@@ -70,6 +70,8 @@ Motors need time to move. The Animator therefore learns the mouth a moment befor
 
 By itself, the figure follows the display that is open on the same PC. Under **Settings, Which avatar** you can choose one for good, or paste the link of a display on another PC. The connection comes back by itself after a restart of either side. When the display is closed, the figure goes to its rest.
 
+A figure needs no picture beside it. Minimise the window of the display: the avatar goes on listening, speaking and moving the figure.
+
 Every kind of avatar works. Photos, busts and drawn characters have no arms that could be copied; for them the Animator adds gestures of its own.
 
 ## Shows

@@ -43,7 +43,7 @@ function Stage() {
 
   useEffect(() => {
     const link = new Link(id, token), speaker = new Speaker(), mic = new Mic((b) => link.sound(b), null, () => deaf("lost", "The microphone was disconnected."));
-    const motion: Motion = new Motion((m) => link.send(m), speaker, () => me.show?.avatar, () => me.state, () => me.cfg?.avatar.energy ?? 0.5);
+    const motion: Motion = new Motion((m) => link.send(m), speaker, () => me.show?.avatar, () => me.state, () => me.cfg?.avatar.energy ?? 0.5, () => me.show?.pump());
     const me = (it.current = { link, mic, speaker, motion, show: null as Show | null, lang: "en", state: "idle" as State, cfg: null as StageConfig | null, turn: "", q: "", a: "", wanted: false, deaf: "", last: 0 });
     speaker.onCue = (c) => { me.show?.avatar?.cue(c.do); motion.cue(c.do); };
     speaker.onStart = (h, at) => { link.send({ type: "played", id: h.id, state: "start", at }); if (!h.filler) { setAnswer((a) => a.map((x) => (x.id === h.id ? { ...x, on: true } : x))); me.a = (me.a + " " + h.text).trim().slice(-420); } };
