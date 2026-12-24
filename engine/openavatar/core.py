@@ -115,6 +115,7 @@ class Core:
         self.problems: dict[str, dict] = {}
         self.busy: str = ""
         self.sessions: dict[str, Any] = {}  # connection id -> live session
+        self.figures: Any = None  # physical figures that follow a display, see api/figures.py
         self.jobs = Jobs(self)
         self.testing: set[str] = set()  # displays that show the test picture instead of the avatar
         self.ollama = Program("ollama", self._ollama_command, "/api/version", paths.logs, patience=40)
@@ -128,6 +129,16 @@ class Core:
         self.version = __version__
 
     # ---------------------------------------------------------------- start and stop
+    async def before_move(self) -> None:
+        """The folders are about to be moved: nothing may write into them any more."""
+        await self.installer.close()
+        await self.ollama.stop()
+        await self.zonos.stop()
+
+    async def release_projects(self) -> None:
+        await self.knowledge.stop()
+        self.db.close()
+
     async def start(self) -> None:
         self.db.backup("start", keep=10)
         self._first_time()

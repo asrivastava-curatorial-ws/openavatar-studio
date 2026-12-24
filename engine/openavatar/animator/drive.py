@@ -15,6 +15,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from typing import Any
 
 from . import boards, figures, signals
 from .boards import BoardError, Reading
@@ -30,7 +31,7 @@ AWAKE = [INDEX[k] for k in ("listening", "thinking", "speaking", "visitor")]
 class Link(threading.Thread):
     """One board. It connects, comes back after a pulled cable, and sends what the drive has worked out."""
 
-    def __init__(self, board: dict, motors: list[dict], lamps: list[dict], notify: Callable[[], None]):
+    def __init__(self, board: dict, motors: list[dict], lamps: list[dict], notify: Callable[[], None], before: Link | None = None):
         super().__init__(name=f"board {board['name']}", daemon=True)
         self.board, self.motors, self.lamps, self._notify = board, motors, lamps, notify
         self.driver: boards.Driver | None = None
@@ -40,7 +41,7 @@ class Link(threading.Thread):
         self.on = False
         self.at: dict[str, float] = {}
         self.out: tuple[dict[str, float | None], dict[str, float]] = ({}, {})
-        self.ended = False
+        self.ended, self._before = False, before
 
     @property
     def connected(self) -> bool:
@@ -55,6 +56,9 @@ class Link(threading.Thread):
         self.tick.set()
 
     def run(self) -> None:
+        if self._before:
+            self._before.join(5)  # it still holds the port
+            self._before = None
         wait = 0.0
         while not self.ended:
             if self.driver is None:
@@ -135,9 +139,10 @@ class Drive:
         self.rig = Rig(self.figure)
         self.links: dict[str, Link] = {}
         self.state, self.why = "off", ""
-        self.live, self.show = Stream(), Stream()
-        self.showing = False
-        self.glance: Callable[[float, float, list[float]], list[float]] | None = None  # eye contact, see gaze.py
+        self.live = Stream()
+        self.trial: Stream | None = None  # movements from our own page
+        self.show: Any = None  # a show that is being played, see shows.Playing
+        self.glance: Any = None  # eye contact, see gaze.py
         self.positions: dict[str, float] = {}
         self.lights: dict[str, float] = {}
         self.wanted: list[float] = list(REST)
@@ -190,16 +195,15 @@ class Drive:
                 else:
                     if old:
                         old.end()
-                    new[b["id"]] = Link(b, ms, ls, lambda: self._tell("change", None))
-                    if old:
-                        new[b["id"]].before = old  # type: ignore[attr-defined]
+                    new[b["id"]] = Link(b, ms, ls, lambda: self._tell("change", None), old)
             for k, x in self.links.items():
                 if k not in new:
                     x.end()
             replaced = [x for x in new.values() if not x.is_alive()]
             self.links = new
             if replaced:
-                threading.Thread(target=self._start_links, args=(replaced,), daemon=True).start()
+                for x in replaced:
+                    x.start()
                 if was in ("on", "starting", "dozing", "hand"):
                     self._to("off", "The set-up of a board has changed. Start the motors again.")
                     for x in new.values():
@@ -208,15 +212,6 @@ class Drive:
                 self.rig.begin({})
             self._out(None)
         self._tell("change", None)
-
-    @staticmethod
-    def _start_links(links: list[Link]) -> None:
-        for x in links:
-            old = getattr(x, "before", None)
-            if old:
-                old.join(3)  # it still holds the port
-            if not x.is_alive() and not x.ended:
-                x.start()
 
     @staticmethod
     def _same(x: Link, board: dict, motors: list[dict], lamps: list[dict]) -> bool:
@@ -228,6 +223,8 @@ class Drive:
         with self.lock:
             if self.state in ("on", "starting"):
                 return
+            if self.state == "halted":
+                raise BoardError("The emergency stop is active. Release it first.")
             if any(x.reading.pressed for x in self.links.values()):
                 raise BoardError("The emergency stop button is pressed. Release it first.")
             if not any(x.motors for x in self.links.values()):
@@ -302,10 +299,9 @@ class Drive:
             if m := self.rig.by.get(motor):
                 m.ends = [lo, hi]
 
-    def play(self, on: bool) -> None:
+    def play(self, show: Any) -> None:
         with self.lock:
-            self.show.clear()
-            self.showing = on
+            self.show = show
 
     def _to(self, state: str, why: str = "") -> None:
         if state != self.state:
@@ -397,9 +393,13 @@ class Drive:
                     self._tell("button", (k, i))
 
     # ------------------------------------------------------------ which movement
-    def _stream(self, now: float) -> tuple[str, Stream | None]:
-        if self.showing and self.show.fresh(now):
+    def _stream(self, now: float) -> tuple[str, Any]:
+        if self.show is not None and self.show.fresh(now):
             return "show", self.show
+        if self.trial is not None:
+            if self.trial.fresh(now, 0.8):
+                return "trial", self.trial
+            self.trial = None
         if self.live.fresh(now):
             return "live", self.live
         return "", None
@@ -413,10 +413,12 @@ class Drive:
         v = s.at(now) if s else None
         if v is None:
             v = REST
-        if any(v[i] > 0.5 for i in AWAKE):
+        if name in ("show", "trial") or any(v[i] > 0.5 for i in AWAKE):
             self._active = now
-        if self.glance:
+        if self.glance and name != "trial":
             v = self.glance(now, TICK, v)
+            if v[INDEX["visitor"]] > 0.5:
+                self._active = now
         return self._mixed(v)
 
     def _mixed(self, v: list[float]) -> list[float]:
@@ -426,20 +428,20 @@ class Drive:
         return [a + (b - a) * k for a, b in zip(self._from, v, strict=True)]
 
     def _look(self, now: float) -> Callable[[float], list[float]]:
-        _, s = self._stream(now)
+        name, s = self._stream(now)
 
         def look(when: float) -> list[float]:
             v = s.at(when) if s else None
             if v is None:
                 return self.wanted
-            if self.glance and hasattr(self.glance, "again"):
+            if self.glance and name != "trial":
                 v = self.glance.again(v)
             return self._mixed(v)
 
         return look
 
     def _quiet(self, now: float) -> bool:
-        if self.showing or now - self._since < 3:
+        if self.show is not None or now - self._since < 3:
             return False
         _, s = self._stream(now)
         if s and (v := s.at(now)) and v[INDEX["awake"]] < 0.5:

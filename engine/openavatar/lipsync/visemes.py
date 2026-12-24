@@ -207,8 +207,8 @@ def scores(x16: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return post, level
 
 
-def align(us: list[Unit], x: np.ndarray, rate: int) -> np.ndarray:
-    """Start time of every unit in seconds, plus the end as a last value."""
+def align(us: list[Unit], x: np.ndarray, rate: int, whole: bool = True) -> np.ndarray:
+    """Start time of every unit in seconds, plus the end as a last value. If not `whole`, the sound may end before the units do; only those that fit are returned."""
     x16 = dsp.resample(x, rate, 16000)
     post, level = scores(x16)
     t_n, n = post.shape[0], len(us)
@@ -233,6 +233,7 @@ def align(us: list[Unit], x: np.ndarray, rate: int) -> np.ndarray:
     best = np.full(t_n + 1, inf)
     best[0] = 0.0
     back = np.zeros((n, t_n + 1), np.int32)
+    ends = np.full(n, inf)
     for i, u in enumerate(us):
         sil = u.viseme == SIL
         lo = 0 if sil else 2
@@ -247,14 +248,17 @@ def align(us: list[Unit], x: np.ndarray, rate: int) -> np.ndarray:
             cur[better] = cand[better]
             back[i, d:][better] = d
         best = new
+        ends[i] = best[t_n]
+    if not whole:
+        n = int(np.argmax(ends)) + 1
     starts = np.empty(n + 1)
     t = t_n
     starts[n] = t
     for i in range(n - 1, -1, -1):
         t -= back[i, t]
         starts[i] = t
-    if best[t_n] <= inf / 2 or starts[0] != 0:
-        c = np.concatenate([[0.0], np.cumsum([u.length for u in us])])
+    if ends[n - 1] <= inf / 2 or starts[0] != 0:
+        c = np.concatenate([[0.0], np.cumsum([u.length for u in us[:n]])])
         return c / c[-1] * x.size / rate
     return starts * HOP
 
@@ -282,5 +286,75 @@ def timeline(text: str, lang: str, audio: np.ndarray, rate: int, marks: list[tup
     else:
         starts = align(us, audio, rate)
     out = [[round(float(s) * 1000), u.viseme, round(u.weight, 2)] for u, s in zip(us, starts[:-1], strict=True)]
+    out.append([round(total * 1000), SIL, 0.0])
+    return out
+
+
+# ------------------------------------------------------------------ recordings of any length
+_PART = 24.0  # seconds that are fitted at a time
+
+
+def _by_ear(x: np.ndarray, rate: int, change: float = 1.8) -> list[list[float]]:
+    """Mouth shapes from the sound alone: at every moment the likeliest one, without flickering between them."""
+    if x.size < rate * 0.05:
+        return []
+    post, level = scores(dsp.resample(x, rate, 16000))
+    quiet = np.clip((-30.0 - level) / 12.0, 0.0, 1.0)
+    e = np.clip(post, -7.0, 0.0) * 0.55
+    e[:, :SIL] -= quiet[:, None] * 3.0
+    e[:, SIL] = np.where(quiet > 0.5, 0.35, -2.2)
+    n, k = e.shape
+    best, back = e[0].copy(), np.zeros((n, k), np.int16)
+    for t in range(1, n):
+        top = int(np.argmax(best))
+        move = best[top] - change > best
+        back[t] = np.where(move, top, np.arange(k))
+        best = np.where(move, best[top] - change, best) + e[t]
+    at = int(np.argmax(best))
+    path = np.empty(n, np.int16)
+    for t in range(n - 1, -1, -1):
+        path[t] = at
+        at = back[t, at]
+    out = []
+    edges = np.flatnonzero(np.diff(path)) + 1
+    for a, b in zip([0, *edges], [*edges, n], strict=True):
+        v = int(path[a])
+        loud = float(np.clip((level[a:b].max() + 34) / 30, 0.45, 1.0))
+        out.append([round(a * HOP * 1000), v, 0.0 if v == SIL else round(_WEIGHT[VISEMES[v]] * loud, 2)])
+    return out
+
+
+def _spoken(x: np.ndarray, rate: int) -> float:
+    """Seconds in which something is heard."""
+    hop = max(1, int(rate * 0.02))
+    level = 20 * np.log10(np.sqrt((x[: x.size // hop * hop].reshape(-1, hop).astype(np.float64) ** 2).mean(1)) + 1e-7) if x.size >= hop else np.zeros(1)
+    return float((level > np.percentile(level, 95) - 32).sum()) * 0.02
+
+
+def listen(audio: np.ndarray, rate: int, text: str = "", lang: str = "en") -> list[list[float]]:
+    """The mouth movements of a recording. With the words that are spoken they are far better than from the sound alone."""
+    total = audio.size / rate
+    us = units(text, lang) if text.strip() else []
+    said = sum(u.viseme != SIL for u in us)
+    if not said or not 0.03 < _spoken(audio, rate) / said < 0.24:  # no words, or far too few or too many of them for this sound
+        return [*_by_ear(audio, rate), [round(total * 1000), SIL, 0.0]]
+    out: list[list[float]] = []
+    at, i = 0, 0
+    while at < audio.size and i < len(us):
+        part = audio[at : at + int(_PART * rate)]
+        last = at + part.size >= audio.size
+        some = us[i:] if last else us[i : i + int(_PART * 22)]  # nobody speaks more shapes in that time
+        starts = align(some, part, rate, whole=last)
+        n = len(starts) - 1
+        if not last:  # what stands near the cut is fitted once more, together with what follows; the best place to go on is a pause
+            keep = [j for j in range(1, n) if starts[j] < _PART * 0.85]
+            pauses = [j for j in keep if some[j].viseme == SIL and starts[j] > _PART * 0.3]
+            n = pauses[-1] if pauses else keep[-1] if keep else n
+        t0 = at / rate
+        out += [[round((t0 + float(s)) * 1000), u.viseme, round(u.weight, 2)] for u, s in zip(some[:n], starts[:n], strict=True)]
+        i += n
+        if last:
+            break
+        at += int(float(starts[n]) * rate)
     out.append([round(total * 1000), SIL, 0.0])
     return out

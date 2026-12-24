@@ -22,22 +22,8 @@ from ..llm.providers import ModelError
 from ..runtime import catalog, hardware
 from ..runtime.benchmark import benchmark
 from ..runtime.installer import InstallError
+from .common import MB, body, need
 from .security import Gate, addresses
-
-MB = 1024 * 1024
-
-
-async def body(request: Request) -> dict[str, Any]:
-    raw = await request.body()
-    if len(raw) > 2 * MB:
-        raise HTTPException(413, "Too much data.")
-    try:
-        d = json.loads(raw or b"{}")
-    except ValueError as e:
-        raise HTTPException(400, "The request is not valid JSON.") from e
-    if not isinstance(d, dict):
-        raise HTTPException(400, "The request is not valid.")
-    return d
 
 
 async def take(f: UploadFile, limit: int) -> bytes:
@@ -45,12 +31,6 @@ async def take(f: UploadFile, limit: int) -> bytes:
     if len(raw) > limit:
         raise HTTPException(413, f"This file is larger than {limit // MB} MB.")
     return raw
-
-
-def need(x, what: str = "This item"):
-    if not x:
-        raise HTTPException(404, f"{what} no longer exists.")
-    return x
 
 
 def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
@@ -269,15 +249,7 @@ def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
 
     @r.get("/storage/browse")
     async def browse(folder: str = ""):
-        """Folder names for choosing a place in the browser; the desktop app uses its own dialog."""
-        p = Path(folder).expanduser() if folder else Path.home()
-        if not p.is_absolute() or not p.is_dir():
-            raise HTTPException(400, "This folder does not exist.")
-        try:
-            names = sorted((x.name for x in p.iterdir() if x.is_dir() and not x.name.startswith(".")), key=str.lower)[:500]
-        except OSError as e:
-            raise HTTPException(403, "This folder cannot be opened.") from e
-        return {"folder": str(p), "parent": str(p.parent) if p.parent != p else None, "folders": names, "free_gb": paths.free_gb(p)}
+        return paths.browse(folder)
 
     @r.post("/storage/move")
     async def move(request: Request):

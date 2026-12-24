@@ -20,6 +20,8 @@ from ..db import new_id
 from ..dialogue import manners
 from ..dialogue.session import Session
 from ..tts.translit import name_in
+from .figures import Hub
+from .figures import routes as figure_routes
 from .security import good_host, same_origin
 
 log = logging.getLogger("openavatar.live")
@@ -37,12 +39,15 @@ def pack(header: dict, pcm: bytes) -> bytes:
 class SocketClient:
     def __init__(self, ws: WebSocket):
         self._ws, self._lock = ws, asyncio.Lock()
+        self.tap = lambda message, pcm=None: None  # a physical figure listens in
 
     async def send(self, message: dict) -> None:
+        self.tap(message)
         async with self._lock:
             await self._ws.send_text(json.dumps(message, ensure_ascii=False, separators=(",", ":")))
 
     async def send_speech(self, header: dict, pcm: bytes) -> None:
+        self.tap(header, pcm)
         async with self._lock:
             await self._ws.send_bytes(pack(header, pcm))
 
@@ -90,6 +95,8 @@ def stage_for(core: Core, sid: str, token: str | None) -> dict:
 
 def routes(core: Core, lan) -> APIRouter:
     r = APIRouter()
+    hub = core.figures = Hub(core)
+    r.include_router(figure_routes(core, hub, lan))
 
     @r.get("/api/stage/{sid}")
     async def config(sid: str, x_stage_token: str | None = Header(None)):
@@ -149,11 +156,13 @@ def routes(core: Core, lan) -> APIRouter:
                 return
             session = Session(core, stage, avatar, client, core.hear_pool, core.speak_pool)
             core.sessions[cid] = session
+            client.tap = lambda message, pcm=None: hub.event(session, message, pcm)
             await client.send({"type": "ready", **(public_config(core, stage) or {})})
             if stage["id"] in core.testing:
                 await client.send({"type": "test", "on": True})
             await session.start()
-            await _serve(ws, session)
+            await hub.joined(session)
+            await _serve(ws, session, hub)
         except (WebSocketDisconnect, TimeoutError, json.JSONDecodeError, KeyError, RuntimeError) as e:
             log.debug("display %s left: %r", sid, e)
         finally:
@@ -161,6 +170,7 @@ def routes(core: Core, lan) -> APIRouter:
             if not any(s.stage.get("id") == sid for s in core.sessions.values()):
                 core.problems.pop(f"mic {sid}", None)
             if session:
+                hub.left(session)
                 await session.close()
             with contextlib.suppress(Exception):
                 await ws.close()
@@ -168,7 +178,7 @@ def routes(core: Core, lan) -> APIRouter:
     return r
 
 
-async def _serve(ws: WebSocket, s: Session) -> None:
+async def _serve(ws: WebSocket, s: Session, hub: Hub) -> None:
     second, count = time.monotonic(), 0
     while True:
         m = await ws.receive()
@@ -176,9 +186,13 @@ async def _serve(ws: WebSocket, s: Session) -> None:
             return
         if raw := m.get("bytes"):
             if len(raw) <= MAX_AUDIO:
-                await s.audio(raw)
+                await s.audio(bytes(len(raw)) if hub.deaf(s) else raw)
             continue
         text = m.get("text") or ""
+        if text.startswith('{"type":"motion"'):  # fifty a second, passed on unread
+            if len(text) < 2000:
+                hub.motion(s, text)
+            continue
         now = time.monotonic()
         if now - second > 1:
             second, count = now, 0
@@ -197,6 +211,7 @@ async def _serve(ws: WebSocket, s: Session) -> None:
             await s.interrupt("button")
         elif kind == "played":
             await s.played(int(d.get("id", 0)), str(d.get("state", "")))
+            hub.played(s, d)
         elif kind == "greet":
             await s.greet()
         elif kind == "reset":

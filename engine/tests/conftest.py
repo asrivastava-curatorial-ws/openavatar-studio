@@ -200,6 +200,30 @@ async def core(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+async def web(core):
+    import httpx
+    import uvicorn
+
+    from openavatar.api.app import create_app
+    from openavatar.api.security import Gate
+    from openavatar.runtime.processes import free_port
+    from openavatar.server import Control
+
+    gate, port = Gate(core.paths), free_port()
+    control = Control(core, "127.0.0.1", port)
+    control.app = create_app(core, gate, control)
+    s = uvicorn.Server(uvicorn.Config(control.app, port=port, log_config=None, ws="websockets-sansio"))
+    t = asyncio.create_task(s._serve())
+    while not s.started:
+        await asyncio.sleep(0.01)
+    async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=20) as c:
+        c.gate, c.control, c.port = gate, control, port
+        yield c
+    s.should_exit = True
+    await t
+
+
+@pytest.fixture
 async def talk(core):
     """A conversation at the sample display: (session, client, say)."""
     from openavatar.dialogue.session import Session

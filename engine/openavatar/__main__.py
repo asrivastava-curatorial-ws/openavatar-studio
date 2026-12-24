@@ -23,7 +23,7 @@ def _progress(name: str, fraction: float, text: str) -> None:
         print(f"\r{name}: {fraction * 100:5.1f} %  {text[:60]:60}", end="", flush=True)
 
 
-APP = os.environ.get("OPENAVATAR_APP", "studio")  # the Runner's own command sets this to "runner"
+APP = os.environ.get("OPENAVATAR_APP", "studio")  # the commands of the Runner and the Animator set this to "runner" and "animator"
 PORT = {"studio": 8765, "runner": 8775}
 
 
@@ -445,6 +445,10 @@ def _sound_environment() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _sound_environment()
+    if APP == "animator":
+        from .animator.cli import main as animator
+
+        return animator(sys.argv[1:] if argv is None else argv)
     studio = APP == "studio"
     ap = argparse.ArgumentParser(prog="openavatar" if studio else "openavatar-runner", description=f"{paths.TITLES[APP]}: {'talking avatars for museums and science centres' if studio else 'plays projects from OpenAvatar Studio on kiosks'}.",
                                  epilog=None if studio else "Without a command, the Runner itself opens. It also takes a project file, --setup and --browser.")

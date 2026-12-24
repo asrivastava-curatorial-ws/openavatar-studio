@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from openavatar.animator import boards, figures, templates
-from openavatar.animator.boards import BoardError, bus, dmx, osc
+from openavatar.animator.boards import BoardError, bus
 from openavatar.animator.boards import own as own_board
 
 
@@ -144,6 +144,8 @@ class FakeFeetech:
                     back = bytes(self.mem[i][a[0] : a[0] + a[1]])
                 elif order == 3:
                     self.mem[i][a[0] : a[0] + len(a) - 1] = a[1:]
+                    if a[0] == 5 and not self.mem[i][55]:  # its number, only while its memory is open
+                        self.mem[a[1]] = self.mem.pop(i)
                 body = bytes((i, len(back) + 2, 0)) + back
                 out += b"\xff\xff" + body + bytes((~sum(body) & 255,))
         return out
@@ -180,6 +182,26 @@ def test_feetech(echo):
             boards.make(board("feetech", port.name), motors("feetech", "sts3215", "1", "9"), []).open()
     finally:
         port.close()
+
+
+@pytest.mark.parametrize("kind", ["feetech", "dynamixel"])
+def test_a_new_motor_gets_its_number(kind):
+    make = FakeFeetech if kind == "feetech" else FakeDynamixel
+    for ids, new, says in (([1], 12, None), ([40], 3, None), ([5], 5, None), ([1, 30], 7, "More than one"), ([], 7, "No motor")):
+        dev = make(ids)
+        port = Port(dev)
+        d = boards.make(board(kind, port.name), [], [])
+        try:
+            if says:
+                with pytest.raises(BoardError, match=says):
+                    d.renumber(port.name, new)
+                assert sorted(dev.mem) == ids
+            else:
+                assert d.renumber(port.name, new) == ids[0] and list(dev.mem) == [new]
+                assert kind == "dynamixel" or ids == [new] or dev.mem[new][55] == 1
+        finally:
+            d.close()
+            port.close()
 
 
 class FakeDynamixel:
@@ -223,6 +245,8 @@ class FakeDynamixel:
                         error = 7  # the lasting memory is closed while torque is on
                     else:
                         m[at : at + len(a) - 2] = a[2:]
+                        if at == 7:  # its number
+                            self.mem[a[2]] = self.mem.pop(i)
                 body = bytes((0x55, error)) + back
                 q = b"\xff\xff\xfd\x00" + bytes((i,)) + struct.pack("<H", len(body) + 2) + body
                 out += q + struct.pack("<H", bus._crc(q))

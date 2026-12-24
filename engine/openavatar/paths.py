@@ -21,8 +21,8 @@ from pathlib import Path
 log = logging.getLogger("openavatar.paths")
 
 PACKAGE = Path(__file__).resolve().parent
-TITLES = {"studio": "OpenAvatar Studio", "runner": "OpenAvatar Runner"}
-SLUGS = {"studio": "openavatar-studio", "runner": "openavatar-runner"}
+TITLES = {"studio": "OpenAvatar Studio", "runner": "OpenAvatar Runner", "animator": "OpenAvatar Animator"}
+SLUGS = {"studio": "openavatar-studio", "runner": "openavatar-runner", "animator": "openavatar-animator"}
 MODELS_MARK, PROJECTS_MARK = ".openavatar-models", ".openavatar-projects"
 
 
@@ -122,7 +122,7 @@ class Paths:
         for name, folder, mark in (("projects", self.projects, PROJECTS_MARK), ("models", self.models, MODELS_MARK)):
             if kept.get(name) and self._abs(kept[name]) == folder and not (folder / mark).exists() and self._was_used(name):
                 raise StorageError(f"The {name} folder {folder} cannot be found. Is its drive connected and mounted? "
-                                   f"To choose another folder, run: {'openavatar' if self.APP == 'studio' else 'openavatar-runner'} storage --{name} /new/folder")
+                                   f"To choose another folder, run: {'openavatar' if self.APP == 'studio' else SLUGS[self.APP]} storage --{name} /new/folder")
 
     def _was_used(self, name: str) -> bool:
         try:
@@ -210,6 +210,20 @@ def suggest() -> list[dict]:
     if not out:
         out.append({"folder": str(home / "OpenAvatar-Studio"), "free_gb": free_gb(home)})
     return sorted(out, key=lambda d: -d["free_gb"])
+
+
+def browse(folder: str) -> dict:
+    """Folder names for choosing a place in the browser; the desktop apps use their own dialog."""
+    from fastapi import HTTPException
+
+    p = Path(folder).expanduser() if folder else Path.home()
+    if not p.is_absolute() or not p.is_dir():
+        raise HTTPException(400, "This folder does not exist.")
+    try:
+        names = sorted((x.name for x in p.iterdir() if x.is_dir() and not x.name.startswith(".")), key=str.lower)[:500]
+    except OSError as e:
+        raise HTTPException(403, "This folder cannot be opened.") from e
+    return {"folder": str(p), "parent": str(p.parent) if p.parent != p else None, "folders": names, "free_gb": free_gb(p)}
 
 
 def inspect(folder: str, need_gb: float = 0.0, other: Path | None = None) -> dict:

@@ -15,13 +15,16 @@ import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import uvicorn
 
 from . import __version__, paths
 from .api.app import PAGES, create_app
 from .api.security import Gate, addresses, certificate
-from .core import Core
+
+if TYPE_CHECKING:
+    from .core import Core
 
 log = logging.getLogger("openavatar")
 RESTART = 75  # exit code that asks the desktop app to start the engine again
@@ -97,9 +100,7 @@ class Control:
                 await s.client.send({"type": "error", "code": "maintenance", "message": "The files are being moved. This display comes back by itself."})
                 await s.client.close(4503)
             if not keep:
-                await core.installer.close()
-                await core.ollama.stop()
-                await core.zonos.stop()
+                await core.before_move()
                 for i, (w, to) in enumerate(new.items()):
                     src = getattr(core.paths, w)
 
@@ -107,8 +108,7 @@ class Control:
                         loop.call_soon_threadsafe(job.update, {"fraction": (i + f) / len(new), "text": f"{w.capitalize()}: {t}"})
 
                     if w == "projects":
-                        await core.knowledge.stop()
-                        core.db.close()
+                        await core.release_projects()
                         logging.getLogger().handlers[:] = [h for h in logging.getLogger().handlers if not isinstance(h, logging.FileHandler) or h.close()]
                     await asyncio.to_thread(paths.move_folder, src, to, tell)
                     core.paths.remember(**{w: to})
@@ -179,7 +179,13 @@ async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False
         from .runner.core import RunnerCore
 
         core: Core = RunnerCore(p)  # type: ignore[arg-type]
+    elif p.APP == "animator":
+        from .animator.core import AnimatorCore
+
+        core = AnimatorCore(p)  # type: ignore[arg-type,assignment]
     else:
+        from .core import Core
+
         restore_if_asked(p)
         core = Core(p)
     gate = Gate(p)
@@ -204,7 +210,8 @@ async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False
     url = f"http://127.0.0.1:{port}{page}#key={gate.token}"
     log.info("%s %s is ready", title, __version__)
     if not os.environ.get("OPENAVATAR_SUPERVISED"):
-        print(f"\n  {title} {__version__}\n  {'Studio: ' if p.APP == 'studio' else 'Set-up: '}  {url}\n  Projects: {p.projects}\n  Models:   {p.models}\n  Press Ctrl+C to stop.\n", flush=True)
+        where = f"  Folder:   {p.projects}\n" if p.APP == "animator" else f"  Projects: {p.projects}\n  Models:   {p.models}\n"
+        print(f"\n  {title} {__version__}\n  {'Studio: ' if p.APP == 'studio' else 'Page:   ' if p.APP == 'animator' else 'Set-up: '}  {url}\n{where}  Press Ctrl+C to stop.\n", flush=True)
     else:
         print(f"READY {port}", flush=True)
     if open_browser:
@@ -213,10 +220,14 @@ async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False
         webbrowser.open(url)
     if ready:
         ready(control)
+    if core.figures:
+        core.figures.announce(port)
     watch = asyncio.create_task(control.exit.wait())
     await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
     failed = task.done() and not control.exit.is_set()
     server.should_exit = True
+    if core.figures:
+        core.figures.withdraw()
     await control.network(False)
     await asyncio.wait([task], timeout=6)
     with contextlib.suppress(Exception):

@@ -68,7 +68,28 @@ class Bus(Driver):
             raise BoardError("The connection to the adapter was lost. Check its USB cable.") from e
         return out
 
+    # ------------------------------------------------------------ giving a motor its number
+    def renumber(self, port: str, new: int, tell=lambda f, t: None) -> int:
+        """New motors all have the number 1. This gives the only motor on the line another one. Returns its old number."""
+        self.s = serial_open(port, self.board["baud"], 0.02)
+        found = []
+        for n, i in enumerate((1, *(x for x in range(253) if x != 1))):
+            tell(n / 253, f"Looking for the motor, number {i}")
+            if self.ping(i) is not None or (i < 20 and self.ping(i) is not None):
+                found.append(i)
+                if len(found) > 1:
+                    raise BoardError(f"More than one motor answers (numbers {found[0]} and {found[1]}). Connect only the motor that gets a new number.")
+        if not found:
+            raise BoardError(f"No motor answers. Check its supply, the data line, and the speed ({self.board['baud']} baud).")
+        if found[0] != new:
+            self.write_id(found[0], new)
+            time.sleep(0.05)
+            if self._try(lambda: self.ping(new)) is None:
+                raise BoardError("The motor did not take its new number. Please try again.")
+        return found[0]
+
     # what the makers do differently
+    def write_id(self, old: int, new: int) -> None: ...
     def ping(self, i: int): ...
     def prepare(self, i: int) -> None: ...
     def torque(self, on: bool) -> None: ...
@@ -159,6 +180,11 @@ class Feetech(Bus):
         self._write(self._packet(i, 0x03, bytes((55, 1))))  # its lasting memory stays locked
         self._take(6, 0.01)
 
+    def write_id(self, old: int, new: int) -> None:
+        for i, address, value in ((old, 55, 0), (old, 5, new), (new, 55, 1)):  # open its lasting memory, write, close it again
+            self._write(self._packet(i, 0x03, bytes((address, value))))
+            self._take(6, 0.03)
+
     def _all(self, address: int, each: list[tuple[int, bytes]]) -> None:
         self._write(self._packet(0xFE, 0x83, bytes((address, len(each[0][1]))) + b"".join(bytes((i,)) + d for i, d in each)))
 
@@ -214,6 +240,10 @@ class Dynamixel(Bus):
 
     def _put(self, i: int, address: int, data: bytes) -> bytes | None:
         return self._ask(i, 0x03, struct.pack("<H", address) + data, 0)
+
+    def write_id(self, old: int, new: int) -> None:
+        self._try(lambda: self._put(old, 64, b"\0"))
+        self._put(old, 7, bytes((new,)))
 
     def prepare(self, i: int) -> None:
         self._try(lambda: self._put(i, 64, b"\0"))  # torque off: only then may the mode be changed
