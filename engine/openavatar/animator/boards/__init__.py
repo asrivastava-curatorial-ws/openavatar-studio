@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ class Driver:
     def __init__(self, board: dict, motors: list[dict], lamps: list[dict]):
         self.board, self.motors, self.lamps = board, motors, lamps
         self.info: dict[str, Any] = {}
+        self.give_up: Callable[[], bool] = lambda: False  # asked while a board is being waited for
 
     def open(self) -> None:
         raise NotImplementedError
@@ -83,7 +85,7 @@ def ports() -> list[dict]:
 
     out = []
     for p in list_ports.comports():
-        if p.vid is None and "OPENAVATAR_PORTS" not in os.environ:
+        if p.vid is None:
             continue  # built into the PC, nothing is connected to it
         kind, name = KNOWN.get((p.vid or 0, p.pid)) or KNOWN.get((p.vid or 0, None)) or ("", p.product or p.description or "Serial port")
         out.append({"port": p.device, "kind": kind, "name": name, "serial": p.serial_number or "", "allowed": os.access(p.device, os.R_OK | os.W_OK) if os.name == "posix" else True})

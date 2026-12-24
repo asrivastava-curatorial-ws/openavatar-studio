@@ -158,7 +158,7 @@ class Own(Driver):
         self.s = serial_open(port, 115200)
         self.frames = Frames()
         end = time.monotonic() + 4.0  # opening the port restarts an Arduino; its start program waits for a new program first
-        while time.monotonic() < end:
+        while time.monotonic() < end and not self.give_up():
             self._write(frame("H"))
             stop = time.monotonic() + 0.3
             while (left := stop - time.monotonic()) > 0:

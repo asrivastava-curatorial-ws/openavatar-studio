@@ -160,6 +160,7 @@ int main(int n, char **v) {
 	for (;;) {
 		if (avr->pc == 0 && avr->cycle > 1) { /* the simulator takes a jump to the beginning for a crash; a start program does just that */
 			uint16_t word = avr->flash[0] | avr->flash[1] << 8;
+			if (word == 0xFFFF && boot) { avr_reset(avr); avr->data[0x54] = 2; continue; } /* empty: a real chip runs on through nothing until it meets the start program again */
 			avr->pc = word == 0x940C ? 2 * (avr->flash[2] | avr->flash[3] << 8) : (word & 0xF000) == 0xC000 ? 2 * ((word & 0xFFF) + 1) : 2;
 			avr->cycle += 3;
 		}

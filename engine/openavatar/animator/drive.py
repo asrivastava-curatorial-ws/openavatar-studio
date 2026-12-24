@@ -94,6 +94,7 @@ class Link(threading.Thread):
     def _connect(self) -> None:
         self._told = self.motors
         d = boards.make(self.board, self._told, self.lamps)
+        d.give_up = lambda: self.ended
         try:
             d.open()
         except BoardError as e:

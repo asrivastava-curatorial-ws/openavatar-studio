@@ -67,7 +67,7 @@ function Install({ board, found, close }: { board: Board | "new"; found: Found |
         : kind === "pico" ? <p class="dim">{at ? `Found: ${at}` : "Hold the BOOTSEL button of the Pico while you plug it in. It then appears here."}</p> : <Field label="USB port" hint={ports.length ? "If you are not sure: unplug the board and see which line goes away." : "Connect the board with its USB cable."}><Select value={at} set={setPort} disabled={working} options={ports.length ? ports.map((p) => [p.port, `${p.port}, ${p.name}`]) : [["", "no board connected"]]} /></Field>}
       {working && <Bar f={job.fraction} text={job.text} />}{begun && job.state === "failed" && <div class="alert bad"><Icon name="warn" /><div>{job.error}</div></div>}
       {kind !== "esp32" && <div class="actions"><Button onClick={close} disabled={working}>Cancel</Button><Button kind="main" busy={busy || working} disabled={!at} onClick={() => void run(async () => { await api.post("/api/boards/install", { port: at, kind }); setBegun(true); await reload(); })}>Install</Button></div>}
-      <small>What was on the board before is replaced. The servos may twitch, so switch their supply off first.</small></>}</Modal>;
+      <p class="small">What was on the board before is replaced. The servos may twitch, so switch their supply off first.</p></>}</Modal>;
 }
 
 // ---------------------------------------------------------------- lights and push buttons

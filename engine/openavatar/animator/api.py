@@ -277,7 +277,7 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
         try:
             for x in holders:
                 x.end()
-            await asyncio.to_thread(lambda: [x.join(3) for x in holders if x.is_alive()])
+            await asyncio.to_thread(lambda: [x.join(6) for x in holders if x.is_alive()])
             job.text = await asyncio.to_thread(work)
             job.state, job.fraction = "done", 1.0
         except BoardError as e:

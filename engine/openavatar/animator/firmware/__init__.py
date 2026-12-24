@@ -57,10 +57,13 @@ class _Loader:
             self._reset()
             time.sleep(0.05)
         else:
-            self.s.dtr = self.s.rts = False
-            time.sleep(0.25)
-            self.s.dtr = self.s.rts = True
-            time.sleep(0.05)
+            try:
+                self.s.dtr = self.s.rts = False
+                time.sleep(0.25)
+                self.s.dtr = self.s.rts = True
+                time.sleep(0.05)
+            except OSError:  # a port without these wires: the reset button of the board does the same
+                time.sleep(0.3)
         self.s.reset_input_buffer()
 
     def take(self, n: int, wait: float = 1.0) -> bytes:
