@@ -648,3 +648,38 @@ async def test_an_older_studio_is_named(animator, monkeypatch):
         s.should_exit = True
         await t
     assert await follow.outdated() == ""
+
+
+async def test_a_figure_goes_with_its_own_avatar(animator, monkeypatch):
+    a, new = animator, {n: animator.library.save(templates.make(n))["id"] for n in ("sir-table", "jonaki-full")}
+    here = [{"id": n[0], "name": f"Display {n}", "token": "t" * 12, "avatar": n, "open": False, "app": "studio", "version": "1.2.0", "port": 1} for n in ("Asha", "Sir M. Visvesvaraya", "Jonaki")]
+
+    async def displays():
+        return [dict(d) for d in here]
+
+    async def goes_to():
+        return (await a.follow._target())["display"]
+
+    monkeypatch.setattr(follow, "displays", displays)
+    a.use(new["jonaki-full"])
+    assert await goes_to() == "J"
+    a.use(new["sir-table"])
+    assert await goes_to() == "S"
+    here[0]["open"] = True  # what is open now is what visitors see
+    assert await goes_to() == "A"
+    here[1]["open"] = True
+    assert await goes_to() == "S"
+    a.library.delete(new["sir-table"])
+    a.drive.load(figures.check({"boards": [{"kind": "simulated"}]}))  # a figure of one's own suits nobody in particular
+    here[1]["open"] = False
+    assert await goes_to() == "A"
+
+
+async def test_another_figure_looks_for_its_avatar_again(web, studio, animator):
+    a = animator
+    (await a.web.post("/api/follow", json={"mode": "auto"})).raise_for_status()
+    await until(lambda: a.follow.state == "connected")
+    before = a.follow._turn
+    a.use(a.library.save(templates.make("jonaki-table"))["id"])
+    assert a.follow._turn == before + 1
+    await until(lambda: a.follow.state == "connected" and a.follow._ws is not None)

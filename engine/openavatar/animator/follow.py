@@ -177,7 +177,8 @@ class Follow:
             return {"url": f["url"], "display": f["display"], "token": f["token"], "certificate": f["certificate"]}
         all_ = await self.look()
         mine = [d for d in all_ if d["id"] == f["display"]] if f["mode"] == "here" else all_
-        mine.sort(key=lambda d: (not d["open"], f["mode"] == "here" and d["app"] != f["app"]))  # the one that is open, else the first
+        suits = self.core.drive.figure["suits"].casefold()  # Jonaki's motors go with Jonaki's display
+        mine.sort(key=lambda d: (not d["open"], d["app"] != f["app"] if f["mode"] == "here" else not suits or suits not in d["avatar"].casefold()))  # the one that is open, else the one that fits, else the first
         if not mine:
             self.error = ("" if all_ else await outdated()) or ("" if f["mode"] == "auto" else "The chosen display is not there. Is the Studio or the Runner running?")
             return None

@@ -186,10 +186,12 @@ class AnimatorCore:
     def use(self, fid: str) -> dict:
         f = self.library.get(fid)
         self._count()
-        if self.site["figure"] != fid:
+        if other := self.site["figure"] != fid:
             self.drive.stop()
         self.site.change(figure=fid)
         self._load(f)
+        if other and self.site["follow"]["mode"] == "auto" and self.follow.state == "connected" and not self.follow.open:
+            self.follow.restart()  # perhaps another display fits this figure better
         return f
 
     def save(self, f: dict) -> dict:

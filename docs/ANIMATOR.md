@@ -68,7 +68,7 @@ Motors need time to move. The Animator therefore learns the mouth a moment befor
 
 ## Which avatar
 
-By itself, the figure follows the display that is open on the same PC. Under **Settings, Which avatar** you can choose one for good, or paste the link of a display on another PC. The connection comes back by itself after a restart of either side. When the display is closed, the figure goes to its rest.
+By itself, the figure follows the display that is open on the same PC. If none is open, the Animator offers the one that suits the figure: Jonaki's motors go with Jonaki's display. Under **Settings, Which avatar** you can choose one for good, or paste the link of a display on another PC. The connection comes back by itself after a restart of either side. When the display is closed, the figure goes to its rest.
 
 A figure needs no picture beside it. Minimise the window of the display: the avatar goes on listening, speaking and moving the figure.
 
