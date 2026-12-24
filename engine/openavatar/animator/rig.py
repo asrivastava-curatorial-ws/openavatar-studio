@@ -15,7 +15,8 @@ from . import servos, signals
 from .signals import INDEX, REST
 
 MOUTH = ("jaw", "wide", "round", "upper", "lower", "press")  # must meet the sound; everything else may come a moment later
-JITTER = 50  # ms that orders may be under way
+JITTER = 40  # ms by which one movement may be longer under way than another
+CLOCKS = 45  # ms: display, Animator, board and servo each work in steps of 20 ms and wait for their next one; measured
 LONGEST = 400  # ms: nobody should wait longer for an answer because of slow motors
 SOFT = 0.22  # seconds of smoothing at ease 1
 
@@ -127,7 +128,7 @@ class _Motor:
         self.speed = (m["speed"] or s.speed) * self.per
         self.soft = m["ease"] * SOFT * (0.25 if self.mouth else 1)
         self.gather = 0.02 + 0.3 * m["ease"]
-        self.lag = m["lag"] + self.soft * 1000 + self.gather * 250
+        self.lag = m["lag"] + self.soft * 1000 + self.gather * 250 + CLOCKS
         self.size = m["strength"] * (1.0 if self.mouth else strength)
         self.calm = sum(REST[i] * k for i, k in self.follows)
         self.rest = self.place(REST, 1.0)
@@ -150,7 +151,7 @@ class Rig:
         self.light = {x[0]: x[3] for x in self.lamps}
         self.by = {m.id: m for m in self.motors}
         slow = max((m.lag for m in self.motors if m.mouth), default=0.0)
-        self.lead = int(min(LONGEST, max(0.0, slow + JITTER + max(0, figure["early"])))) if slow else 0
+        self.lead = math.ceil(min(LONGEST, max(0.0, slow + JITTER + max(0, figure["early"])))) if slow else 0
 
     def rest(self) -> dict[str, float]:
         return {m.id: m.rest for m in self.motors}
