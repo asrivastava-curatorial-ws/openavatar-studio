@@ -59,6 +59,24 @@ async def displays() -> list[dict]:
     return out
 
 
+USUAL = (8775, 8765)  # where a Runner and a Studio answer
+
+
+async def outdated() -> str:
+    """Versions before 1.2 know nothing of figures and do not say where they are. That is told, instead of searching for ever."""
+    async with httpx.AsyncClient(trust_env=False, timeout=0.6) as c:
+        for port in USUAL:
+            try:
+                d = (await c.get(f"http://127.0.0.1:{port}/api/health")).json()
+                app, version = str(d["app"]), str(d["version"])
+                old = [int(x) for x in version.split(".")[:2]] < [1, 2]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                continue
+            if app.startswith("OpenAvatar") and old:
+                return f"{app} {version} is running. Figures need version 1.2.0 or newer: please update it."
+    return ""
+
+
 def read_link(text: str) -> dict:
     """The link of a display on another PC, as the Studio and the Runner show it for tablets."""
     m = re.fullmatch(r"\s*(https?)://([\w.\-]+|\[[0-9a-fA-F:]+\])(?::(\d{2,5}))?/stage/([\w:\-]{1,60})#t=([\w\-]{8,100})\s*", text)
@@ -161,7 +179,7 @@ class Follow:
         mine = [d for d in all_ if d["id"] == f["display"]] if f["mode"] == "here" else all_
         mine.sort(key=lambda d: (not d["open"], f["mode"] == "here" and d["app"] != f["app"]))  # the one that is open, else the first
         if not mine:
-            self.error = "" if all_ or f["mode"] == "auto" else "The chosen display is not there. Is the Studio or the Runner running?"
+            self.error = ("" if all_ else await outdated()) or ("" if f["mode"] == "auto" else "The chosen display is not there. Is the Studio or the Runner running?")
             return None
         x = mine[0]
         return {"url": f"http://127.0.0.1:{x['port']}", "display": x["id"], "token": x["token"], "certificate": "", "app": x["app"], "was_open": x["open"]}

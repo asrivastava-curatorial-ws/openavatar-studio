@@ -4,7 +4,7 @@ OpenAvatar Animator is a third app beside the Studio and the Runner. It lets a p
 
 ![The Animator with a figure at work](images/animator.webp)
 
-You need the Studio or the Runner with an avatar, and for the figure a board, servo motors and a supply. To look around, you need none of that: a figure on the screen shows every movement.
+You need the Studio or the Runner with an avatar, version 1.2.0 or newer, and for the figure a board, servo motors and a supply. To look around, you need none of that: a figure on the screen shows every movement.
 
 ## A first test on the table
 
@@ -139,7 +139,7 @@ The Animator starts motors gently and one after the other, keeps every motor wit
 | A servo hums or becomes hot | It pushes against something. Set its end a few degrees earlier |
 | The lips are late | Live, Fine adjustment. Also check that the mouth motors are not set to a slow speed or a high softness |
 | No sound in shows | The Animator must be open on the PC of the figure; its window may be closed if it works in the background |
-| Nothing follows the avatar | The display must be open. Settings, Which avatar says what is found |
+| Nothing follows the avatar | The display must be open, and the Studio or the Runner must be version 1.2.0 or newer. Settings, Which avatar says what is found |
 
 ## In the terminal
 

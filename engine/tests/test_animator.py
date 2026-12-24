@@ -14,7 +14,7 @@ import pytest
 import uvicorn
 import websockets
 
-from openavatar.animator import figures, templates
+from openavatar.animator import figures, follow, templates
 from openavatar.animator.core import AnimatorCore, AnimatorPaths
 from openavatar.animator.follow import FollowError, read_link
 from openavatar.animator.shows import BadShow, Shows, read_wav, write_wav
@@ -626,3 +626,25 @@ async def test_a_tablet_is_signed_out_when_the_pin_changes(animator):
         assert await t == 1012  # told to connect anew
         assert await ends(theirs) == 4403  # and then asked for the new PIN
         assert await ends(r.headers["set-cookie"].split(";")[0]) == "open"  # but not the page on the PC
+
+
+async def test_an_older_studio_is_named(animator, monkeypatch):
+    from fastapi import FastAPI
+
+    said, port = {"app": "OpenAvatar Studio", "version": "1.1.0", "ok": True}, free_port()
+    old = FastAPI()
+    old.get("/api/health")(lambda: said)
+    s = uvicorn.Server(uvicorn.Config(old, port=port, log_config=None))
+    t = asyncio.create_task(s._serve())
+    await until(lambda: s.started)
+    monkeypatch.setattr(follow, "USUAL", (free_port(), port))
+    try:
+        assert "1.1.0 is running" in await follow.outdated()
+        await until(lambda: "please update it" in animator.follow.error)  # shown on the page
+        for version in ("1.2.0", "2.0.1", "?"):
+            said["version"] = version
+            assert await follow.outdated() == ""
+    finally:
+        s.should_exit = True
+        await t
+    assert await follow.outdated() == ""
