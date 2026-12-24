@@ -44,6 +44,10 @@ class Driver:
     def close(self) -> None:
         pass
 
+    def change(self, motors: list[dict]) -> None:
+        """The same motors at the same sockets with other settings. They may be moving just now."""
+        self.motors = motors
+
     def go(self) -> dict[str, float]:
         """Motors on. Returns where the motors are, if they know."""
         return {}

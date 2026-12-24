@@ -40,6 +40,8 @@ class Link(threading.Thread):
         self.want = "off"  # off, on, halted
         self.on = False
         self.at: dict[str, float] = {}
+        self.wide: dict[str, tuple[float, float]] = {}  # motors that may go beyond their ends just now
+        self._told: list[dict] = []  # the motors as the board knows them
         self.out: tuple[dict[str, float | None], dict[str, float]] = ({}, {})
         self.ended, self._before = False, before
 
@@ -82,12 +84,16 @@ class Link(threading.Thread):
         if self.driver:
             try:
                 self.driver.off()
+                end = time.monotonic() + 3
+                while self.on and self.driver.read().state == "resting" and time.monotonic() < end:
+                    time.sleep(0.03)
             except (BoardError, OSError):
                 pass
             self.driver.close()
 
     def _connect(self) -> None:
-        d = boards.make(self.board, self.motors, self.lamps)
+        self._told = self.motors
+        d = boards.make(self.board, self._told, self.lamps)
         try:
             d.open()
         except BoardError as e:
@@ -113,6 +119,11 @@ class Link(threading.Thread):
         self._notify()
 
     def _work(self, d: boards.Driver) -> None:
+        wide = self.wide
+        motors = [{**m, "ends": list(wide[m["id"]])} if m["id"] in wide else m for m in self.motors]
+        if motors != self._told:
+            d.change(motors)
+            self._told = motors
         if self.want == "halted":
             if self.on or self.reading.state == "on":
                 d.halt()
@@ -181,9 +192,8 @@ class Drive:
         """Another figure, or the same one with changes. Boards whose settings have stayed the same keep their connection."""
         with self.lock:
             f = figures.check(figure)
-            was, self.figure = self.state, f
+            was, self.figure, at = self.state, f, dict(self.positions)
             self.rig = Rig(f)
-            self.positions = {}
             new = {}
             for b in f["boards"]:
                 ms = [{**m, "rest": self.rig.by[m["id"]].rest} for m in f["motors"] if m["on"] and m["board"] == b["id"] and m["port"] and m["follows"]]
@@ -208,16 +218,19 @@ class Drive:
                     self._to("off", "The set-up of a board has changed. Start the motors again.")
                     for x in new.values():
                         x.ask("off")
-            elif was == "on":
-                self.rig.begin({})
-            self._out(None)
+            if self.state in ("off", "halted"):
+                self._out(None)
+            else:  # it goes on from where it is
+                self.rig.begin(at)
+                self.rig.widen({k: v for x in new.values() for k, v in x.wide.items()})
+                self.positions = {k: v for k, v in at.items() if k in self.rig.by}
         self._tell("change", None)
 
     @staticmethod
     def _same(x: Link, board: dict, motors: list[dict], lamps: list[dict]) -> bool:
         fixed = lambda b: {k: v for k, v in b.items() if k != "name"}  # noqa: E731
-        what = lambda l, *keys: [[m.get(k) for k in keys] for m in l]  # noqa: E731, E741
-        return fixed(x.board) == fixed(board) and what(x.motors, "id", "port", "ends", "servo", "speed") == what(motors, "id", "port", "ends", "servo", "speed") and what(x.lamps, "id", "port") == what(lamps, "id", "port")
+        what = lambda l: [[m["id"], m["port"]] for m in l]  # noqa: E731, E741
+        return fixed(x.board) == fixed(board) and what(x.motors) == what(motors) and what(x.lamps) == what(lamps)
 
     def start(self) -> None:
         with self.lock:
@@ -267,8 +280,10 @@ class Drive:
                     x.ask("off")
                 self._to("off")
 
-    def hand(self, goals: dict[str, float] | None) -> None:
-        """Set-up: hold these motors at these positions, let go of all others. To be repeated at least every few seconds."""
+    def hand(self, goals: dict[str, float] | None, free: dict[str, tuple[float, float]] | None = None) -> None:
+        """Set-up: hold these motors at these positions, let go of all others. To be repeated at least every few seconds.
+
+        `free`: motors whose ends are being looked for, and how far they may go meanwhile."""
         with self.lock:
             if goals is None:
                 if self.state == "hand":
@@ -282,6 +297,7 @@ class Drive:
             mine = [x for x in self.links.values() if any(m["id"] in known for m in x.motors)]
             if not any(x.connected for x in mine):
                 raise BoardError(next((x.error for x in mine if x.error), "") or "The board of this motor is not connected.")
+            self._widen({k: v for k, v in (free or {}).items() if k in known})
             for k, v in known.items():
                 if k not in self._hand:  # it begins where we believe it to be
                     m = self.rig.by[k]
@@ -293,11 +309,10 @@ class Drive:
             if self.state != "hand":
                 self._to("hand")
 
-    def free(self, motor: str, lo: float, hi: float) -> None:
-        """While its ends are being looked for, a motor may go beyond the ends that it had so far."""
-        with self.lock:
-            if m := self.rig.by.get(motor):
-                m.ends = [lo, hi]
+    def _widen(self, free: dict[str, tuple[float, float]]) -> None:
+        self.rig.widen(free)
+        for x in self.links.values():
+            x.wide = {m["id"]: free[m["id"]] for m in x.motors if m["id"] in free}
 
     def play(self, show: Any) -> None:
         with self.lock:
@@ -306,6 +321,8 @@ class Drive:
     def _to(self, state: str, why: str = "") -> None:
         if state != self.state:
             log.info("motors: %s%s", state, f" ({why})" if why else "")
+        if state != "hand":
+            self._widen({})
         self.state, self.why, self._since = state, why, time.monotonic()
         self._tell("change", None)
 

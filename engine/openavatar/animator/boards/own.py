@@ -177,10 +177,7 @@ class Own(Driver):
             raise BoardError(f"{i['name']} can move at most {i['slots']} motors and lamps.")
         self._ask("B", struct.pack("<HBBH", SILENCE, {"none": 0, "opens": 1, "closes": 2}[b["estop"]], b["relay"], b["hz"]))
         for n, m in enumerate(self.motors):
-            sock, rest = socket(m["port"], i["kind"]), min(m["ends"][1], max(m["ends"][0], m["rest"]))
-            s = servos.BY_ID[m["servo"]]
-            fastest = min(60000, (m["speed"] or s.speed) * s.per_degree * 1.5)  # the Animator itself keeps to the speed; this is the board's own fence
-            self._check(self._ask("C", struct.pack("<BBBHHHH", n, sock, 1, *(round(x) for x in (*m["ends"], rest, max(50, fastest))))), m["name"], m["port"])
+            self._check(self._ask("C", struct.pack("<BBBHHHH", n, socket(m["port"], i["kind"]), 1, *self._fence(m))), m["name"], m["port"])
         for n, x in enumerate(self.lamps, len(self.motors)):
             self._check(self._ask("C", struct.pack("<BBBHHHH", n, socket(x["port"], i["kind"]), 2, 0, 4095, 0, 0)), x["name"], x["port"])
         self._ask("S", what="s")
@@ -201,6 +198,17 @@ class Own(Driver):
             except OSError:
                 pass
             self.s = None
+
+    def _fence(self, m: dict) -> list[int]:
+        """The ends, the rest and the greatest speed of a motor: the board itself keeps to them as well."""
+        s = servos.BY_ID[m["servo"]]
+        return [round(x) for x in (*m["ends"], min(m["ends"][1], max(m["ends"][0], m["rest"])), max(50, min(60000, (m["speed"] or s.speed) * s.per_degree * 1.5)))]
+
+    def change(self, motors: list[dict]) -> None:
+        old, self.motors = self.motors, motors
+        for n, (a, b) in enumerate(zip(old, motors, strict=True)):
+            if self._fence(a) != self._fence(b):
+                self._check(self._ask("E", struct.pack("<BHHHH", n, *self._fence(b))), b["name"], b["port"])
 
     # ------------------------------------------------------------ movement
     def go(self) -> dict[str, float]:

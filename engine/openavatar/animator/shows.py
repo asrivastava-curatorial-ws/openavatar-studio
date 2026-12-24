@@ -200,12 +200,12 @@ def _test() -> tuple[bytes, bytes]:
     """Eight tones, one each second; the jaw is open for exactly as long as each of them is heard."""
     n, rate = 8, 24000
     t = np.arange((n + 1) * RATE) / RATE
-    k = np.clip((0.4 - np.abs((t % 1) - 0.7)) / 0.06 - 4.0, 0, 1) * (t < n)  # open from 0.54 to 0.86 of each second
+    k = np.clip((0.4 - np.abs((t % 1) - 0.7)) / 0.06 - 4.0, 0, 1) * (t < n)  # half open at 0.57 and 0.83 of each second
     m = np.tile(np.array(REST, np.float32), (len(t), 1))
     m[:, INDEX["jaw"]] = k
     m[:, INDEX["speaking"]] = m[:, INDEX["voice"]] = k
     s = np.arange((n + 1) * rate) / rate
-    x = np.clip((0.4 - np.abs((s % 1) - 0.7)) / 0.02 - 12.0, 0, 1) * (s < n)
+    x = np.clip((0.4 - np.abs((s % 1) - 0.7)) / 0.02 - 13.0, 0, 1) * (s < n)
     x *= 0.35 * np.sin(2 * np.pi * 392 * s) + 0.12 * np.sin(2 * np.pi * 784 * s)
     return np.round(m * 100).astype("<i2").tobytes(), write_wav(x * 32767, rate)
 

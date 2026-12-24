@@ -120,6 +120,7 @@ class _Motor:
     def __init__(self, m: dict, strength: float):
         s = servos.BY_ID[m["servo"]]
         self.id, self.ends, self.points = m["id"], m["ends"], m["points"]
+        self.own_ends = m["ends"]
         self.follows = [(INDEX[f], k) for f, k in m["follows"]]
         self.mouth = any(f in MOUTH for f, _ in m["follows"])
         self.per = s.per_degree
@@ -153,6 +154,11 @@ class Rig:
 
     def rest(self) -> dict[str, float]:
         return {m.id: m.rest for m in self.motors}
+
+    def widen(self, free: dict[str, tuple[float, float]]) -> None:
+        """While the ends of a motor are looked for, it may go beyond those that it had so far."""
+        for m in self.motors:
+            m.ends = list(free[m.id]) if m.id in free else m.own_ends
 
     def begin(self, at: dict[str, float]) -> None:
         """The motors are here now (as far as anybody knows)."""

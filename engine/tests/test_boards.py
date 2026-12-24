@@ -185,12 +185,14 @@ def test_feetech(echo):
 
 
 @pytest.mark.parametrize("kind", ["feetech", "dynamixel"])
-def test_a_new_motor_gets_its_number(kind):
+def test_a_new_motor_gets_its_number(kind, monkeypatch):
+    monkeypatch.setattr(bus, "serial_open", lambda port, baud, wait: boards.serial_open(port, baud, 0.002))
     make = FakeFeetech if kind == "feetech" else FakeDynamixel
     for ids, new, says in (([1], 12, None), ([40], 3, None), ([5], 5, None), ([1, 30], 7, "More than one"), ([], 7, "No motor")):
         dev = make(ids)
         port = Port(dev)
         d = boards.make(board(kind, port.name), [], [])
+        d._take = lambda n, wait, d=d: type(d)._take(d, n, min(wait, 0.004) if n < 30 else wait)
         try:
             if says:
                 with pytest.raises(BoardError, match=says):
@@ -397,6 +399,30 @@ def test_own_board_moves_every_motor_and_keeps_its_ends(uno):
     keep(d, far, 0.5)
     assert uno.us(by["jaw"]["port"]) == pytest.approx(by["jaw"]["ends"][1], abs=6)
     assert uno.us(by["forwardL"]["port"]) == pytest.approx(by["forwardL"]["ends"][0], abs=6)
+
+
+def test_ends_can_be_changed_while_the_motors_move(uno):
+    d, ms = own(uno, "sir-table")
+    d.open()
+    d.go()
+    rest = {m["id"]: m["rest"] for m in ms}
+    jaw = ms[0]
+    far = {**rest, "jaw": 2500}
+    assert until(d, far, lambda: uno.us("D3") > jaw["ends"][1] - 5)
+    keep(d, far, 0.3)
+    assert uno.us("D3") <= jaw["ends"][1] + 3
+    seen = []
+    d.change([{**jaw, "ends": [500, 2400]}, *ms[1:]])
+    for _ in range(40):
+        d.send(far, {})
+        seen.append((uno.us("D3"), uno.us("D4")))
+        time.sleep(0.01)
+    assert all(a > 0 and b > 0 for a, b in seen), "no motor is let go meanwhile"
+    assert until(d, far, lambda: uno.us("D3") > 2390) and uno.us("D3") <= 2403
+    with pytest.raises(BoardError, match="did not accept"):
+        d.change([{**jaw, "ends": [100, 2400]}, *ms[1:]])
+    keep(d, far, 0.2)
+    assert uno.us("D3") > 2390, "nonsense changes nothing"
 
 
 def test_own_board_goes_to_rest_when_the_pc_falls_silent(uno):

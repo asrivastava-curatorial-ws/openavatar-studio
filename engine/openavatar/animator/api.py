@@ -131,6 +131,12 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
         core.changed()
         return about()["follow"]
 
+    @r.post("/greet")
+    async def greet():
+        if not await core.follow.greet():
+            raise HTTPException(409, "The display of the avatar is not open.")
+        return {"ok": True}
+
     @r.post("/display/open")
     async def open_display():
         """Opens the display of the avatar in a window of this PC, for figures that have no screen beside them."""
@@ -547,12 +553,13 @@ class Page:
         c, kind = self.core, d.get("type")
         if kind == "hand":
             try:
-                goals = d.get("goals")
-                for m, e in (d.get("free") or {}).items():
-                    board = next((b for b in c.drive.figure["boards"] if any(x["id"] == m and x["board"] == b["id"] for x in c.drive.figure["motors"])), None)
-                    lo, hi = figures.span(board["kind"]) if board else (0, 0)
-                    c.drive.free(m, max(lo, float(e[0])), min(hi, float(e[1])))
-                c.drive.hand({str(k): float(v) for k, v in goals.items()} if isinstance(goals, dict) else None)
+                goals, free = d.get("goals"), {}
+                kinds = {b["id"]: b["kind"] for b in c.drive.figure["boards"]}
+                for m in c.drive.figure["motors"]:
+                    if (e := (d.get("free") or {}).get(m["id"])) and m["board"] in kinds:
+                        lo, hi = figures.span(kinds[m["board"]])
+                        free[m["id"]] = (max(lo, float(e[0])), min(hi, float(e[1])))
+                c.drive.hand({str(k): float(v) for k, v in goals.items()} if isinstance(goals, dict) else None, free)
             except BoardError as e:
                 await self.send({"type": "no", "why": str(e)})
         elif kind == "motion" and isinstance(d.get("v"), list) and len(d["v"]) == len(signals.SIGNALS):

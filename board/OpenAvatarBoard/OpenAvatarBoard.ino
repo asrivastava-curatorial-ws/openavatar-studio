@@ -18,6 +18,7 @@
     H                                                                  h  what this board is
     B  silence ms(2) emergency(1) relay(1) pulses per second(2)        k  forgets all motors, everything off
     C  slot socket kind lo(2) hi(2) rest(2) fastest(2)                 k  one motor (kind 1) or lamp (kind 2)
+    E  slot lo(2) hi(2) rest(2) fastest(2)                             k  other ends for a motor, also while it moves
     G                                                                  k  motors on
     R                                                                  k  glide to rest, then off
     X                                                                  k  everything off now
@@ -247,6 +248,7 @@ static void step(uint32_t t) {
 
 // ------------------------------------------------------------------ orders
 static uint16_t two(const uint8_t* p) { return p[0] | (uint16_t)p[1] << 8; }
+static bool sound(const Slot& s) { return s.lo >= 400 && s.hi <= 2600 && s.lo <= s.hi && s.rest >= s.lo && s.rest <= s.hi; }
 static bool halted() { return estop && (digitalRead(ESTOP_PIN) == HIGH) == (estop == 1); }
 
 static void order(uint8_t kind, const uint8_t* p, uint8_t n) {
@@ -277,10 +279,19 @@ static void order(uint8_t kind, const uint8_t* p, uint8_t n) {
     Slot s = {p[1], p[2], two(p + 3), two(p + 5), two(p + 7), (uint16_t)(two(p + 9) / 50), 0, 0, 0};
     if (s.fastest < 1) s.fastest = 1;
     if (p[0] != used || used >= SLOTS || (s.kind != SERVO && s.kind != LAMP)) { answer(kind, 1); return; }
-    if (s.kind == SERVO && (s.lo < 400 || s.hi > 2600 || s.lo > s.hi || s.rest < s.lo || s.rest > s.hi)) { answer(kind, 3); return; }
+    if (s.kind == SERVO && !sound(s)) { answer(kind, 3); return; }
     if (s.socket < 64 ? !(chips & (1 << (s.socket >> 4))) : !pinStart(s.socket - 64, s.kind)) { answer(kind, 2); return; }
     slots[used++] = s;
     ready = true;
+    answer(kind, 0);
+  } else if (kind == 'E' && n >= 9) {  // other ends for a motor that may be moving just now
+    if (p[0] >= used || slots[p[0]].kind != SERVO) { answer(kind, 1); return; }
+    Slot s = slots[p[0]];
+    s.lo = two(p + 1); s.hi = two(p + 3); s.rest = two(p + 5); s.fastest = two(p + 7) / 50;
+    if (s.fastest < 1) s.fastest = 1;
+    if (!sound(s)) { answer(kind, 3); return; }
+    if (s.want) s.want = s.want < s.lo ? s.lo : s.want > s.hi ? s.hi : s.want;
+    slots[p[0]] = s;
     answer(kind, 0);
   } else if (kind == 'G') {
     if (!ready) { answer(kind, 1); return; }
