@@ -9,11 +9,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = Path(sys.argv[1]) if len(sys.argv) > 1 else next(iter(sorted((ROOT / "desktop/build/engine/python/lib").glob("python3.*/site-packages"))), None)
+SITE = Path(sys.argv[1]) if len(sys.argv) > 1 else next(iter(sorted((ROOT / "desktop/build/engine/python").glob("[lL]ib/**/site-packages"))), None)
 
 INSIDE = [  # name, what for, owner, licence, address
     ("Electron 45", "window and kiosk mode", "OpenJS Foundation and contributors", "MIT; Chromium parts: see LICENSES.chromium.html in the app folder", "https://github.com/electron/electron"),
-    ("Python 3.12, python-build-standalone", "runs the engine", "Python Software Foundation; Astral and contributors", "PSF-2.0 and the licences of its libraries", "https://github.com/astral-sh/python-build-standalone"),
+    ("Python 3.12, on Windows 3.13, python-build-standalone", "runs the engine", "Python Software Foundation; Astral and contributors", "PSF-2.0 and the licences of its libraries", "https://github.com/astral-sh/python-build-standalone"),
     ("Silero VAD 6", "notices speech", "Silero Team", "MIT", "https://github.com/snakers4/silero-vad"),
     ("Smart Turn 3", "hears whether a question is finished", "Daily", "BSD-2-Clause", "https://github.com/pipecat-ai/smart-turn"),
     ("TalkingHead 1.8", "moves the 3D characters; English letter-to-mouth rules; face shapes and skeleton of the built-in characters", "Mika Suominen", "MIT", "https://github.com/met4citizen/TalkingHead"),
@@ -25,6 +25,8 @@ INSIDE = [  # name, what for, owner, licence, address
     ("Draco and Basis Universal decoders", "open compressed 3D models; they come with three.js", "Google; Binomial LLC", "Apache-2.0", "https://github.com/mrdoob/three.js"),
     ("Arduino AVR core 1.8 and Servo library 1.2", "in the ready board programs for Arduino Uno, Nano and Mega; the source of our part is in board/", "Arduino LLC and contributors", "LGPL-2.1-or-later", "https://github.com/arduino/ArduinoCore-avr"),
     ("Arduino-Pico 4.4 with the Pico SDK", "in the ready board program for the Raspberry Pi Pico", "Earle F. Philhower, III and contributors; Raspberry Pi Ltd", "LGPL-2.1-or-later; Pico SDK: BSD-3-Clause; TinyUSB: MIT", "https://github.com/earlephilhower/arduino-pico"),
+    ("Visual C++ runtime libraries", "only in the Windows packages; many parts of the engine need them", "Microsoft Corporation", "Distributable code of Visual Studio", "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files"),
+    ("NSIS", "only in the Windows packages: the set-up program", "Nullsoft and contributors", "zlib/libpng", "https://nsis.sourceforge.io"),
     ("SCOWL word lists", "ordinary English words, so that they are not mistaken for names", "Kevin Atkinson", "SCOWL licence, below", "http://wordlist.aspell.net"),
 ]
 FETCHED = [

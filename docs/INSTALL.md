@@ -1,5 +1,7 @@
 # Install
 
+This is for Ubuntu and other Linux systems. For other PCs see [On Windows and macOS](WINDOWS-MACOS.md). The first start, checking the PC and the command line work the same there.
+
 ## 1. Graphics driver
 
 With an NVIDIA card, check that the driver works:

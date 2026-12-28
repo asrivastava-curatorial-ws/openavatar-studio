@@ -30,8 +30,8 @@ Two examples are ready to add with one click: **Sir M. Visvesvaraya**, who welco
 
 | | To try it | For visitors |
 |---|---|---|
-| System | Ubuntu 24.04 or newer, or another recent Linux, 64-bit | the same |
-| Graphics card | none, with a cloud model for the answers | NVIDIA with 12 to 16 GB, for example RTX A4000, 4070 Ti, 5060 Ti 16 GB |
+| System | Ubuntu 24.04 or newer, or another recent Linux; Windows 10 or 11; macOS 14 or newer; all 64-bit | the same |
+| Graphics card | none, with a cloud model for the answers | NVIDIA with 12 to 16 GB, for example RTX A4000, 4070 Ti, 5060 Ti 16 GB; or a Mac with Apple's processor and 24 GB of memory |
 | Memory | 8 GB | 32 GB or more |
 | Disk | 3 GB | 25 GB on an SSD |
 | Sound | headphones and any microphone | a directional microphone close to the visitor, and a speaker pointing away from it |
@@ -40,12 +40,14 @@ Listening, voices and lip movement use the processor. The graphics card is left 
 
 ## Install
 
-There are three apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, the **Runner** for the PCs in the gallery, and the **Animator** for physical figures. On your own PC:
+There are three apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, the **Runner** for the PCs in the gallery, and the **Animator** for physical figures. On your own PC with Ubuntu:
 
 ```bash
 sudo apt install ./OpenAvatar-Studio-1.3.0-amd64.deb
 openavatar-studio
 ```
+
+On Windows open `OpenAvatar-Studio-1.3.0-setup.exe`, on a Mac the `.dmg`. Both warn, because the files carry no paid certificate; [On Windows and macOS](docs/WINDOWS-MACOS.md) shows what to press.
 
 At the first start you choose two folders, one for models and one for projects, and press **Download all**. The set for a 16 GB graphics card is about 15 GB. Then open the display on the Home page and say hello.
 
@@ -86,6 +88,7 @@ openavatar-animator
 | | |
 |---|---|
 | [Install](docs/INSTALL.md) | graphics driver, folders, updates, command line, problems |
+| [On Windows and macOS](docs/WINDOWS-MACOS.md) | installing, warnings, commands, kiosks, what is different |
 | [The two examples](docs/EXAMPLES.md) | Sir M. Visvesvaraya and the receptionist: voice, books, front desk |
 | [Knowledge](docs/KNOWLEDGE.md) | documents, prepared answers, good answers |
 | [Voices](docs/VOICES.md) | ready-made voices, cloning with permission, old recordings, pronunciation |
@@ -102,7 +105,7 @@ openavatar-animator
 
 ## What has been tested
 
-Version 1.2.0 was developed and tested on a PC without a graphics card.
+This was developed and tested on a Linux PC without a graphics card.
 
 | Tested | Not tested yet |
 |---|---|
@@ -115,7 +118,8 @@ Version 1.2.0 was developed and tested on a PC without a graphics card.
 | A small stand-in for the answering model, and Ollama itself | Gemma 4, Qwen 3.5, BGE-M3 and cloud services |
 | All kinds of avatars, eleven 3D models from other programs, and all display layouts, in a browser | Real glass pyramids, LED fans, 3D televisions and projectors, VR headsets |
 | Texts in Hindi, Kannada and Assamese by the script and by the voices | A review by native speakers, above all of the Assamese and Kannada texts |
-| | Windows: the code is prepared for it, but no build has been made |
+| Windows: the three set-up programs installed and started, a spoken conversation in all four languages and the engine's own tests, all in Wine, an imitation of Windows | Windows on a real PC with a microphone, a graphics card, a touch screen or motor boards |
+| macOS: only that all libraries of the packages fit together | macOS itself |
 
 Please report what you find.
 

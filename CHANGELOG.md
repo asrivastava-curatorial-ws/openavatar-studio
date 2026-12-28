@@ -1,5 +1,27 @@
 # Changes
 
+## 1.3.0 (December 2026)
+
+Studio, Runner and Animator for **Windows and macOS**:
+
+- Set-up programs for Windows 10 and 11, and disk images for Macs with Apple's and with Intel processors. The same pages, projects, figures and models files as on Linux; files can be carried between all three systems
+- Commands such as `openavatar doctor` on Windows and macOS as well
+- Answers on the PC itself with Ollama for Windows and for macOS, which the Studio downloads like the rest. On Macs with Apple's processor, their memory counts as graphics memory when a model is recommended
+- The projects folder is closed to other people who use the same Windows PC, as on Linux
+- When a program is closed, or crashes, nothing of it stays behind on any system
+
+For everybody who builds it:
+
+- GitHub builds all three programs for Linux, Windows and macOS from one tag, installs and starts every package on the system it is for, and drafts one release
+- `scripts/build.sh` works on all three systems, and makes the Windows packages on Linux too
+- The versions of all libraries are fixed, with checksums
+- `scripts/version.py` raises the version everywhere
+
+Corrected:
+
+- Imports and exports kept their temporary files open until the program was closed
+- A models file for another system is opened; the programs that do not fit are left out
+
 ## 1.2.0 (December 2026)
 
 **OpenAvatar Animator**, a third app: a physical figure does what the avatar does, at the same moment.

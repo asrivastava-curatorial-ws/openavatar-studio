@@ -25,11 +25,12 @@ A light on D11 (LED with 330 Ω) shows when the avatar listens.
 
 **Steps:**
 
-1. Install the Animator and open it:
+1. Install the Animator and open it. On Ubuntu:
    ```bash
    sudo apt install ./OpenAvatar-Animator-1.3.0-amd64.deb
    openavatar-animator
    ```
+   For other PCs see [On Windows and macOS](WINDOWS-MACOS.md).
 2. **Figure, New figure**, then *Sir M. Visvesvaraya, table test* or *Jonaki, table test*.
 3. Plug in the Arduino. Under **Boards** press **Install the board program**. That takes a few seconds and needs no Arduino IDE.
 4. Switch on the supply of the servos and press **Start the motors**. Under **Live** press **Look around** or **Every motor in turn**.

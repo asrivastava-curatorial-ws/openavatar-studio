@@ -121,6 +121,6 @@ Project files, models files, figures and shows can be carried between Linux, Win
 
 Version 1.3.0 was made on a Linux PC.
 
-- **Windows:** the engine passed its tests, and the three set-up programs were installed and started, in Wine. That is an imitation of Windows, not Windows itself.
-- **Every release** is also installed and started on a real Windows and on real Macs by GitHub before it is offered. Pictures of that are kept with each build for a week.
+- **Windows:** the engine passed its tests, the three set-up programs were installed and started, and a spoken conversation worked in all four languages, in Wine. That is an imitation of Windows, not Windows itself, and it could not show the windows, only what is in them.
+- **When GitHub builds a release**, it installs and starts every package on a real Windows and on real Macs. What does not start there is left out of the release. Pictures of this stay with the build for a week.
 - **Nobody has yet used it** with a microphone, a graphics card, a touch screen or motor boards on Windows or macOS. Please report what you find.

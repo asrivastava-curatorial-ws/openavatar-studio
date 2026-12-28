@@ -16,6 +16,8 @@ No program can switch off the keys of the desktop itself, such as the Super key 
 
 ## Prepare Ubuntu
 
+For Windows see [A kiosk](WINDOWS-MACOS.md#a-kiosk).
+
 Log in without a password after switching on. Use an account of its own for this, here `kiosk`:
 
 ```bash

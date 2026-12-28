@@ -8,7 +8,7 @@ This file is made by `scripts/licenses.py`.
 | Part | Used for | Made by | Licence |
 |---|---|---|---|
 | [Electron 45](https://github.com/electron/electron) | window and kiosk mode | OpenJS Foundation and contributors | MIT; Chromium parts: see LICENSES.chromium.html in the app folder |
-| [Python 3.12, python-build-standalone](https://github.com/astral-sh/python-build-standalone) | runs the engine | Python Software Foundation; Astral and contributors | PSF-2.0 and the licences of its libraries |
+| [Python 3.12, on Windows 3.13, python-build-standalone](https://github.com/astral-sh/python-build-standalone) | runs the engine | Python Software Foundation; Astral and contributors | PSF-2.0 and the licences of its libraries |
 | [Silero VAD 6](https://github.com/snakers4/silero-vad) | notices speech | Silero Team | MIT |
 | [Smart Turn 3](https://github.com/pipecat-ai/smart-turn) | hears whether a question is finished | Daily | BSD-2-Clause |
 | [TalkingHead 1.8](https://github.com/met4citizen/TalkingHead) | moves the 3D characters; English letter-to-mouth rules; face shapes and skeleton of the built-in characters | Mika Suominen | MIT |
@@ -20,6 +20,8 @@ This file is made by `scripts/licenses.py`.
 | [Draco and Basis Universal decoders](https://github.com/mrdoob/three.js) | open compressed 3D models; they come with three.js | Google; Binomial LLC | Apache-2.0 |
 | [Arduino AVR core 1.8 and Servo library 1.2](https://github.com/arduino/ArduinoCore-avr) | in the ready board programs for Arduino Uno, Nano and Mega; the source of our part is in board/ | Arduino LLC and contributors | LGPL-2.1-or-later |
 | [Arduino-Pico 4.4 with the Pico SDK](https://github.com/earlephilhower/arduino-pico) | in the ready board program for the Raspberry Pi Pico | Earle F. Philhower, III and contributors; Raspberry Pi Ltd | LGPL-2.1-or-later; Pico SDK: BSD-3-Clause; TinyUSB: MIT |
+| [Visual C++ runtime libraries](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files) | only in the Windows packages; many parts of the engine need them | Microsoft Corporation | Distributable code of Visual Studio |
+| [NSIS](https://nsis.sourceforge.io) | only in the Windows packages: the set-up program | Nullsoft and contributors | zlib/libpng |
 | [SCOWL word lists](http://wordlist.aspell.net) | ordinary English words, so that they are not mistaken for names | Kevin Atkinson | SCOWL licence, below |
 
 ### Interface
@@ -45,13 +47,13 @@ MediaPipe Face Mesh is changed in one respect: functions that its glue code buil
 | Package | Version | Licence |
 |---|---|---|
 | annotated-doc | 0.0.7 | MIT |
-| annotated-types | 0.8.0 | MIT |
+| annotated-types | 0.9.0 | MIT |
 | anyio | 4.16.0 | MIT |
 | certifi | 2026.11.20 | Mozilla Public License 2.0 (MPL 2.0) |
 | cffi | 2.1.1 | MIT-0 |
 | click | 8.5.1 | BSD-3-Clause |
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
-| fastapi | 0.168.4 | MIT |
+| fastapi | 0.169.1 | MIT |
 | flatbuffers | 26.12.11 | Apache 2.0 |
 | h11 | 0.16.0 | MIT License |
 | httpcore | 1.0.9 | BSD-3-Clause |
@@ -67,7 +69,7 @@ MediaPipe Face Mesh is changed in one respect: functions that its glue code buil
 | pycparser | 3.12 | BSD-3-Clause |
 | pydantic | 2.14.4 | MIT |
 | pydantic_core | 2.50.5 | MIT |
-| pypdfium2 | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses |
+| pypdfium2 | 5.16.1 | BSD-3-Clause, Apache-2.0, dependency licenses |
 | pyserial | 3.5 | BSD License |
 | python-multipart | 0.0.37 | Apache-2.0 |
 | segno | 1.6.6 | BSD License |

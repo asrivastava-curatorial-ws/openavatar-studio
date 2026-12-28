@@ -5,7 +5,7 @@ The engine stays on the PC. Other devices only show the avatar in their browser,
 ## Switch it on
 
 1. **Settings, Network**: allow tablets, headsets and other PCs. Set a PIN if you want to use the Studio itself from other devices.
-2. If the PC has a firewall:
+2. If the PC has a firewall (Windows and macOS ask by themselves):
 
 ```bash
 sudo ufw allow from 192.168.1.0/24 to any port 8766 proto tcp    # your own network's address range

@@ -15,6 +15,8 @@ sudo apt install ./OpenAvatar-Runner-1.3.0-amd64.deb
 openavatar-runner "Entrance hall.oav"
 ```
 
+That is for Ubuntu; the kiosk may also run [Windows or macOS](WINDOWS-MACOS.md), whatever the Studio runs on.
+
 The set-up page lists what is still missing, in the order in which it is done: models, monitors, microphone, PIN. Then press **Start**.
 
 **F10** brings the set-up back, and so does a finger held for four seconds in the top left corner. Set a PIN under **This PC**; the Runner then asks for it every time.
@@ -91,7 +93,7 @@ The avatar stands exactly in the screen; its hands and the captions come out tow
 2. In the Studio: **Publish, Add a Runner**. Type the address and the code.
 3. From then on, **Send** brings a new version over, on request with the models that are missing. The Runner waits until nobody is talking, then starts afresh within a few seconds.
 
-If the kiosk has a firewall: `sudo ufw allow 8776/tcp`.
+If the kiosk has a firewall: `sudo ufw allow 8776/tcp`. Windows and macOS ask by themselves.
 
 | Stays on the kiosk | Follows the new version |
 |---|---|

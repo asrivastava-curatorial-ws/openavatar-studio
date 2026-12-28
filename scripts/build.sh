@@ -12,11 +12,12 @@ cd "$(dirname "$0")/.."
 ROOT=$(pwd -W 2>/dev/null || pwd) B=$ROOT/desktop/build STEPS=" ${*:-ui engine packs app runner animator} "
 [[ $STEPS != " all " ]] || STEPS=" ui engine packs app runner animator "
 case ${TARGET:-$(uname -s)} in
-  win|MINGW*|MSYS*) OS=win PYV=3.13 ;; # older ones measure time in steps of 16 ms there, too coarse for a conversation and for motors
-  mac|Darwin) OS=mac PYV=3.12 ;;
-  linux|Linux) OS=linux PYV=3.12 ;;
+  win|MINGW*|MSYS*) OS=win PYTHON=3.13.14 ;; # older ones measure time in steps of 16 ms there, too coarse for a conversation and for motors
+  mac|Darwin) OS=mac PYTHON=3.12.13 ;;
+  linux|Linux) OS=linux PYTHON=3.12.13 ;;
   *) echo "TARGET can be linux, win or mac."; exit 1 ;;
 esac
+PYV=${PYTHON%.*}
 case $(uname -s) in MINGW*|MSYS*) HERE=win ;; Darwin) HERE=mac ;; *) HERE=linux ;; esac
 [[ $OS == "$HERE" || $OS-$HERE == win-linux ]] || { echo "Packages for this system can only be made on the system itself."; exit 1; }
 say() { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -32,9 +33,9 @@ if does engine; then
   say "Engine with its own Python for $OS"
   rm -rf "$B/engine" && mkdir -p "$B/engine"
   P=$B/engine/python
-  ID=$PYV PY=$P/bin/python3 L=$P/lib/python$PYV
+  ID=$PYTHON PY=$P/bin/python3 L=$P/lib/python$PYV
   case $OS-$(uname -m) in
-    win-*) ID=cpython-$PYV-windows-x86_64-none PY=$P/python.exe L=$P/Lib LOCK=win-x64 FOR=x86_64-pc-windows-msvc ;;
+    win-*) ID=cpython-$PYTHON-windows-x86_64-none PY=$P/python.exe L=$P/Lib LOCK=win-x64 FOR=x86_64-pc-windows-msvc ;;
     linux-x86_64) LOCK=linux-x64 FOR=x86_64-manylinux_2_28 ;;
     mac-arm64) LOCK=mac-arm64 FOR=aarch64-apple-darwin ;;
     mac-x86_64) LOCK=mac-x64 FOR=x86_64-apple-darwin ;;
@@ -43,7 +44,7 @@ if does engine; then
   export MACOSX_DEPLOYMENT_TARGET=14.0
   S=$L/site-packages
   uv python install "$ID" --install-dir "$B/.python-$OS" --no-bin >/dev/null
-  cp -a "$(find "$B/.python-$OS" -maxdepth 1 -type d -name "cpython-$PYV.*" | sort -V | tail -1)" "$P"
+  cp -a "$(find "$B/.python-$OS" -maxdepth 1 -type d -name "cpython-$PYTHON-*" | head -1)" "$P"
   rm -f "$L/EXTERNALLY-MANAGED"
   cp docs/THIRD_PARTY.md engine/openavatar/data/THIRD_PARTY.md
   rm -rf engine/openavatar/animator/firmware/OpenAvatarBoard && cp -r board/OpenAvatarBoard engine/openavatar/animator/firmware/ # the source, for the Arduino IDE
@@ -62,7 +63,7 @@ if does engine; then
   rm -rf "$P"/{include,share,libs,tcl,Scripts} "$P"/lib/{tcl*,tk*,itcl*,thread*,pkgconfig,libtcl*,libtk*} "$P"/DLLs/{tcl,tk,_tkinter,_test,_ctypes_test,sqlite3_test}* "$L"/{test,idlelib,tkinter,turtledemo,ensurepip,venv,lib2to3,config-*,turtle.py} "$L"/lib-dynload/{_tkinter,_test,_ctypes_test}* "$S"/{pip,setuptools}* "$S"/{bin,Scripts,share}
   if [[ -L $P/python ]]; then rm "$P/python"; fi
   rm -rf "$S"/onnxruntime/{transformers,tools,quantization,datasets,backend} "$S"/numpy/{_core,lib,linalg,fft,ma,random,polynomial,typing,testing}/tests "$S"/numpy/{f2py,doc} "$S"/sherpa_onnx/bin
-  rm -f "$S"/onnxruntime/capi/libonnxruntime.so.* "$S"/sherpa_onnx/lib/{libsherpa-onnx-c*-api.*,sherpa-onnx-c*-api.*}
+  rm -f "$S"/onnxruntime/capi/libonnxruntime.{so.*,*.dylib} "$S"/sherpa_onnx/lib/{libsherpa-onnx-c*-api.*,sherpa-onnx-c*-api.*} "$P"/bin/{2to3,idle3,pip,pydoc3}* "$P"/bin/python*-config
   case $OS in
     linux) rm -f "$P"/lib/libpython3*.so* ;;
     mac) if ! otool -L "$P/bin/python$PYV" | grep -q libpython; then rm -f "$P"/lib/libpython3*.dylib; fi ;;
