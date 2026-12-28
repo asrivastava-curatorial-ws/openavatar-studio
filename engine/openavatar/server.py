@@ -162,8 +162,14 @@ def start_again(args: list[str]) -> None:
 
 
 def port_free(host: str, port: int) -> bool:
+    if sys.platform == "win32":  # there, somebody who listens on all addresses does not stop us from taking one of them
+        with socket.socket() as s:
+            s.settimeout(0.3)
+            if s.connect_ex(("127.0.0.1" if host == "0.0.0.0" else host, port)) == 0:
+                return False
     with socket.socket() as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if sys.platform == "win32" else socket.SO_REUSEADDR, 1)  # on Windows, "reuse" would take the port away from its owner
+        if sys.platform != "win32":  # on Windows "reuse" would take the port away from its owner, and without it a port is free at once after a restart
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((host, port))
             return True

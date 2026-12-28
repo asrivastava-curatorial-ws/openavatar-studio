@@ -38,6 +38,7 @@ class Engine {
     const env = { ...process.env, OPENAVATAR_SUPERVISED: "1", OPENAVATAR_TOKEN: this.token, OPENAVATAR_UI: at("ui", `ui/${this.ui}`), OPENAVATAR_BIN: at("bin", "bin"), PYTHONUNBUFFERED: "1", ...(this.packs ? { OPENAVATAR_PACKS: at("packs", "packs") } : {}), ...this.env };
     env.OPENAVATAR_PARENT = String(process.pid); // the engine ends with us, even if we crash
     if (MAC) env.PATH = `/opt/homebrew/bin:/usr/local/bin:${env.PATH || "/usr/bin:/bin"}`; // programs started from the Dock do not know these
+    if (WIN) { for (const k of Object.keys(env)) if (/^path$/i.test(k)) delete env[k]; env.PATH = `${path.dirname(process.execPath)};${process.env.PATH || ""}`; } // a PC without a driver for its graphics card has no Vulkan; here is one that says so politely
     for (const k of ["PYTHONHOME", "PYTHONPATH", "LD_LIBRARY_PATH", "APPDIR_LIBRARY_PATH"]) delete env[k]; // the bundled Python must not see the system's
     if (!dev) env.PYTHONNOUSERSITE = "1";
     return new Promise((ok, no) => {

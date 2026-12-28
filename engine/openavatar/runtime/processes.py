@@ -104,7 +104,9 @@ class Program:
         out = self._log.open("ab")
         out.write(f"\n--- {time.strftime('%F %T')} starting {cmd[0]}\n".encode())
         out.flush()
-        kw: dict = {"creationflags": 0x08000000} if sys.platform == "win32" else {"start_new_session": True}
+        kw: dict = {"start_new_session": True}
+        if sys.platform == "win32":  # without a window; and Microsoft's libraries, which not every PC has, lie beside our Python
+            kw, env = {"creationflags": 0x08000000}, {"PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")]), **env}
         try:
             self._p = subprocess.Popen(_tied_to_us(cmd), env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)  # noqa: ASYNC220  (returns at once)
             _tie(self._p)

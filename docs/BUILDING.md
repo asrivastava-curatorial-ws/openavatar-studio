@@ -10,11 +10,10 @@ scripts/fetch-parts.sh
 
 Two large parts are kept out of git: the Kannada voice (124 MB) and the cloning server (74 MB). `fetch-parts.sh` takes them from the releases page and checks them. You can also make them yourself, see below.
 
-You need Node 22 or newer, [uv](https://docs.astral.sh/uv/) and, for the installers, `dpkg` and `fakeroot`:
+You need Node 22 or newer and [uv](https://docs.astral.sh/uv/):
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-sudo apt install fakeroot dpkg
 ```
 
 ## Work on it
@@ -22,8 +21,8 @@ sudo apt install fakeroot dpkg
 ```bash
 # the engine, in one terminal
 cd engine
-uv venv --python 3.12 && uv pip install -e '.[dev]'
-uv run openavatar serve
+uv venv --python 3.12 && uv pip install -r locks/linux-x64.txt && uv pip install -e '.[dev]'
+uv run --no-sync openavatar serve
 ```
 
 ```bash
@@ -49,7 +48,7 @@ npm run animator      # the Animator
 ## Test
 
 ```bash
-cd engine && uv run ruff check . && uv run pytest -q
+cd engine && uv run --no-sync ruff check . && uv run --no-sync pytest -q
 cd ../ui && npm run check && npm run build
 ```
 
@@ -81,29 +80,117 @@ cp out/pico/OpenAvatarBoard.ino.uf2 $F/pico.uf2
 
 If the orders between PC and board change, raise `VERSION_MINOR` in the sketch and `PROGRAM` in `engine/openavatar/animator/boards/own.py`; the Animator then offers the update.
 
-## Make the installers
+## Make the packages on GitHub
+
+This needs no PC of each kind: GitHub builds all three programs for Linux, Windows and macOS, installs and starts every package on the system it is for, and drafts one release with all of them.
 
 ```bash
-scripts/build.sh          # everything; results are in release/
-scripts/build.sh app      # only the Studio's installers, after a change in desktop/
-scripts/build.sh runner   # only the Runner's
-scripts/build.sh animator # only the Animator's
+python3 scripts/version.py 1.4.0        # writes the number into every file that names it
+sed -i '2r /dev/stdin' CHANGELOG.md <<'EOF'
+## 1.4.0 (January 2027)
+
+- What is new; this becomes the text of the release
+
+EOF
+git commit -am "Version 1.4.0"
+git tag v1.4.0
+git push origin main v1.4.0
+gh run watch                            # about an hour the first time, less later
+gh release edit v1.4.0 --draft=false --latest
 ```
 
-The engine gets a Python of its own, so the result runs on any 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04). Build on an older system to support older ones.
-
-## Publish a release
+To get the packages without a release, for example to try a change:
 
 ```bash
-git tag v1.3.0
-git push origin main v1.3.0
+gh workflow run release.yml
+gh run watch
+gh run download --pattern "packages-*"  # or only packages-windows, packages-mac-arm64 ...
 ```
 
-GitHub Actions then tests, builds and drafts the release (`.github/workflows/release.yml`). Check the draft and publish it. By hand:
+If a package does not pass its try-out, it is left out of the draft, and the run says so. `gh run view --log-failed` shows why; `gh run rerun --failed` tries again and adds it to the draft. The packages, and pictures of the programs while they were tried, stay with the run for a week.
+
+## Make the packages yourself
+
+`scripts/build.sh` makes the packages for the system it runs on. Results are in `release/`.
+
+**On Ubuntu 24.04**
 
 ```bash
+sudo apt install fakeroot dpkg
+scripts/fetch-parts.sh
 scripts/build.sh
-gh release create v1.3.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.2.0" --notes-file CHANGELOG.md
+```
+
+**On Windows.** In PowerShell:
+
+```powershell
+winget install Git.Git
+winget install OpenJS.NodeJS.LTS
+winget install astral-sh.uv
+```
+
+Then in **Git Bash**:
+
+```bash
+git clone https://github.com/asrivastava-curatorial-ws/openavatar-studio.git
+cd openavatar-studio
+scripts/fetch-parts.sh
+scripts/build.sh
+```
+
+**On a Mac.** The result is for the kind of processor that this Mac has.
+
+```bash
+xcode-select --install
+brew install node uv
+git clone https://github.com/asrivastava-curatorial-ws/openavatar-studio.git
+cd openavatar-studio
+scripts/fetch-parts.sh
+scripts/build.sh
+```
+
+**For Windows, on Ubuntu.** The packager needs Wine for the uninstaller:
+
+```bash
+sudo dpkg --add-architecture i386 && sudo apt update
+sudo apt install wine64 wine32:i386
+TARGET=win scripts/build.sh
+```
+
+Single steps, after a change:
+
+```bash
+scripts/build.sh ui             # the pages
+scripts/build.sh engine         # the engine with its own Python
+scripts/build.sh app            # only the Studio's packages; runner and animator likewise
+```
+
+The engine gets a Python of its own, so the packages need nothing on the PC. On Linux they run with glibc 2.39 or newer (Ubuntu 24.04); build on an older system to support older ones.
+
+**The cloning server** that speaks Hindi and Kannada with cloned voices comes with `fetch-parts.sh` for Linux only. On Windows and on Macs with Apple's processor, build it once with `tools/build-zonos.sh`; what it needs is written at its top. Without it everything else works.
+
+### Versions of the libraries
+
+`engine/locks/` names every Python package in the engine with its version and checksum, for each system, so that a build next month contains what was tested today. To take newer ones:
+
+```bash
+scripts/lock.sh
+```
+
+Then test and commit. `ui/package-lock.json` and `desktop/package-lock.json` do the same for the pages and the desktop programs; `npm update` in those folders takes newer ones.
+
+### Signed packages
+
+Unsigned packages work, but Windows and macOS warn when they are opened. With certificates the warnings go away. Give them to GitHub as secrets, and the next build signs by itself:
+
+```bash
+base64 -w0 windows.pfx | gh secret set WIN_CERTIFICATE
+gh secret set WIN_CERTIFICATE_PASSWORD
+base64 -w0 developer-id.p12 | gh secret set MAC_CERTIFICATE          # "Developer ID Application", from the Apple Developer Program
+gh secret set MAC_CERTIFICATE_PASSWORD
+gh secret set APPLE_ID
+gh secret set APPLE_APP_SPECIFIC_PASSWORD                            # from account.apple.com
+gh secret set APPLE_TEAM_ID
 ```
 
 ## Make the large parts yourself

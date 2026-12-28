@@ -1,6 +1,7 @@
 """The engine as a child of the desktop program: it closes when it is asked to, and does not stay behind alone."""
 
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -11,6 +12,7 @@ import psutil
 import pytest
 
 from openavatar.runtime.processes import free_port
+from openavatar.server import port_free
 
 TOKEN = "testtoken-testtoken-testtoken-1234"
 
@@ -73,3 +75,19 @@ asyncio.run(go())
     engine.kill()
     psutil.wait_procs([helper], timeout=15)
     assert not helper.is_running() or helper.status() == psutil.STATUS_ZOMBIE
+
+
+@pytest.mark.parametrize("where", ["127.0.0.1", "0.0.0.0"])
+def test_a_port_is_taken_while_somebody_listens_and_free_after_a_restart(where):
+    with socket.socket() as other:
+        if sys.platform != "win32":
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as every server does there, ours too
+        other.bind((where, 0))
+        other.listen()
+        port = other.getsockname()[1]
+        assert not port_free("127.0.0.1", port) and not port_free("0.0.0.0", port)
+        page = socket.create_connection(("127.0.0.1", port))
+        ours, _ = other.accept()
+        ours.close()  # the engine closes first, while the page is still there
+    assert port_free("127.0.0.1", port)
+    page.close()

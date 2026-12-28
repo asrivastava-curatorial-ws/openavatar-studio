@@ -1,33 +1,139 @@
 name: Release
+# Builds Studio, Runner and Animator for Linux, Windows and macOS, tries every package on the machine that made it, and drafts one release with all of them.
+# A tag such as v1.4.0 starts it. "Run workflow" on GitHub's Actions page makes the same packages without a release, to try them first.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency: { group: "release-${{ github.ref }}", cancel-in-progress: true }
+defaults: { run: { shell: bash } }
+
 jobs:
-  linux:
+  interface:
     runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
+      - run: scripts/build.sh ui
+      - uses: actions/upload-artifact@v7
+        with: { name: ui, path: "ui/dist*", retention-days: 1, if-no-files-found: error }
+
+  packages:
+    name: ${{ matrix.name }}
+    needs: interface
+    strategy:
+      fail-fast: false # a fault on one system does not hold up the others
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04 }
+          - { name: windows, os: windows-2025 }
+          - { name: mac-arm64, os: macos-15 }
+          - { name: mac-x64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with: { name: ui, path: ui }
       - run: scripts/fetch-parts.sh
-      - run: scripts/build.sh
-      - name: Try the installer
+
+      # The cloning server for Windows and for Apple's processors. If it cannot be built, everything else still works; only cloned voices in Hindi and Kannada are missing there.
+      - name: The cloning server of an earlier run
+        id: cloning
+        if: matrix.name == 'windows' || matrix.name == 'mac-arm64'
+        uses: actions/cache@v5
+        with: { path: "bin/zonos3-server*", key: "cloning-${{ matrix.name }}-${{ hashFiles('tools/build-zonos.sh') }}" }
+      - name: Microsoft's compiler
+        if: matrix.name == 'windows' && steps.cloning.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with: { arch: x64 }
+      - name: Tools for graphics cards
+        if: matrix.name == 'windows' && steps.cloning.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: pwsh
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q ./release/*.deb
-          openavatar storage --models "$HOME/m" --projects "$HOME/p"
-          openavatar models list
-          timeout 20 openavatar serve --port 8790 --port-fixed > serve.log 2>&1 &
-          sleep 12; curl -fsS http://127.0.0.1:8790/api/health; cat serve.log
-          openavatar project new Hall && openavatar project save Hall "$HOME/hall.oav"
-          openavatar-runner open "$HOME/hall.oav"
-          timeout 20 openavatar-runner serve --port 8795 --port-fixed > runner.log 2>&1 &
-          sleep 12; curl -fsS http://127.0.0.1:8795/api/health; cat runner.log
-          openavatar-animator boards
-          timeout 20 openavatar-animator serve --port 8797 --port-fixed > animator.log 2>&1 &
-          sleep 8; curl -fsS http://127.0.0.1:8797/api/health; cat animator.log
+          $v = "1.4.313.2"
+          curl.exe -fL --retry 5 -o VulkanSDK.exe "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe"
+          Start-Process .\VulkanSDK.exe -ArgumentList "--accept-licenses --default-answer --confirm-command install" -Wait
+          Remove-Item VulkanSDK.exe
+          "VULKAN_SDK=C:\VulkanSDK\$v" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\$v\Bin" >> $env:GITHUB_PATH
+      - name: Build the cloning server
+        if: (matrix.name == 'windows' || matrix.name == 'mac-arm64') && steps.cloning.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 90
+        run: |
+          command -v ninja || brew install ninja
+          tools/build-zonos.sh "$([[ $RUNNER_OS == Windows ]] && echo D:/z || echo "$RUNNER_TEMP/z")" # a short name: Windows stops at 260 letters
+
+      - name: Build the packages
+        env: # with these secrets the packages are signed; without them they work too, but the systems warn, see docs/BUILDING.md
+          CSC_LINK: ${{ startsWith(matrix.name, 'mac') && secrets.MAC_CERTIFICATE || matrix.name == 'windows' && secrets.WIN_CERTIFICATE || '' }}
+          CSC_KEY_PASSWORD: ${{ startsWith(matrix.name, 'mac') && secrets.MAC_CERTIFICATE_PASSWORD || matrix.name == 'windows' && secrets.WIN_CERTIFICATE_PASSWORD || '' }}
+          APPLE_ID: ${{ startsWith(matrix.name, 'mac') && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ startsWith(matrix.name, 'mac') && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ startsWith(matrix.name, 'mac') && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          for v in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do [[ ${!v} ]] || unset $v; done
+          scripts/build.sh engine packs app runner animator
+      - uses: actions/upload-artifact@v7 # kept even if the try-out below finds something
+        with:
+          name: packages-${{ matrix.name }}
+          path: |
+            release/*.deb
+            release/*.AppImage
+            release/*-setup.exe
+            release/*.dmg
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Install and try them
+        if: runner.os != 'Windows'
+        timeout-minutes: 25
+        run: .github/try.sh
+      - name: Install and try them on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 25
+        shell: pwsh
+        run: .github/try.ps1
+      - name: Pictures and logs of the try-out
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with: { name: "try-out-${{ matrix.name }}", path: tried, retention-days: 7, if-no-files-found: ignore }
+      - run: mkdir -p ok && date > "ok/${{ matrix.name }}.txt"
+      - uses: actions/upload-artifact@v7
+        with: { name: "ok-${{ matrix.name }}", path: ok, retention-days: 7 }
+
+  draft:
+    needs: packages
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: all, pattern: "packages-*" }
+      - uses: actions/download-artifact@v8
+        with: { path: ok, pattern: "ok-*", merge-multiple: true }
       - name: Draft the release
-        run: gh release create "$GITHUB_REF_NAME" release/*.deb release/*.AppImage release/SHA256SUMS --draft --title "OpenAvatar Studio ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
-        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir release
+          for n in linux windows mac-arm64 mac-x64; do
+            if [[ -f ok/$n.txt ]]; then mv "all/packages-$n"/* release/
+            else echo "::warning title=$n is not in the release::Its packages were not built, or did not pass their try-out. See the log of the job \"$n\"."; fi
+          done
+          cd release; ls OpenAvatar-* > /dev/null
+          sha256sum OpenAvatar-* | tee SHA256SUMS
+          awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' ../CHANGELOG.md > ../notes.md
+          cat ../docs/DOWNLOADS.md >> ../notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then gh release upload "$TAG" ./* --clobber
+          else gh release create "$TAG" ./* --draft --title "OpenAvatar ${TAG#v}" --notes-file ../notes.md; fi
