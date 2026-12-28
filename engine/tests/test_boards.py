@@ -5,6 +5,7 @@ import os
 import select
 import socket
 import struct
+import sys
 import threading
 import time
 from pathlib import Path
@@ -47,6 +48,8 @@ class Port:
 
 
 def board(kind, port="", **more):
+    if kind == "feetech" and sys.platform == "darwin":
+        more = {"baud": 115200, **more}  # an imitated cable on a Mac knows only the speeds of terminals; a real one runs at 1,000,000
     return figures.check({"boards": [{"id": "b", "kind": kind, "port": port, **more}]})["boards"][0]
 
 

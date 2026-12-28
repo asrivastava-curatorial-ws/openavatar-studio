@@ -19,7 +19,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: ui/package-lock.json }
       - run: scripts/build.sh ui
       - uses: actions/upload-artifact@v7
-        with: { name: ui, path: "ui/dist*", retention-days: 1, if-no-files-found: error }
+        with: { name: ui, path: "ui/dist*", retention-days: 7, if-no-files-found: error, overwrite: true } # as long as a failed job can be run again
 
   packages:
     name: ${{ matrix.name }}
@@ -94,6 +94,7 @@ jobs:
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+          overwrite: true
 
       - name: Install and try them
         if: runner.os != 'Windows'
@@ -107,10 +108,10 @@ jobs:
       - name: Pictures and logs of the try-out
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
-        with: { name: "try-out-${{ matrix.name }}", path: tried, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "try-out-${{ matrix.name }}", path: tried, retention-days: 7, if-no-files-found: ignore, overwrite: true }
       - run: mkdir -p ok && date > "ok/${{ matrix.name }}.txt"
       - uses: actions/upload-artifact@v7
-        with: { name: "ok-${{ matrix.name }}", path: ok, retention-days: 7 }
+        with: { name: "ok-${{ matrix.name }}", path: ok, retention-days: 7, overwrite: true }
 
   draft:
     needs: packages
@@ -121,16 +122,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: all, pattern: "packages-*" }
+        with: { path: all, pattern: "packages-*", merge-multiple: true }
       - uses: actions/download-artifact@v8
         with: { path: ok, pattern: "ok-*", merge-multiple: true }
       - name: Draft the release
         run: |
           mkdir release
-          for n in linux windows mac-arm64 mac-x64; do
-            if [[ -f ok/$n.txt ]]; then mv "all/packages-$n"/* release/
+          while read -r n files; do
+            if [[ -f ok/$n.txt ]]; then (cd all && mv $files ../release/)
             else echo "::warning title=$n is not in the release::Its packages were not built, or did not pass their try-out. See the log of the job \"$n\"."; fi
-          done
+          done <<'EOF'
+          linux *.deb *.AppImage
+          windows *-setup.exe
+          mac-arm64 *-mac-arm64.dmg
+          mac-x64 *-mac-x64.dmg
+          EOF
           cd release; ls OpenAvatar-* > /dev/null
           sha256sum OpenAvatar-* | tee SHA256SUMS
           awk -v v="${TAG#v}" '/^## /{p=($2==v);next} p' ../CHANGELOG.md > ../notes.md

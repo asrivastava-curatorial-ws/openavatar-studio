@@ -11,7 +11,7 @@ OpenAvatar Runner is a small second app. The Studio is for you; the Runner is fo
 **On the kiosk**, install the Runner and open the file, with a double click or like this:
 
 ```bash
-sudo apt install ./OpenAvatar-Runner-1.3.0-amd64.deb
+sudo apt install ./OpenAvatar-Runner-1.3.1-amd64.deb
 openavatar-runner "Entrance hall.oav"
 ```
 

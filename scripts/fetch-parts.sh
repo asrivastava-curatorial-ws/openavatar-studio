@@ -9,7 +9,7 @@ URL=${PARTS_URL:-https://github.com/asrivastava-curatorial-ws/openavatar-studio/
 SHA=b3c6d26978555234c970ffcf81cb06af178d35b5376574a6a388b5df1cef7fc1
 FILES=(packs/voice-{kn,as}-indictts/{encoder,decoder,vocoder}.onnx bin/zonos3-server)
 [[ $(uname -s) == Linux ]] || unset 'FILES[6]' # the server is for Linux; tools/build-zonos.sh makes it for other systems
-check() { if command -v sha256sum > /dev/null; then sha256sum -c -; else shasum -a 256 -c -; fi; }
+check() { if [[ $(uname -s) == Darwin ]]; then shasum -a 256 -c -; else sha256sum -c -; fi; }
 
 if [[ ${1:-} == pack ]]; then
   mkdir -p release

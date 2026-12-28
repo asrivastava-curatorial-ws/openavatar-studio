@@ -12,7 +12,7 @@ if [[ $(uname -s) == Darwin ]]; then
   for f in release/OpenAvatar-*.dmg; do
     at=$(hdiutil attach -nobrowse -readonly "$f" | sed -n 's|.*\(/Volumes/.*\)|\1|p' | head -1)
     for a in "$at"/OpenAvatar*.app; do ditto "$a" "/Applications/$(basename "$a")"; done
-    hdiutil detach "$at" > /dev/null
+    hdiutil detach "$at" > /dev/null || hdiutil detach -force "$at" > /dev/null || true
   done
   for a in Studio Runner Animator; do codesign --verify --deep --strict "/Applications/OpenAvatar $a.app" && echo "OpenAvatar $a: the seal is whole"; done
   program() { echo "/Applications/OpenAvatar $1.app/Contents/MacOS/OpenAvatar $1"; }
@@ -37,16 +37,17 @@ studio=$(command_of Studio openavatar) runner=$(command_of Runner openavatar-run
 "$animator" storage --projects "$T/figures"
 "$animator" boards
 
+logs() { find "$T" -name engine.log -exec sh -c 'echo "--- $1"; tail -n 40 "$1"' _ {} \; ; }
 try() { # name and port of a program: it must start, show its engine, stay, and leave nothing behind
   say "OpenAvatar $1"
   "$(program "$1")" > "tried/$1.log" 2>&1 &
   local pid=$! ok=
   for _ in $(seq 90); do curl -fsS "http://127.0.0.1:$2/api/health" 2> /dev/null && ok=1 && break; sleep 1; done
   sleep 10; picture "$1"
-  [[ $ok ]] && kill -0 $pid || { echo "OpenAvatar $1 did not start:"; tail -40 "tried/$1.log"; return 1; }
+  [[ $ok ]] && kill -0 $pid || { echo "OpenAvatar $1 did not start:"; tail -n 40 "tried/$1.log"; logs; return 1; }
   kill -TERM $pid
   for _ in $(seq 25); do pgrep -f "OpenAvatar $1.*/engine/python/" > /dev/null || { echo " started and closed"; return 0; }; sleep 1; done
-  echo "The engine of OpenAvatar $1 stayed behind."; return 1
+  echo "The engine of OpenAvatar $1 stayed behind."; logs; return 1
 }
 try Studio 8765
 try Runner 8775

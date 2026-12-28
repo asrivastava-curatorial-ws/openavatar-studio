@@ -76,10 +76,10 @@ sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall t
 Copy this folder and the app's `.deb`. The packages for Windows and macOS need nothing else. On the exhibit's PC with Ubuntu:
 
 ```bash
-sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.3.0-amd64.deb
+sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.3.1-amd64.deb
 ```
 
-The Runner needs only the last two of these packages and `./OpenAvatar-Runner-1.3.0-amd64.deb`. The Animator needs no models and only `libvulkan1`.
+The Runner needs only the last two of these packages and `./OpenAvatar-Runner-1.3.1-amd64.deb`. The Animator needs no models and only `libvulkan1`.
 """
 
 FOR_16_GB = {"hear-nemotron", "hear-omnilingual", "speak-supertonic", "clone-pocket", "clone-zonos", "program-ollama", "answer-gemma4-12b", "meaning-bge-m3"}

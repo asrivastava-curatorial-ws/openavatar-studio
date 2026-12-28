@@ -85,9 +85,9 @@ def test_a_port_is_taken_while_somebody_listens_and_free_after_a_restart(where):
         other.bind((where, 0))
         other.listen()
         port = other.getsockname()[1]
-        assert not port_free("127.0.0.1", port) and not port_free("0.0.0.0", port)
         page = socket.create_connection(("127.0.0.1", port))
         ours, _ = other.accept()
+        assert not port_free("127.0.0.1", port) and not port_free("0.0.0.0", port)
         ours.close()  # the engine closes first, while the page is still there
     assert port_free("127.0.0.1", port)
     page.close()

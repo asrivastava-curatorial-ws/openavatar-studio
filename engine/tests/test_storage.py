@@ -30,12 +30,12 @@ def test_two_folders_are_remembered(tmp_path):
     assert again.ollama_models.is_relative_to(again.models) and again.db.is_relative_to(again.projects)
 
 
-def _others(folder: Path) -> bool:
-    """May other people who use this PC look into the folder?"""
+def _others(folder: Path) -> str:
+    """The rights of the folder, if other people who use this PC may look into it."""
     if os.name == "posix":
-        return bool(folder.stat().st_mode & 0o077)
+        return oct(folder.stat().st_mode) if folder.stat().st_mode & 0o077 else ""
     said = subprocess.run(["icacls", str(folder)], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout
-    return said.count("(F)") != 3 or "(I)" in said  # this person, the system and the administrators, and nothing from the drive
+    return said if said.count("(F)") != 3 or said.count(":(") != 3 or "(I)" in said else ""  # this person, the system and the administrators, and nothing from the drive
 
 
 @pytest.mark.skipif(sys.platform == "win32" and hasattr(__import__("ctypes").windll.ntdll, "wine_get_version"), reason="Wine does not change such rights")

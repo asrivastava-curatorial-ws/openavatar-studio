@@ -20,7 +20,9 @@ function begin(name, id) {
   app.commandLine.appendSwitch("disable-background-networking");
 }
 
-const freePort = (want) => new Promise((ok) => { const s = net.createServer(); s.once("error", () => (want ? ok(freePort(0)) : ok(0))); s.listen(want, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
+/** Does somebody answer there? Windows and macOS would let us take the port of a program that listens at all addresses. */
+const taken = (port) => new Promise((ok) => { const s = net.connect({ port, host: "127.0.0.1" }), end = (yes) => { s.destroy(); ok(yes); }; s.setTimeout(300, () => end(false)); s.once("connect", () => end(true)); s.once("error", () => end(false)); });
+const freePort = async (want) => (want && (await taken(want)) ? freePort(0) : new Promise((ok) => { const s = net.createServer(); s.once("error", () => (want ? ok(freePort(0)) : ok(0))); s.listen(want, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); }));
 
 /** Our engine as a child of this program. When it stops, it is started again; the pages reconnect by themselves. */
 class Engine {

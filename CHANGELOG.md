@@ -1,6 +1,6 @@
 # Changes
 
-## 1.3.0 (December 2026)
+## 1.3.1 (December 2026)
 
 Studio, Runner and Animator for **Windows and macOS**:
 
@@ -21,6 +21,11 @@ Corrected:
 
 - Imports and exports kept their temporary files open until the program was closed
 - A models file for another system is opened; the programs that do not fit are left out
+- Rights that other people had been given on the projects folder itself, on Windows, are taken away too, not only those that come from the drive
+- If another program already listens at the usual port, ours take the next free one on Windows and macOS as well
+- A cable or adapter that cannot run at the speed chosen for the motors is named as the reason, instead of "not connected"
+
+Version 1.3.0 was only tried out on GitHub and never released.
 
 ## 1.2.0 (December 2026)
 

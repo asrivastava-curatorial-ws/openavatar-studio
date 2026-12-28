@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import sys
@@ -115,6 +116,8 @@ def serial_open(port: str, baud: int, timeout: float = 0.05):
             raise BoardError(f"Another program is using {port}. Close it, for example the Arduino IDE.") from e
         raise BoardError("The board is not connected. Check its USB cable.") from e
     except (OSError, ValueError) as e:
+        if isinstance(e, ValueError) or e.errno in (errno.ENOTTY, errno.EINVAL):
+            raise BoardError(f"The cable or adapter at {port} cannot run at {baud} baud.") from e
         raise BoardError("The board is not connected. Check its USB cable.") from e
     return s
 

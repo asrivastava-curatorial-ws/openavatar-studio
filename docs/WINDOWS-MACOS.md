@@ -12,21 +12,21 @@ Studio, Runner and Animator are the same programs as on Linux, with the same pag
 
 ### Install
 
-1. Open `OpenAvatar-Studio-1.3.0-setup.exe`. Windows says that it protected your PC, because the file carries no paid certificate. Press **More info**, then **Run anyway**.
+1. Open `OpenAvatar-Studio-1.3.1-setup.exe`. Windows says that it protected your PC, because the file carries no paid certificate. Press **More info**, then **Run anyway**.
 2. The set-up asks for an administrator, because the program is installed for everybody who uses the PC. That way the account of a kiosk has it too.
 3. Start **OpenAvatar Studio** from the Start menu.
 
 To make sure that the file arrived whole, compare the two lines that this shows in PowerShell:
 
 ```powershell
-(Get-FileHash .\OpenAvatar-Studio-1.3.0-setup.exe).Hash.ToLower()
+(Get-FileHash .\OpenAvatar-Studio-1.3.1-setup.exe).Hash.ToLower()
 Select-String "Studio-1.3.0-setup" .\SHA256SUMS
 ```
 
 On many PCs, without a window, as administrator:
 
 ```powershell
-.\OpenAvatar-Studio-1.3.0-setup.exe /S
+.\OpenAvatar-Studio-1.3.1-setup.exe /S
 ```
 
 ### Commands
@@ -119,8 +119,9 @@ Project files, models files, figures and shows can be carried between Linux, Win
 
 ## What has been tried
 
-Version 1.3.0 was made on a Linux PC.
+The programs are made on a Linux PC.
 
-- **Windows:** the engine passed its tests, the three set-up programs were installed and started, and a spoken conversation worked in all four languages, in Wine. That is an imitation of Windows, not Windows itself, and it could not show the windows, only what is in them.
+- **With every change**, GitHub runs the engine's own tests on a real Windows, a real Mac and Linux.
+- **Windows, by hand:** the three set-up programs were installed and started, and a spoken conversation worked in all four languages, in Wine. That is an imitation of Windows, not Windows itself, and it could not show the windows, only what is in them.
 - **When GitHub builds a release**, it installs and starts every package on a real Windows and on real Macs. What does not start there is left out of the release. Pictures of this stay with the build for a week.
 - **Nobody has yet used it** with a microphone, a graphics card, a touch screen or motor boards on Windows or macOS. Please report what you find.

@@ -60,7 +60,9 @@ if does engine; then
   fi
 
   # leave out what a museum PC never needs, and second copies for programs in other languages
-  rm -rf "$P"/{include,share,libs,tcl,Scripts} "$P"/lib/{tcl*,tk*,itcl*,thread*,pkgconfig,libtcl*,libtk*} "$P"/DLLs/{tcl,tk,_tkinter,_test,_ctypes_test,sqlite3_test}* "$L"/{test,idlelib,tkinter,turtledemo,ensurepip,venv,lib2to3,config-*,turtle.py} "$L"/lib-dynload/{_tkinter,_test,_ctypes_test}* "$S"/{pip,setuptools}* "$S"/{bin,Scripts,share}
+  # (on Windows and most Macs "lib" and "Lib" are one folder; on Windows that is where Python itself lives, threading.py for example)
+  [[ $OS == win ]] || rm -rf "$P"/lib/{tcl*,tk*,itcl*,thread*,pkgconfig,libtcl*,libtk*}
+  rm -rf "$P"/{include,share,libs,tcl,Scripts} "$P"/DLLs/{tcl,tk,_tkinter,_test,_ctypes_test,sqlite3_test}* "$L"/{test,idlelib,tkinter,turtledemo,ensurepip,venv,lib2to3,config-*,turtle.py} "$L"/lib-dynload/{_tkinter,_test,_ctypes_test}* "$S"/{pip,setuptools}* "$S"/{bin,Scripts,share}
   if [[ -L $P/python ]]; then rm "$P/python"; fi
   rm -rf "$S"/onnxruntime/{transformers,tools,quantization,datasets,backend} "$S"/numpy/{_core,lib,linalg,fft,ma,random,polynomial,typing,testing}/tests "$S"/numpy/{f2py,doc} "$S"/sherpa_onnx/bin
   rm -f "$S"/onnxruntime/capi/libonnxruntime.{so.*,*.dylib} "$S"/sherpa_onnx/lib/{libsherpa-onnx-c*-api.*,sherpa-onnx-c*-api.*} "$P"/bin/{2to3,idle3,pip,pydoc3}* "$P"/bin/python*-config

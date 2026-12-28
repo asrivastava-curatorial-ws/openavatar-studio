@@ -79,9 +79,10 @@ def private(folder: Path) -> None:
     if os.name == "posix":
         os.chmod(folder, 0o700)
         return
-    # On Windows this person, the system and the administrators keep their rights, and only then those that come from the drive are taken away. So nobody is locked out.
+    # On Windows: away with rights that somebody has given to this very folder; then this person, the system and the administrators get theirs,
+    # and only after that the rights that come from the drive are taken away. So nobody is locked out.
     me = "\\".join(v for v in (os.environ.get("USERDOMAIN"), os.environ.get("USERNAME")) if v)
-    for step in (["/grant:r", *(f"{who}:(OI)(CI)F" for who in (me, "*S-1-5-18", "*S-1-5-32-544"))], ["/inheritance:r"]):
+    for step in (["/reset"], ["/grant:r", *(f"{who}:(OI)(CI)F" for who in (me, "*S-1-5-18", "*S-1-5-32-544"))], ["/inheritance:r"]):
         try:
             subprocess.run(["icacls", str(folder), *step, "/q"], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
         except (OSError, subprocess.SubprocessError) as e:  # a USB stick, for example, has no such rights

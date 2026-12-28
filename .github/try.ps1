@@ -34,6 +34,7 @@ function Picture($name) {
     [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save((Join-Path $PWD "tried\$name.png"))
   } catch { "no picture: $_" }
 }
+function Logs { Get-ChildItem $T -Recurse -Filter engine.log -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 40 } }
 function Engine($name) { Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*OpenAvatar $name*" } }
 
 foreach ($a in @(@("Studio", 8765), @("Runner", 8775), @("Animator", 8785))) { # each must start, show its engine, stay, and leave nothing behind
@@ -43,11 +44,12 @@ foreach ($a in @(@("Studio", 8765), @("Runner", 8775), @("Animator", 8785))) { #
   $ok = $false
   foreach ($i in 1..90) { try { Invoke-RestMethod "http://127.0.0.1:$port/api/health" -TimeoutSec 3 | ConvertTo-Json -Compress; $ok = $true; break } catch { Start-Sleep 1 } }
   Start-Sleep 10; Picture $name
-  if (-not $ok -or $p.HasExited) { throw "OpenAvatar $name did not start" }
-  if ($name -eq "Runner") { Stop-Process $p -Force } else { $p.CloseMainWindow() | Out-Null } # a kiosk cannot be closed with the mouse, so there a crash is imitated
+  if (-not $ok -or $p.HasExited) { Logs; throw "OpenAvatar $name did not start" }
+  # a kiosk cannot be closed with the mouse, so there a crash is imitated
+  if ($name -eq "Runner" -or -not $p.CloseMainWindow()) { "closed by force"; Stop-Process $p -Force }
   foreach ($i in 1..25) { if ($p.HasExited -and -not (Engine $name)) { break }; Start-Sleep 1 }
-  if (Engine $name) { throw "The engine of OpenAvatar $name stayed behind" }
-  if (-not $p.HasExited) { throw "OpenAvatar $name did not close" }
+  if (Engine $name) { Logs; throw "The engine of OpenAvatar $name stayed behind" }
+  if (-not $p.HasExited) { Logs; throw "OpenAvatar $name did not close" }
   "started and closed"
 }
 "`n==> All three work"

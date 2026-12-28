@@ -43,11 +43,11 @@ Listening, voices and lip movement use the processor. The graphics card is left 
 There are three apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, the **Runner** for the PCs in the gallery, and the **Animator** for physical figures. On your own PC with Ubuntu:
 
 ```bash
-sudo apt install ./OpenAvatar-Studio-1.3.0-amd64.deb
+sudo apt install ./OpenAvatar-Studio-1.3.1-amd64.deb
 openavatar-studio
 ```
 
-On Windows open `OpenAvatar-Studio-1.3.0-setup.exe`, on a Mac the `.dmg`. Both warn, because the files carry no paid certificate; [On Windows and macOS](docs/WINDOWS-MACOS.md) shows what to press.
+On Windows open `OpenAvatar-Studio-1.3.1-setup.exe`, on a Mac the `.dmg`. Both warn, because the files carry no paid certificate; [On Windows and macOS](docs/WINDOWS-MACOS.md) shows what to press.
 
 At the first start you choose two folders, one for models and one for projects, and press **Download all**. The set for a 16 GB graphics card is about 15 GB. Then open the display on the Home page and say hello.
 
@@ -64,7 +64,7 @@ openavatar doctor --speed
 When the avatar is ready for visitors, open **Publish** in the Studio, save the project, and open that file on the kiosk:
 
 ```bash
-sudo apt install ./OpenAvatar-Runner-1.3.0-amd64.deb
+sudo apt install ./OpenAvatar-Runner-1.3.1-amd64.deb
 openavatar-runner "Entrance hall.oav"
 ```
 
@@ -75,7 +75,7 @@ More in [docs/RUNNER.md](docs/RUNNER.md).
 For a figure with motors, install the Animator on the same PC as the Studio or the Runner:
 
 ```bash
-sudo apt install ./OpenAvatar-Animator-1.3.0-amd64.deb
+sudo apt install ./OpenAvatar-Animator-1.3.1-amd64.deb
 openavatar-animator
 ```
 
@@ -118,8 +118,8 @@ This was developed and tested on a Linux PC without a graphics card.
 | A small stand-in for the answering model, and Ollama itself | Gemma 4, Qwen 3.5, BGE-M3 and cloud services |
 | All kinds of avatars, eleven 3D models from other programs, and all display layouts, in a browser | Real glass pyramids, LED fans, 3D televisions and projectors, VR headsets |
 | Texts in Hindi, Kannada and Assamese by the script and by the voices | A review by native speakers, above all of the Assamese and Kannada texts |
-| Windows: the three set-up programs installed and started, a spoken conversation in all four languages and the engine's own tests, all in Wine, an imitation of Windows | Windows on a real PC with a microphone, a graphics card, a touch screen or motor boards |
-| macOS: only that all libraries of the packages fit together | macOS itself |
+| Windows: the engine's own tests on a real Windows at GitHub; the three set-up programs and a spoken conversation in all four languages in Wine, an imitation of Windows | Windows on a real PC with a microphone, a graphics card, a touch screen or motor boards |
+| macOS: the engine's own tests on a real Mac at GitHub | The programs in daily use on a Mac |
 
 Please report what you find.
 
