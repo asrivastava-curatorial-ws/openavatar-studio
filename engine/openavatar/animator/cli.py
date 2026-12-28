@@ -26,7 +26,7 @@ def cmd_serve(a: argparse.Namespace) -> int:
         return 1
     code = asyncio.run(server.serve(p, a.host, port, a.open))
     if code == server.RESTART and not os.environ.get("OPENAVATAR_SUPERVISED"):
-        os.execv(sys.executable, [sys.executable, "-m", "openavatar", *(x for x in sys.argv[1:] if x != "--open")])  # noqa: S606
+        server.start_again([x for x in sys.argv[1:] if x != "--open"])
     return code
 
 
@@ -37,7 +37,7 @@ def cmd_boards(a: argparse.Namespace) -> int:
 
     found = boards.ports()
     for p in found:
-        print(f"{p['port']:16} {p['name']}{'' if p['allowed'] else '  (this user may not use it: sudo usermod -aG dialout $USER, then sign in again)'}")
+        print(f"{p['port']:16} {p['name']}{'' if p['allowed'] else '  (this user may not use it' + (': sudo usermod -aG dialout $USER, then sign in again)' if sys.platform.startswith('linux') else ')')}")
         if p["allowed"] and p["kind"] in ("arduino", "mega", "pico", "esp32", ""):
             d = own.Own({"serial": "", "port": p["port"], "estop": "none", "relay": False, "hz": 50, "expanders": 0, "kind": "arduino", "name": ""}, [], [])
             try:
@@ -145,7 +145,7 @@ def main(argv: list[str]) -> int:
     add("boards", cmd_boards, "Show which boards are connected and what runs on them.")
     s = add("install", cmd_install, "Put the OpenAvatar program on a board.")
     s.add_argument("kind", choices=("arduino", "mega", "pico"))
-    s.add_argument("--port", help="its USB port, for example /dev/ttyUSB0; for a Pico, its drive")
+    s.add_argument("--port", help="its USB port, for example /dev/ttyUSB0 or COM3; for a Pico, its drive")
     s = add("add", cmd_add, "Add figures (.oaf) or shows (.oas) from files.")
     s.add_argument("files", nargs="+")
     s.add_argument("--projects", metavar="FOLDER", help=argparse.SUPPRESS)

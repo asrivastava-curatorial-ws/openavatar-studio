@@ -5,9 +5,11 @@ from __future__ import annotations
 import csv
 import io
 import logging
+import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import zipfile
@@ -23,6 +25,8 @@ log = logging.getLogger("openavatar.knowledge")
 KINDS = {".pdf": "pdf", ".docx": "docx", ".pptx": "pptx", ".xlsx": "xlsx", ".csv": "csv", ".tsv": "csv", ".html": "html", ".htm": "html", ".md": "text", ".txt": "text"}
 MAX_UNPACKED = 400 * 1024 * 1024
 PDF_LOCK = threading.RLock()  # PDFium must never be used by two threads at once
+HIDDEN: dict = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # no black window for a helper program
+GET_TESSERACT = {"win32": "https://github.com/UB-Mannheim/tesseract/wiki, with Hindi and Kannada chosen during its set-up", "darwin": "brew install tesseract tesseract-lang"}.get(sys.platform, "sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-kan")
 
 
 class ParseError(ValueError):
@@ -94,7 +98,7 @@ def _pdf(path: Path, progress: Progress) -> tuple[list[Page], str]:
                 note = f"{len(todo)} scanned page{'s' if len(todo) > 1 else ''} read from pictures. Please check a few answers."
             elif len(todo) > len(raw) * 0.2:
                 what = "scanned pictures" if len(blank) >= len(odd) else "an old Indian-language font that is not Unicode"
-                note = f"{len(todo)} of {len(raw)} pages are {what}. Install the free Tesseract program to read them: sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-kan"
+                note = f"{len(todo)} of {len(raw)} pages are {what}. Install the free Tesseract program to read them: {GET_TESSERACT}"
                 for i in odd:
                     raw[i] = ""
         return [Page(i + 1, _headings(t)) for i, t in enumerate(_drop_running_lines(raw))], note
@@ -165,27 +169,34 @@ def garbled(t: str) -> bool:
     return accents > 0.12 or vowels < 0.2 or broken > 0.18
 
 
+def tesseract() -> str | None:
+    """The program that reads pictures of text, if it is there. Its Windows installer does not tell the system about it."""
+    places = [Path(os.environ[v]) / "Tesseract-OCR" / "tesseract.exe" for v in ("PROGRAMFILES", "LOCALAPPDATA") if v in os.environ]
+    return shutil.which("tesseract") or next((str(p) for p in places if p.is_file()), None)
+
+
 class _Ocr:
     def __init__(self, exe: str, langs: str):
         self.exe, self.langs = exe, langs
 
     @classmethod
     def find(cls) -> _Ocr | None:
-        exe = shutil.which("tesseract")
+        exe = tesseract()
         if not exe:
             return None
         try:
-            have = subprocess.run([exe, "--list-langs"], capture_output=True, text=True, timeout=10).stdout.split()
+            have = subprocess.run([exe, "--list-langs"], capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=10, **HIDDEN).stdout.split()
         except (OSError, subprocess.SubprocessError):
             return None
         langs = [x for x in ("eng", "hin", "kan") if x in have]
         return cls(exe, "+".join(langs)) if langs else None
 
     def read(self, image) -> str:
-        with tempfile.NamedTemporaryFile(suffix=".png") as f:
-            image.save(f.name)
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "page.png"
+            image.save(f)
             try:
-                return subprocess.run([self.exe, f.name, "-", "-l", self.langs, "--psm", "3"], capture_output=True, text=True, timeout=120).stdout
+                return subprocess.run([self.exe, str(f), "-", "-l", self.langs, "--psm", "3"], capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=120, **HIDDEN).stdout
             except (OSError, subprocess.SubprocessError) as e:
                 log.warning("text recognition failed: %s", e)
                 return ""

@@ -3,6 +3,7 @@
 import asyncio
 import io
 import json
+import os
 import zipfile
 
 import httpx
@@ -235,7 +236,9 @@ async def test_settings_keep_keys_secret(core, web, monkeypatch):
     await sign_in(web)
     r = await web.put("/api/settings", json={"answering": {"use": "cloud", "cloud": {"service": "openai", "model": "x"}}, "secrets": {"cloud_key": "sk-very-secret"}})
     assert r.status_code == 200 and "sk-very-secret" not in r.text and r.json()["secrets"]["cloud_key"] is True
-    assert core.llm.kind == "openai" and oct(core.paths.secrets.stat().st_mode)[-3:] == "600"
+    assert core.llm.kind == "openai"
+    if os.name == "posix":  # on Windows the whole folder is closed, see test_storage.py
+        assert oct(core.paths.secrets.stat().st_mode)[-3:] == "600"
     assert "sk-very-secret" not in (await web.get("/api/backup")).content.decode(errors="ignore")
 
 

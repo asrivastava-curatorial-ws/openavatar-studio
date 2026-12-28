@@ -6,7 +6,7 @@
 
 from pathlib import Path
 
-from openavatar.runtime.catalog import ITEMS
+from openavatar.runtime.catalog import ITEMS, OLLAMA
 
 TEXT = """# PCs that never see the internet
 
@@ -25,7 +25,7 @@ The kiosk needs it only once. More in [The Runner](RUNNER.md).
 
 ## For the Studio: copy the models folder
 
-1. Install the app on any Linux PC with internet. For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
+1. Install the app on any PC with internet and the same system (Linux, Windows or macOS). For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
 2. Under Engines, download what the exhibit's PC needs. For a 16 GB graphics card these are the items marked in the table below.
 3. Close the app, connect the drive to the exhibit's PC, and copy the folder:
 
@@ -41,7 +41,7 @@ The folder contains everything: speech models, voices, Ollama and the answering 
 
 ## File by file
 
-The speech models and Ollama are ordinary files. Download them on another PC:
+The speech models and Ollama are ordinary files. Download them on another PC. Of the last three, take the one for the system of the exhibit's PC:
 
 ```bash
 {wget}
@@ -73,7 +73,7 @@ mkdir debs && cd debs
 sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd tesseract-ocr-hin tesseract-ocr-kan tesseract-ocr-asm libtesseract5 liblept5 libvulkan1 libgomp1
 ```
 
-Copy this folder and the app's `.deb`. On the exhibit's PC:
+Copy this folder and the app's `.deb`. The packages for Windows and macOS need nothing else. On the exhibit's PC with Ubuntu:
 
 ```bash
 sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.2.0-amd64.deb
@@ -91,7 +91,7 @@ def size(n: int) -> str:
 
 rows = ["| Item | Name on the command line | Size | For a 16 GB card |", "|---|---|---|---|"]
 rows += [f"| {i.title} | `{i.id}` | {size(i.bytes)} | {'yes' if i.id in FOR_16_GB else ''} |" for i in ITEMS]
-files = [(i, i.parts[0]) for i in ITEMS if len(i.parts) == 1]
+files = [(i, i.parts[0]) for i in ITEMS if len(i.parts) == 1 and i.id != "program-ollama"] + [(None, p) for p, _ in OLLAMA.values()]
 name = lambda p: p.url.rsplit("/", 1)[-1]
 (Path(__file__).resolve().parent.parent / "docs/OFFLINE.md").write_text(TEXT.format(
     table="\n".join(rows), wget="\n".join(f"wget -c {p.url}" for _, p in files), sums="\n".join(f"{p.sha256}  {name(p)}" for _, p in files),

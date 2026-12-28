@@ -15,7 +15,7 @@ The kiosk needs it only once. More in [The Runner](RUNNER.md).
 
 ## For the Studio: copy the models folder
 
-1. Install the app on any Linux PC with internet. For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
+1. Install the app on any PC with internet and the same system (Linux, Windows or macOS). For **Models**, choose a folder on a USB drive or an external SSD, for example `/media/$USER/SSD/openavatar/models`.
 2. Under Engines, download what the exhibit's PC needs. For a 16 GB graphics card these are the items marked in the table below.
 3. Close the app, connect the drive to the exhibit's PC, and copy the folder:
 
@@ -43,7 +43,7 @@ The folder contains everything: speech models, voices, Ollama and the answering 
 
 ## File by file
 
-The speech models and Ollama are ordinary files. Download them on another PC:
+The speech models and Ollama are ordinary files. Download them on another PC. Of the last three, take the one for the system of the exhibit's PC:
 
 ```bash
 wget -c https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-160ms-int8-2026-06-11.tar.bz2
@@ -52,6 +52,8 @@ wget -c https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherp
 wget -c https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2
 wget -c https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
 wget -c https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst
+wget -c https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-windows-amd64.zip
+wget -c https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-darwin.tgz
 ```
 
 Check them:
@@ -64,6 +66,8 @@ cdcd0559c7c73efed54209a926e321afc914d046c5fdbf3665f00dc78180e5ed  sherpa-onnx-om
 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4  kokoro-multi-lang-v1_0.tar.bz2
 f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293  sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2
 48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99  ollama-linux-amd64.tar.zst
+200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1  ollama-windows-amd64.zip
+156f23311c9c6fe4c103f9f8dcbb9333856993d670991ab77205cfe23eadd988  ollama-darwin.tgz
 END
 sha256sum -c SHA256SUMS --ignore-missing
 ```
@@ -85,7 +89,7 @@ mkdir debs && cd debs
 sudo apt install --download-only -y -o Dir::Cache::archives="$PWD" --reinstall tesseract-ocr tesseract-ocr-eng tesseract-ocr-osd tesseract-ocr-hin tesseract-ocr-kan tesseract-ocr-asm libtesseract5 liblept5 libvulkan1 libgomp1
 ```
 
-Copy this folder and the app's `.deb`. On the exhibit's PC:
+Copy this folder and the app's `.deb`. The packages for Windows and macOS need nothing else. On the exhibit's PC with Ubuntu:
 
 ```bash
 sudo apt install --no-download ./debs/*.deb ./OpenAvatar-Studio-1.2.0-amd64.deb

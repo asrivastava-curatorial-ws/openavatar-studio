@@ -2,13 +2,11 @@
 
 import json
 import os
-import pty
 import select
 import socket
 import struct
 import threading
 import time
-import tty
 from pathlib import Path
 
 import pytest
@@ -16,6 +14,8 @@ import pytest
 from openavatar.animator import boards, figures, templates
 from openavatar.animator.boards import BoardError, bus
 from openavatar.animator.boards import own as own_board
+
+pty, tty = pytest.importorskip("pty", reason="imitated serial ports need Linux or macOS"), pytest.importorskip("tty")
 
 
 class Port:

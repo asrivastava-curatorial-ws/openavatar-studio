@@ -24,6 +24,7 @@ from ..core import AVATAR, Core, check_avatar
 from ..dialogue import gestures, guard, manners
 from ..knowledge.parse import ParseError
 from ..llm.providers import ModelError
+from ..paths import temp_file
 from ..project import files_of
 from ..tts.hub import OUT_RATE, NoVoice
 from ..tts.translit import name_in, spell_name
@@ -115,7 +116,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
     async def export_avatar(aid: str):
         """One file with the avatar, its 3D model or photo and its own documents. Cloned voices stay here."""
         a = need(core.avatar(aid), "This avatar")
-        tmp = Path(tempfile.mkstemp(suffix=".openavatar", dir=core.paths.cache)[1])
+        tmp = temp_file(core.paths.cache, ".openavatar")
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
             data = {x: a[x] for x in a if x not in ("id", "created", "updated")}
             data["voice"] = {c: v for c, v in data["voice"].items() if not str(v).startswith("clone:")}
@@ -143,7 +144,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
             await asyncio.to_thread(shutil.copyfileobj, file.file, t)
             t.flush()
             try:
-                z = zipfile.ZipFile(t.name)
+                z = zipfile.ZipFile(t)  # not by its name: Windows opens a temporary file only once
                 whole = json.loads(z.read("avatar.json"))
                 meta = {**whole["avatar"], "_who": whole.get("character")}
             except (zipfile.BadZipFile, KeyError, ValueError) as e:
@@ -459,7 +460,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
     async def backup():
         """Everything made here in one file: avatars, voices, documents, settings. Not the downloaded models or keys."""
         await asyncio.to_thread(core.db.backup, "export")
-        tmp = Path(tempfile.mkstemp(suffix=".zip", dir=core.paths.cache)[1])
+        tmp = temp_file(core.paths.cache, ".zip")
 
         def write() -> None:
             newest = sorted(core.paths.backups.glob("openavatar-*-export.db"))[-1]

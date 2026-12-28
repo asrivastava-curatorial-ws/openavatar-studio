@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -107,9 +108,10 @@ def serial_open(port: str, baud: int, timeout: float = 0.05):
         raise BoardError(_denied(port)) from e
     except serial.SerialException as e:
         text = str(e).lower()
-        if "permission" in text or "errno 13" in text:
+        taken = sys.platform == "win32" and "permission" in text  # that is how Windows says that a port is in use
+        if "permission" in text and not taken or "errno 13" in text:
             raise BoardError(_denied(port)) from e
-        if "busy" in text or "lock" in text or "resource temporarily" in text:
+        if taken or "busy" in text or "lock" in text or "resource temporarily" in text:
             raise BoardError(f"Another program is using {port}. Close it, for example the Arduino IDE.") from e
         raise BoardError("The board is not connected. Check its USB cable.") from e
     except (OSError, ValueError) as e:
@@ -118,6 +120,8 @@ def serial_open(port: str, baud: int, timeout: float = 0.05):
 
 
 def _denied(port: str) -> str:
+    if not sys.platform.startswith("linux"):
+        return f"This user may not use {port}. Unplug the board and plug it in again."
     return f"This user may not use {port}. Unplug the board and plug it in again. If that does not help, run: sudo usermod -aG dialout $USER, then sign out and in again."
 
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import __version__
-from ..paths import PACKAGE, PROJECTS_MARK, Paths, StorageError, atomic_write
+from ..paths import PACKAGE, PROJECTS_MARK, Paths, StorageError, atomic_write, private
 from . import figures
 from .boards import BoardError
 from .drive import Drive
@@ -40,9 +40,9 @@ class AnimatorPaths(Paths):
                 d.mkdir(parents=True, exist_ok=True)
             except OSError as e:
                 raise StorageError(f"The folder {d} cannot be created: {e.strerror or e}.") from e
-        if os.name == "posix":
-            os.chmod(self.projects, 0o700)
         m = self.projects / PROJECTS_MARK
+        if os.name == "posix" or not m.exists():
+            private(self.projects)
         if not m.exists():
             try:
                 m.write_text("OpenAvatar Animator keeps its files in this folder.\n")

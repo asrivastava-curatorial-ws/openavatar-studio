@@ -497,6 +497,11 @@ def routes(core: AnimatorCore, gate: Gate, control) -> APIRouter:
         control.restart("Restarting")
         return {"ok": True}
 
+    @r.post("/quit")
+    async def quit_():
+        control.quit()
+        return {"ok": True}
+
     return r
 
 

@@ -10,6 +10,7 @@ import re
 import shutil
 import tarfile
 import time
+import zipfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
@@ -285,7 +286,7 @@ def _assemble(files: list[tuple[Part, Path]], ready: Path) -> None:
 
 
 def unpack(archive: Path, into: Path) -> None:
-    """Unpack a tar archive (bz2, gz, xz or zst), refusing paths that would leave the folder."""
+    """Unpack a tar (bz2, gz, xz or zst) or zip archive, refusing paths that would leave the folder."""
 
     def guard(m: tarfile.TarInfo, path: str) -> tarfile.TarInfo | None:
         return tarfile.data_filter(m, path)
@@ -296,8 +297,13 @@ def unpack(archive: Path, into: Path) -> None:
 
             with archive.open("rb") as f, zstandard.ZstdDecompressor().stream_reader(f) as r, tarfile.open(fileobj=r, mode="r|") as t:
                 t.extractall(into, filter=guard)  # noqa: S202  (guard refuses paths outside the folder)
+        elif archive.name.endswith(".zip"):
+            with zipfile.ZipFile(archive) as z:
+                if bad := next((n for n in z.namelist() if n.startswith(("/", "\\")) or ":" in n or ".." in re.split(r"[/\\]", n)), None):
+                    raise InstallError(f"The archive holds a file that would leave its folder: {bad[:80]}")
+                z.extractall(into)  # noqa: S202  (looked at above)
         else:
             with tarfile.open(archive) as t:
                 t.extractall(into, filter=guard)  # noqa: S202  (guard refuses paths outside the folder)
-    except (tarfile.TarError, EOFError, OSError) as e:
+    except (tarfile.TarError, zipfile.BadZipFile, EOFError, OSError) as e:
         raise InstallError(f"The archive could not be unpacked: {e}") from e

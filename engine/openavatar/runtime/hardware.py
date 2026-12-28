@@ -19,7 +19,7 @@ _cache: tuple[float, dict] | None = None
 def _run(cmd: list[str]) -> str:
     try:
         kw = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=6, **kw).stdout
+        return subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace", timeout=6, **kw).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -31,7 +31,16 @@ def cpu_name() -> str:
             return re.sub(r"\((?:R|TM)\)|CPU|@.*|\s{2,}", lambda x: " " if x[0].isspace() else "", m[1]).strip()
     except OSError:
         pass
-    return platform.processor() or platform.machine()
+    name = _run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"]).strip() if sys.platform == "darwin" else ""
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                name = str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+        except OSError:
+            pass
+    return name or platform.processor() or platform.machine()
 
 
 def gpus() -> list[dict]:
@@ -43,6 +52,8 @@ def gpus() -> list[dict]:
             if len(f) >= 5 and f[1].isdigit():
                 out.append({"name": f[0], "vram_gb": round(int(f[1]) / 1024, 1), "used_gb": round(int(f[2] or 0) / 1024, 1) if f[2].isdigit() else 0.0,
                             "busy": int(f[3]) if f[3].isdigit() else None, "driver": f[4], "vendor": "nvidia"})
+    if sys.platform == "darwin" and platform.machine() == "arm64":  # one memory for everything; the system lets graphics have about two thirds of it
+        out.append({"name": cpu_name(), "vram_gb": round(psutil.virtual_memory().total / 1024**3 * 2 / 3, 1), "used_gb": 0.0, "busy": None, "driver": "", "vendor": "apple"})
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")) if sys.platform.startswith("linux") else []:
         try:
             if (card / "device" / "vendor").read_text().strip() == "0x1002":

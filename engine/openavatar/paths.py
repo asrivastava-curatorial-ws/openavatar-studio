@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
@@ -63,6 +64,28 @@ def atomic_write(path: Path, data: bytes | str, mode: int = 0o644) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def temp_file(folder: Path, suffix: str) -> Path:
+    """An empty file with a name of its own. It is closed: Windows does not let go of a name while the file is open."""
+    fd, name = tempfile.mkstemp(suffix=suffix, dir=folder)
+    os.close(fd)
+    return Path(name)
+
+
+def private(folder: Path) -> None:
+    """Close a folder to other people who use this PC: visitors' questions, voice samples and keys are in it."""
+    if os.name == "posix":
+        os.chmod(folder, 0o700)
+        return
+    # On Windows this person, the system and the administrators keep their rights, and only then those that come from the drive are taken away. So nobody is locked out.
+    me = "\\".join(v for v in (os.environ.get("USERDOMAIN"), os.environ.get("USERNAME")) if v)
+    for step in (["/grant:r", *(f"{who}:(OI)(CI)F" for who in (me, "*S-1-5-18", "*S-1-5-32-544"))], ["/inheritance:r"]):
+        try:
+            subprocess.run(["icacls", str(folder), *step, "/q"], stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+        except (OSError, subprocess.SubprocessError) as e:  # a USB stick, for example, has no such rights
+            log.warning("other people who use this PC may be able to open %s (%s)", folder, type(e).__name__)
+            return
 
 
 def _there(p: Path) -> bool:
@@ -136,6 +159,7 @@ class Paths:
                 d.mkdir(parents=True, exist_ok=True)
             except OSError as e:
                 raise StorageError(f"The folder {d} cannot be created: {e.strerror or e}.") from e
+        new = not (self.projects / PROJECTS_MARK).exists()
         for folder, mark in ((self.models, MODELS_MARK), (self.projects, PROJECTS_MARK)):
             m = folder / mark
             if not m.exists():
@@ -143,8 +167,8 @@ class Paths:
                     m.write_text(f"{TITLES[self.APP]} keeps its files in this folder.\n")
                 except OSError as e:
                     raise StorageError(f"The folder {folder} is read-only. Choose one that you can write to.") from e
-        if os.name == "posix":
-            os.chmod(self.projects, 0o700)  # visitors' questions and voice samples are private
+        if new or os.name == "posix":
+            private(self.projects)
 
     def remember(self, projects: Path | None = None, models: Path | None = None) -> None:
         """Keep a choice for the next start."""
@@ -200,7 +224,7 @@ def suggest() -> list[dict]:
     home = Path.home()
     for part in psutil.disk_partitions(all=False):
         mount = Path(part.mountpoint)
-        if part.fstype in ("squashfs", "tmpfs", "devtmpfs", "iso9660", "overlay") or "ro" in part.opts.split(",") or str(mount).startswith(("/boot", "/snap", "/sys", "/proc", "/run/docker")):
+        if part.fstype in ("squashfs", "tmpfs", "devtmpfs", "iso9660", "overlay") or "ro" in part.opts.split(",") or str(mount).startswith(("/boot", "/snap", "/sys", "/proc", "/run/docker", "/System")) or "cdrom" in part.opts:
             continue
         base = home / "OpenAvatar-Studio" if home.is_relative_to(mount) and not any(home.is_relative_to(Path(p.mountpoint)) and len(p.mountpoint) > len(part.mountpoint) for p in psutil.disk_partitions(all=False)) else mount / "OpenAvatar-Studio"
         if base in seen or not os.access(_existing(base), os.W_OK):
@@ -226,6 +250,13 @@ def browse(folder: str) -> dict:
     return {"folder": str(p), "parent": str(p.parent) if p.parent != p else None, "folders": names, "free_gb": free_gb(p)}
 
 
+def _of_the_system(p: Path) -> bool:
+    """Folders in which Windows and macOS, or their programs, keep their own things."""
+    if sys.platform == "win32":
+        return any(p.is_relative_to(Path(os.environ[v])) for v in ("SYSTEMROOT", "PROGRAMFILES", "PROGRAMFILES(X86)") if os.environ.get(v))
+    return sys.platform == "darwin" and p.parts[1] in ("System", "Library", "Applications", "Users", "private", "Volumes", "cores") and (len(p.parts) == 2 or p.parts[1] in ("System", "Library"))
+
+
 def inspect(folder: str, need_gb: float = 0.0, other: Path | None = None) -> dict:
     """Can this folder be used? Explains why not in plain words."""
     out = {"folder": folder, "ok": False, "message": "", "free_gb": 0.0, "has_files": False}
@@ -236,7 +267,7 @@ def inspect(folder: str, need_gb: float = 0.0, other: Path | None = None) -> dic
         return {**out, "message": "Use a full path that starts with / (or a drive letter on Windows)."}
     p = p.resolve()
     out["folder"], out["free_gb"] = str(p), free_gb(p)
-    if p in (Path("/"), Path.home()) or (len(p.parts) == 2 and p.parts[1] in ("etc", "usr", "bin", "boot", "dev", "proc", "sys", "lib", "var", "root", "run", "sbin", "tmp", "snap")) or (len(p.parts) > 1 and p.parts[1] in ("dev", "proc", "sys")):
+    if p in (Path(p.anchor), Path.home()) or _of_the_system(p) or (len(p.parts) == 2 and p.parts[1] in ("etc", "usr", "bin", "boot", "dev", "proc", "sys", "lib", "var", "root", "run", "sbin", "tmp", "snap")) or (len(p.parts) > 1 and p.parts[1] in ("dev", "proc", "sys")):
         return {**out, "message": "Please choose a folder of its own, for example " + str(Path.home() / "OpenAvatar-Studio") + "."}
     if _there(p) and not p.is_dir():
         return {**out, "message": "This is a file, not a folder."}
@@ -279,6 +310,8 @@ def move_folder(src: Path, dst: Path, tell: Callable[[float, str], None] = lambd
     if clash:
         raise StorageError(f"The new folder already holds a file with the same name ({clash[0].relative_to(src)}). Choose an empty folder.")
     dst.mkdir(parents=True, exist_ok=True)
+    if (src / PROJECTS_MARK).exists():
+        private(dst)  # before the first file is in it
     if _existing(dst).stat().st_dev == src.stat().st_dev:  # same drive: a rename is instant and safe
         for child in sorted(src.iterdir()):
             target = dst / child.name

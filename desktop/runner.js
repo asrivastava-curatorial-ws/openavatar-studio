@@ -5,11 +5,11 @@ const { createHash, X509Certificate } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
-const { Engine, askAbout, begin, configDir, diary, forbidden, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
+const { Engine, MAC, askAbout, begin, byItself, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
 
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner", began = Date.now();
-const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden");
-begin(TITLE);
+const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = byItself();
+begin(TITLE, "in.gov.ncsm.openavatar.runner");
 app.commandLine.appendSwitch("no-proxy-server"); // everything shown here comes from this PC or from one in the same building
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
@@ -209,7 +209,7 @@ app.on("second-instance", (_e, argv) => { if (quitting) app.relaunch(); else if 
 app.on("open-file", (e, f) => { e.preventDefault(); if (engine.ready) takeFile([f]); else args.push(f); });
 app.whenReady().then(() => {
   if (!first) return;
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate(menu([])) : null);
   permit(ours); session.defaultSession.setCertificateVerifyProc(pinned);
   if (!args.some((a) => a === "--setup" || /\.oa[vm]$/i.test(a))) { running = true; cover(); running = open.size > 0; lock(); }
   if (!open.size && !unattended) waiting(); // says that we are starting

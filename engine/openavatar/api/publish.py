@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import quote
@@ -16,6 +15,7 @@ from starlette.background import BackgroundTask
 from .. import project, runners
 from ..core import Core
 from ..jobs import Job
+from ..paths import temp_file
 from ..runtime import carry, catalog
 from .security import Gate, certificate
 from .shared import body, need
@@ -85,7 +85,7 @@ def routes(core: Core, gate: Gate, control) -> APIRouter:
     async def project_file(pid: str):
         """The same as a download, for browsers."""
         p = the(pid)
-        tmp = Path(tempfile.mkstemp(suffix=project.SUFFIX, dir=core.paths.cache)[1])
+        tmp = temp_file(core.paths.cache, project.SUFFIX)
         try:
             await project.speak_answers(core, p)
             project.noted(core, await asyncio.to_thread(project.write, core, p, tmp))

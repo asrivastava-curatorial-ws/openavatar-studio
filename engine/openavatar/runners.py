@@ -10,7 +10,6 @@ import logging
 import re
 import socket
 import ssl
-import tempfile
 import time
 from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
@@ -20,6 +19,7 @@ import httpx
 
 from . import project
 from .api.security import addresses
+from .paths import temp_file
 from .runner.pairing import identity, proof, stretch, tidy, trusting
 from .runtime import carry, catalog
 
@@ -194,7 +194,7 @@ async def send(core: Core, r: dict, p: dict, models: bool, job: Job) -> dict:
     """Project first, so that the Runner knows what it needs; then the models it lacks."""
     s = await status(core, r)
     await project.speak_answers(core, p, job.part(0.0, 0.1))
-    f = Path(tempfile.mkstemp(suffix=project.SUFFIX, dir=core.paths.cache)[1])
+    f = temp_file(core.paths.cache, project.SUFFIX)
     try:
         head = await asyncio.to_thread(project.write, core, p, f, job.part(0.1, 0.25), tuple(i for i in s["have"] if i.startswith("voice-")))
         ids = to_send(core, s, [*head["needs"]["items"], *_answering(core, head, s)]) if models else []

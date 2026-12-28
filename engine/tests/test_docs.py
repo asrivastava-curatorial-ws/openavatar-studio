@@ -7,7 +7,7 @@ import pytest
 
 from openavatar.__main__ import main
 from openavatar.animator.cli import main as animator
-from openavatar.runtime.catalog import ITEMS
+from openavatar.runtime.catalog import ITEMS, OLLAMA
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
@@ -26,6 +26,7 @@ def test_the_offline_guide_has_the_present_files():
         assert f"`{i.id}`" in text
         if len(i.parts) == 1:
             assert i.parts[0].url in text and i.parts[0].sha256 in text
+    assert all(p.url in text and p.sha256 in text for p, _ in OLLAMA.values())
 
 
 def test_every_command_in_the_guides_exists(capsys):

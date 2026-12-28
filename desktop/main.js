@@ -3,14 +3,14 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
-const { DEV, Engine, askAbout, begin, configDir, forbidden, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
+const { DEV, Engine, askAbout, begin, byItself, configDir, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
 
-const TITLE = "OpenAvatar Studio", SLUG = "openavatar-studio", began = Date.now(), unattended = process.argv.includes("--hidden");
+const TITLE = "OpenAvatar Studio", SLUG = "openavatar-studio", began = Date.now(), unattended = byItself();
 let begun = false, studio = null, quitting = false;
 const displays = new Map(); // window -> { url, screen, kiosk }
 const engine = new Engine({ port: 8765, packs: true });
 
-begin(TITLE);
+begin(TITLE, "in.gov.ncsm.openavatar");
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
 app.on("second-instance", () => { if (quitting) app.relaunch(); else if (studio) { if (studio.isMinimized()) studio.restore(); studio.focus(); } else if (engine.port) openStudio(); });
@@ -92,7 +92,7 @@ handle("external", (u) => { if (/^https:/.test(u)) shell.openExternal(u); });
 
 app.whenReady().then(() => {
   if (!first) return; // the window of the instance that is already running comes to the front
-  Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : Menu.buildFromTemplate([{ role: "editMenu" }, { label: "View", submenu: [{ role: "reload" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }] }]));
+  Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : Menu.buildFromTemplate(menu([{ label: "View", submenu: [{ role: "reload" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }] }])));
   permit(ours);
   if (!(unattended && startup().stages.length > 0)) openStudio();
   engine.start();

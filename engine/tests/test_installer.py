@@ -6,6 +6,7 @@ import io
 import random
 import tarfile
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -147,3 +148,20 @@ def test_a_file_carried_over_by_hand_is_checked_too(make, tmp_path):
         assert not i.installed("a")
 
     asyncio.run(go())
+
+
+def test_zip_archives_as_for_windows(tmp_path):
+    good, bad = tmp_path / "good.zip", tmp_path / "bad.zip"
+    with zipfile.ZipFile(good, "w") as z:
+        z.writestr("ollama.exe", b"program")
+        z.writestr("lib/ollama/ggml.dll", b"library")
+    installer.unpack(good, tmp_path / "a")
+    assert (tmp_path / "a/ollama.exe").read_bytes() == b"program" and (tmp_path / "a/lib/ollama/ggml.dll").is_file()
+    for name in ("../evil", "/evil", "C:/evil", "x/..\\..\\evil"):
+        with zipfile.ZipFile(bad, "w") as z:
+            z.writestr(name, b"x")
+        with pytest.raises(InstallError, match="leave its folder"):
+            installer.unpack(bad, tmp_path / "b")
+    bad.write_bytes(b"no archive")
+    with pytest.raises(InstallError, match="could not be unpacked"):
+        installer.unpack(bad, tmp_path / "c")

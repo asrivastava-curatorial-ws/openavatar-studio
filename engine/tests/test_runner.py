@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sys
 import time
 
 import httpx
@@ -117,7 +118,7 @@ async def test_in_a_browser_the_set_up_opens_on_the_kiosk_itself_only_without_a_
         kiosk.control.desk.autostart = browser.start_with_pc
         assert (await visitor.put("/api/runner", json={"autostart": True})).status_code == 200
         entry = tmp_path / "config/autostart/openavatar-runner.desktop"
-        assert "--browser" in entry.read_text()
+        assert sys.platform != "linux" or "--browser" in entry.read_text()
         await visitor.put("/api/runner", json={"autostart": False})
         assert not entry.exists()
         kiosk.gate.set_pin("246810")

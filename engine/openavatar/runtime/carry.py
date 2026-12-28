@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, BinaryIO
 import zstandard
 
 from ..paths import Paths, atomic_write, free_gb
-from .catalog import BY_ID, CARRIED, Item
+from .catalog import BY_ID, CARRIED, OLLAMA, Item
 from .installer import MARK, InstallError, _sha256
 
 if TYPE_CHECKING:
@@ -209,10 +209,15 @@ def unpack(source: BinaryIO, paths: Paths, folder: Callable[[Item], Path], tell:
             raise InstallError("This models file is damaged or was not copied completely. Copy it again.")
         if bad := next((n for n, s in sums.items() if (b := _BLOB.fullmatch(n)) and b[1] != s), None):
             raise InstallError(f"A part of this models file does not match its name: {bad[-20:]}")
-        for iid in items:
+        for iid in list(items):
             if BY_ID[iid].kind == "program":
                 own = {n.split("/", 2)[2]: s for n, s in sums.items() if n.startswith(f"items/{iid}/")}
-                if own and tree(own) != BY_ID[iid].extras.get("tree"):
+                if own and (mark := tree(own)) != BY_ID[iid].extras.get("tree"):
+                    if mark in {t for _, t in OLLAMA.values()}:  # saved on Linux, opened on Windows: the models fit, the program does not
+                        log.warning("%s in this models file is for another system and was left out", BY_ID[iid].title)
+                        items.remove(iid)
+                        links = {n: to for n, to in links.items() if not n.startswith(f"items/{iid}/")}
+                        continue
                     raise InstallError(f"{BY_ID[iid].title} in this models file is not the version that belongs to this app. Save the file again with the same version of the Studio, or download {BY_ID[iid].title} here.")
         for name, to_ in links.items():
             (work / name).symlink_to(to_)

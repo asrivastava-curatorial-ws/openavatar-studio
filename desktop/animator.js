@@ -4,11 +4,11 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
-const { DEV, Engine, askAbout, begin, configDir, diary, missingFolder, permit, startWithPc, steady } = require("./common");
+const { DEV, Engine, askAbout, begin, byItself, configDir, diary, menu, missingFolder, permit, startWithPc, steady } = require("./common");
 
 const TITLE = "OpenAvatar Animator", SLUG = "openavatar-animator", began = Date.now();
-const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = args.includes("--hidden");
-begin(TITLE);
+const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = byItself();
+begin(TITLE, "in.gov.ncsm.openavatar.animator");
 const first = app.requestSingleInstanceLock();
 if (!first) app.quit();
 
@@ -97,7 +97,7 @@ handle("save-pdf", async (name) => {
 
 app.whenReady().then(() => {
   if (!first) return; // the window of the instance that is already running comes to the front
-  Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : Menu.buildFromTemplate([{ role: "editMenu" }, { label: "View", submenu: [{ role: "reload" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }] }]));
+  Menu.setApplicationMenu(DEV ? Menu.getApplicationMenu() : Menu.buildFromTemplate(menu([{ label: "View", submenu: [{ role: "reload" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }, { role: "togglefullscreen" }] }])));
   permit((u) => engine.ours(u) || [...shown.values()].some((o) => { try { return new URL(u).origin === o; } catch { return false; } }), (u) => engine.ours(u));
   powerSaveBlocker.start("prevent-app-suspension"); // a figure that is waiting for visitors must not fall asleep with its PC
   openWindow(!unattended); engine.start();

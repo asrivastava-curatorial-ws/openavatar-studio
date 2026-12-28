@@ -289,6 +289,11 @@ def add(r: APIRouter, core: Core, gate: Gate, control) -> None:
         control.restart("Restarting")
         return {"ok": True}
 
+    @r.post("/quit")
+    async def quit_():
+        control.quit()
+        return {"ok": True}
+
 
 def _safe(v: Any) -> Any:
     """Spreadsheet programs run cells that start like a formula; visitors must not be able to use that."""

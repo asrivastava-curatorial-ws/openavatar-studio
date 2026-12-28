@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import asdict, dataclass, field
 
 _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
@@ -43,6 +44,16 @@ class Item:
         return {**d, "bytes": self.bytes, "urls": [p.url for p in self.parts]}
 
 
+# Ollama for each system, and one checksum over its unpacked files, see carry.tree. Both change with every version.
+_OLLAMA = "https://github.com/ollama/ollama/releases/download/v0.40.25"
+OLLAMA = {
+    "linux": (Part(f"{_OLLAMA}/ollama-linux-amd64.tar.zst", 1756992961, "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99"), "4e953043509cb40c471c7b20ae01b3cac23456116a21934683293e6d11af690e"),
+    "win32": (Part(f"{_OLLAMA}/ollama-windows-amd64.zip", 1808745969, "200af8fb0c11526e1f35fff6302edd18908e571da77d30a228eeed49a73b0ec1"), "8154287cb8e22f6dc6431b84bb76e9b38e06ca6b7a07bae06f4aa677f814cacd"),
+    "darwin": (Part(f"{_OLLAMA}/ollama-darwin.tgz", 195338844, "156f23311c9c6fe4c103f9f8dcbb9333856993d670991ab77205cfe23eadd988"), "41a98387728e0fb14e7a5c3bbd2952790eec903ef42cd3aaf018321977247873"),
+}
+_HERE = OLLAMA.get(sys.platform, OLLAMA["linux"])
+
+
 _ZONOS = "https://huggingface.co/Zyphra/ZONOS3-Mini/resolve/main/gguf"
 
 ITEMS: tuple[Item, ...] = (
@@ -79,8 +90,7 @@ ITEMS: tuple[Item, ...] = (
     Item("meaning-bge-m3", "meaning", "Search by meaning (BGE-M3)", "Lets a Hindi, Kannada or Assamese question find the right page of an English PDF.", ("en", "hi", "kn", "as"), "MIT", "https://ollama.com/library/bge-m3",
          ollama="bge-m3", size=1_200_000_000, gpu_gb=1.2, ram_gb=1.5),
     Item("program-ollama", "program", "Ollama", "The program that runs answering models on this PC. Skipped if you already have it.", (), "MIT", "https://github.com/ollama/ollama",
-         (Part("https://github.com/ollama/ollama/releases/download/v0.40.25/ollama-linux-amd64.tar.zst", 1756992961, "48dae470e2cf4a5d42d36dcf8a9364facef4bd277bf2a7a5e7518a9991d4ef99"),), ram_gb=0.2,
-         extras={"tree": "4e953043509cb40c471c7b20ae01b3cac23456116a21934683293e6d11af690e"}),  # of the unpacked files, see carry.tree; changes with every version
+         (_HERE[0],), ram_gb=0.2, extras={"tree": _HERE[1]}),
 )
 # These come with the Studio's installer. To a kiosk they travel inside the project file.
 CARRIED: tuple[Item, ...] = (
@@ -90,10 +100,10 @@ CARRIED: tuple[Item, ...] = (
 BY_ID = {i.id: i for i in (*ITEMS, *CARRIED)}
 
 
-def recommend(gpu_gb: float, ram_gb: float) -> list[str]:
-    """The set to install in one click, matched to the PC."""
+def recommend(gpu_gb: float, ram_gb: float, cloning: bool = True) -> list[str]:
+    """The set to install in one click, matched to the PC. `cloning`: the server for ZONOS3 is part of this app."""
     base = ["hear-nemotron", "hear-omnilingual", "speak-supertonic", "clone-pocket"]
-    if ram_gb >= 12:
+    if ram_gb >= 12 and cloning:
         base.append("clone-zonos")
     if gpu_gb >= 14:
         answer = "answer-gemma4-12b"

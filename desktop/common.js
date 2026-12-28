@@ -1,18 +1,19 @@
 // What both programs need, the Studio and the Runner: the engine with its own Python, safe pages, and a screen that stays on.
 "use strict";
-const { app, dialog, powerSaveBlocker, session, shell } = require("electron");
+const { app, dialog, powerSaveBlocker, session, shell, systemPreferences } = require("electron");
 const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
-const DEV = !app.isPackaged, WIN = process.platform === "win32";
+const DEV = !app.isPackaged, WIN = process.platform === "win32", MAC = process.platform === "darwin";
 const RES = DEV ? path.join(__dirname, "build") : process.resourcesPath;
 const RESTART = 75; // the engine asks to be started again
 
-function begin(name) {
+function begin(name, id) {
   app.setName(name);
+  if (WIN) app.setAppUserModelId(id); // the same as in the Start menu, so that the taskbar shows one icon
   app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required"); // a kiosk must be able to greet visitors
   app.commandLine.appendSwitch("ignore-gpu-blocklist");
   app.commandLine.appendSwitch("disable-component-update"); // works offline: nothing is fetched behind the curator's back
@@ -35,10 +36,12 @@ class Engine {
     this.port = this.port || (await freePort(this.want));
     const dev = process.env.OPENAVATAR_PYTHON, py = dev || path.join(RES, "engine", "python", WIN ? "python.exe" : "bin/python3"), at = (name, there) => (DEV && !fs.existsSync(path.join(RES, name)) ? path.join(__dirname, "..", there) : path.join(RES, name));
     const env = { ...process.env, OPENAVATAR_SUPERVISED: "1", OPENAVATAR_TOKEN: this.token, OPENAVATAR_UI: at("ui", `ui/${this.ui}`), OPENAVATAR_BIN: at("bin", "bin"), PYTHONUNBUFFERED: "1", ...(this.packs ? { OPENAVATAR_PACKS: at("packs", "packs") } : {}), ...this.env };
+    env.OPENAVATAR_PARENT = String(process.pid); // the engine ends with us, even if we crash
+    if (MAC) env.PATH = `/opt/homebrew/bin:/usr/local/bin:${env.PATH || "/usr/bin:/bin"}`; // programs started from the Dock do not know these
     for (const k of ["PYTHONHOME", "PYTHONPATH", "LD_LIBRARY_PATH", "APPDIR_LIBRARY_PATH"]) delete env[k]; // the bundled Python must not see the system's
     if (!dev) env.PYTHONNOUSERSITE = "1";
     return new Promise((ok, no) => {
-      const p = (this.process = spawn(py, [...(dev ? [] : ["-I"]), "-m", "openavatar", "serve", "--port", String(this.port), "--port-fixed"], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })); let up = false;
+      const p = (this.process = spawn(py, [...(dev ? [] : ["-I", "-B"]), "-X", "utf8", "-m", "openavatar", "serve", "--port", String(this.port), "--port-fixed"], { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true })); let up = false;
       const read = (d) => { for (const l of String(d).split("\n")) if (l.trim()) { this.lines = [...this.lines.slice(-30), l]; if (l.startsWith("READY")) { up = this.ready = true; ok(); } else if (l.startsWith("SHELL ")) this.onTell(l.slice(6).trim()); } };
       p.stdout.on("data", read); p.stderr.on("data", read);
       p.on("error", (e) => no(new Error(`The engine could not be started: ${e.message}`)));
@@ -63,13 +66,14 @@ class Engine {
   quit(event) {
     this.ending = true; const p = this.process; if (!p) return;
     event.preventDefault(); if (this.leaving) return;
-    this.leaving = true; const t = setTimeout(() => p.kill("SIGKILL"), 9000);
-    p.once("exit", () => { clearTimeout(t); app.quit(); }); p.kill("SIGTERM");
+    this.leaving = true; const end = () => (WIN ? spawn("taskkill", ["/pid", String(p.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" }).on("error", () => p.kill()) : p.kill("SIGKILL")), t = setTimeout(end, 9000);
+    p.once("exit", () => { clearTimeout(t); app.quit(); });
+    if (WIN) void this.ask("POST", "/api/quit").catch(end); else p.kill("SIGTERM"); // Windows has no friendly signal
   }
 }
 
 // ------------------------------------------------------------------ folders, and what to do when one is missing
-const configDir = (slug, title) => (WIN ? path.join(process.env.APPDATA || app.getPath("appData"), title) : path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath("home"), ".config"), slug));
+const configDir = (slug, title) => (WIN || MAC ? path.join((WIN && process.env.APPDATA) || app.getPath("appData"), title) : path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath("home"), ".config"), slug));
 function logDir(config) { try { const d = path.join(JSON.parse(fs.readFileSync(path.join(config, "storage.json"), "utf8")).projects, "logs"); if (fs.existsSync(d)) return d; } catch { /* not chosen yet */ } return config; }
 function remember(config, which, folder) { const f = path.join(config, "storage.json"); let d = {}; try { d = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* new */ } d[which] = folder; d.used = { ...(d.used || {}), [which]: false }; fs.mkdirSync(folder, { recursive: true }); fs.mkdirSync(config, { recursive: true }); fs.writeFileSync(f, JSON.stringify(d, null, 1)); }
 const missingFolder = (e) => /drive connected|cannot be found/.test(e.message);
@@ -88,7 +92,11 @@ async function askAbout(e, { title, config, folder }) {
 function permit(ours, sees = () => false) {
   const s = session.defaultSession, may = new Set(["media", "fullscreen", "clipboard-sanitized-write", "clipboard-read", "pointerLock"]);
   s.setSpellCheckerEnabled(false); s.setSpellCheckerLanguages([]); // it would fetch dictionaries from the internet
-  s.setPermissionRequestHandler((wc, what, ok, d) => ok(may.has(what) && ours(d.requestingUrl || wc.getURL()) && (what !== "media" || !(d.mediaTypes || []).includes("video") || sees(d.requestingUrl || wc.getURL()))));
+  s.setPermissionRequestHandler((wc, what, ok, d) => {
+    const kinds = d.mediaTypes || [], yes = may.has(what) && ours(d.requestingUrl || wc.getURL()) && (what !== "media" || !kinds.includes("video") || sees(d.requestingUrl || wc.getURL()));
+    if (!yes || !MAC || what !== "media") { ok(yes); return; }
+    void Promise.all(kinds.map((k) => systemPreferences.askForMediaAccess(k === "video" ? "camera" : "microphone"))).then((all) => ok(all.every(Boolean)), () => ok(false)); // macOS asks the person at the PC, once
+  });
   s.setPermissionCheckHandler((_wc, what, from) => (may.has(what) || what === "speaker-selection") && ours(from));
 }
 /** A display that has crashed or frozen, or could not be loaded, comes back by itself. */
@@ -103,10 +111,15 @@ function diary(file) {
   return (text) => { try { if (fs.existsSync(file) && fs.statSync(file).size > 500_000) fs.renameSync(file, `${file}.old`); fs.appendFileSync(file, `${new Date().toLocaleString("sv")} ${text}\n`); } catch { /* no reason to stop */ } };
 }
 /** Keys with which a visitor could leave or change the display. */
-const forbidden = (i) => { const k = i.key.toLowerCase(); return (i.control && ["r", "w", "n", "t", "p", "q", "o", "s", "u", "f", "h", "j", "+", "-", "0"].includes(k)) || ["f1", "f3", "f5", "f6", "f7", "f11", "f12", "contextmenu"].includes(k) || (i.alt && ["f4", "arrowleft", "arrowright", "home"].includes(k)); };
+const forbidden = (i) => { const k = i.key.toLowerCase(); return ((i.control || (MAC && i.meta)) && ["r", "w", "n", "t", "p", "q", "o", "s", "u", "f", "h", "j", "+", "-", "0"].includes(k)) || ["f1", "f3", "f5", "f6", "f7", "f11", "f12", "contextmenu"].includes(k) || (i.alt && ["f4", "arrowleft", "arrowright", "home"].includes(k)); };
 
 let blocker = null;
 function stayAwake(on) { if (on && blocker === null) blocker = powerSaveBlocker.start("prevent-display-sleep"); else if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; } }
+
+/** Started by the system, with nobody at the PC. */
+function byItself() { if (!MAC) return process.argv.includes("--hidden"); try { return app.getLoginItemSettings().wasOpenedAtLogin; } catch { return false; } }
+/** macOS takes the first menu for the program's own, and knows copy and paste only from a menu. */
+const menu = (rest) => [...(MAC ? [{ role: "appMenu" }] : []), { role: "editMenu" }, ...rest];
 
 /** Starting together with the PC. */
 function startWithPc(on, slug, title, args) {
@@ -119,4 +132,4 @@ function startWithPc(on, slug, title, args) {
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text);
 }
 
-module.exports = { DEV, WIN, Engine, askAbout, begin, configDir, diary, forbidden, missingFolder, permit, startWithPc, stayAwake, steady };
+module.exports = { DEV, MAC, WIN, Engine, askAbout, begin, byItself, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady };

@@ -54,12 +54,8 @@ def cmd_serve(a: argparse.Namespace) -> int:
         return 1
     code = asyncio.run(server.serve(p, a.host, port, a.open))
     if code == server.RESTART and not os.environ.get("OPENAVATAR_SUPERVISED"):
-        _again([x for x in sys.argv[1:] if x != "--open"])
+        server.start_again([x for x in sys.argv[1:] if x != "--open"])
     return code
-
-
-def _again(args: list[str]) -> None:
-    os.execv(sys.executable, [sys.executable, "-m", "openavatar", *args])  # noqa: S606
 
 
 def _take(p: paths.Paths, file: str) -> int:
@@ -116,7 +112,7 @@ def cmd_run(a: argparse.Namespace) -> int:
 
     code = asyncio.run(server.serve(p, a.host, port, a.setup, ready if a.browser else None))
     if code == server.RESTART and not os.environ.get("OPENAVATAR_SUPERVISED"):
-        _again([x for x in sys.argv[1:] if x not in ("--setup", a.file)])
+        server.start_again([x for x in sys.argv[1:] if x not in ("--setup", a.file)])
     return code
 
 
@@ -203,7 +199,7 @@ def cmd_models(a: argparse.Namespace) -> int:
 
     async def run(core) -> int:
         hw = hardware.profile()
-        rec = catalog.recommend(hw["gpu_gb"], hw["ram_gb"]) if APP == "studio" else core.wanted()["items"]
+        rec = catalog.recommend(hw["gpu_gb"], hw["ram_gb"], paths.Paths.bundled_bin("zonos3-server") is not None) if APP == "studio" else core.wanted()["items"]
         if a.action == "list":
             for i in catalog.ITEMS:
                 mark = "installed" if core.installer.installed(i.id) else "recommended" if i.id in rec else ""
@@ -344,6 +340,7 @@ def cmd_storage(a: argparse.Namespace) -> int:
 
 def cmd_doctor(a: argparse.Namespace) -> int:
     """One page that says what works and what does not."""
+    from .knowledge import parse
     from .runtime import hardware
     from .runtime.benchmark import benchmark
 
@@ -368,7 +365,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         z = paths.Paths.bundled_bin("zonos3-server")
         line(bool(z) or None, "Cloning voice server", str(z or "not bundled"))
         if core.app == "studio":  # the Runner gets documents that were read already
-            line(bool(shutil.which("tesseract")) or None, "Tesseract", "reads scanned PDFs" if shutil.which("tesseract") else "not installed; scanned PDFs cannot be read (sudo apt install tesseract-ocr tesseract-ocr-hin tesseract-ocr-kan)")
+            line(bool(parse.tesseract()) or None, "Tesseract", "reads scanned PDFs" if parse.tesseract() else f"not installed; scanned PDFs cannot be read ({parse.GET_TESSERACT})")
         r = core.readiness()
         line(bool(core.ollama_url()) or core._existing_ollama["running"], "Ollama", core.ollama.detail or (core.ollama_url() or "not installed"))
         if APP == "runner":

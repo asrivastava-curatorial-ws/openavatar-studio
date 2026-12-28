@@ -10,6 +10,7 @@ import os
 import shutil
 import signal
 import socket
+import subprocess
 import sys
 import time
 import zipfile
@@ -17,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import psutil
 import uvicorn
 
 from . import __version__, paths
@@ -66,6 +68,11 @@ class Control:
         """A word to the kiosk program that has started us: it reads what we print."""
         if os.environ.get("OPENAVATAR_SUPERVISED"):
             print(f"SHELL {what}", flush=True)
+
+    def quit(self) -> None:
+        """Windows knows no friendly signal to end a program, so the desktop program asks for it."""
+        log.info("Closing")
+        asyncio.get_running_loop().call_later(0.1, self.exit.set)
 
     def restart(self, why: str) -> None:
         log.info("%s", why)
@@ -128,14 +135,35 @@ class Control:
         self.restart("starting again after moving the folders")
 
 
+async def _not_alone(end: asyncio.Event) -> None:
+    """The desktop program that has started us is gone, even if it had no time to say goodbye: then we end as well."""
+    try:
+        parent = psutil.Process(int(os.environ.get("OPENAVATAR_PARENT", "")))
+        while parent.is_running() and parent.status() != psutil.STATUS_ZOMBIE:  # noqa: ASYNC110  (no system tells us)
+            await asyncio.sleep(2)
+        log.warning("the program that started this engine is gone")
+        end.set()
+    except psutil.NoSuchProcess:
+        end.set()
+    except (ValueError, psutil.Error):
+        pass  # started by hand
+
+
 async def _run(s: uvicorn.Server) -> None:
     with contextlib.suppress(asyncio.CancelledError):
         await s._serve()
 
 
+def start_again(args: list[str]) -> None:
+    """For an engine that was started by hand."""
+    if os.name != "posix":  # there, a program cannot turn into another one: the prompt would come back while we go on behind it
+        sys.exit(subprocess.call([sys.executable, "-X", "utf8", "-m", "openavatar", *args]))
+    os.execv(sys.executable, [sys.executable, "-m", "openavatar", *args])  # noqa: S606
+
+
 def port_free(host: str, port: int) -> bool:
     with socket.socket() as s:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE if sys.platform == "win32" else socket.SO_REUSEADDR, 1)  # on Windows, "reuse" would take the port away from its owner
         try:
             s.bind((host, port))
             return True
@@ -222,9 +250,10 @@ async def serve(p: paths.Paths, host: str, port: int, open_browser: bool = False
         ready(control)
     if core.figures:
         core.figures.announce(port)
-    watch = asyncio.create_task(control.exit.wait())
+    watch, with_us = asyncio.create_task(control.exit.wait()), asyncio.create_task(_not_alone(control.exit))
     await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
     failed = task.done() and not control.exit.is_set()
+    with_us.cancel()
     server.should_exit = True
     if core.figures:
         core.figures.withdraw()

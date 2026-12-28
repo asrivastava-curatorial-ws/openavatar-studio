@@ -10,6 +10,7 @@ import logging
 import os
 import secrets
 import shutil
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -229,10 +230,11 @@ class Core:
 
     # ---------------------------------------------------------------- helper programs
     def ollama_binary(self) -> str | None:
-        own = self.installer.folder(catalog.BY_ID["program-ollama"]) / "bin" / "ollama"
-        if own.is_file():
+        root, name = self.installer.folder(catalog.BY_ID["program-ollama"]), "ollama.exe" if sys.platform == "win32" else "ollama"
+        if own := next((p for p in (root / "bin" / name, root / name) if p.is_file()), None):
             return str(own)
-        return shutil.which("ollama") or next((p for p in ("/usr/local/bin/ollama", "/usr/bin/ollama") if Path(p).is_file()), None)
+        usual = {"win32": (Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / name,), "darwin": ("/usr/local/bin/ollama", "/opt/homebrew/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama")}
+        return shutil.which("ollama") or next((str(p) for p in usual.get(sys.platform, ("/usr/local/bin/ollama", "/usr/bin/ollama")) if Path(p).is_file()), None)
 
     def _ollama_command(self, port: int) -> tuple[list[str], dict[str, str]]:
         exe = self.ollama_binary()
@@ -620,7 +622,7 @@ class Core:
     def shelf(self) -> tuple[list[str], list[str]]:
         """What can be downloaded here, and what of it is recommended."""
         hw = hardware.profile()
-        return [i.id for i in catalog.ITEMS], catalog.recommend(hw["gpu_gb"], hw["ram_gb"])
+        return [i.id for i in catalog.ITEMS], catalog.recommend(hw["gpu_gb"], hw["ram_gb"], self.paths.bundled_bin("zonos3-server") is not None)
 
     # ---------------------------------------------------------------- what is ready
     def readiness(self) -> dict:

@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import tarfile
 
 import pytest
@@ -11,6 +12,8 @@ import zstandard
 from openavatar.paths import Paths
 from openavatar.runtime import carry
 from openavatar.runtime.installer import MARK, Installer, InstallError
+
+links = pytest.mark.skipif(os.name != "posix", reason="Windows needs special rights to make links, and its packages have none")
 
 
 @pytest.fixture
@@ -58,6 +61,7 @@ def test_everything_arrives_and_is_used(shelf, tmp_path):
     assert seen[-1] == 1.0 and seen == sorted(seen) and not list(p.models.glob(".incoming*"))
 
 
+@links
 def test_models_in_the_new_way_of_ollama_travel_in_the_old_one(shelf, tmp_path):
     """Since 0.40 the name of a model is a link to a blob. An older version of the same model on the other side must give way."""
     old = shelf.paths.ollama_models / carry.OLD / "library/gemma4/12b"
@@ -131,6 +135,7 @@ def test_forged_files_are_refused(tmp_path, entries, words):
     assert not (tmp_path / "evil").exists() and not list(p.models.glob(".incoming*")) and not list(p.runtimes.glob("*"))
 
 
+@links
 def test_a_program_counts_only_if_it_is_the_known_one(tmp_path, monkeypatch):
     from openavatar.runtime.catalog import BY_ID
 
@@ -140,6 +145,18 @@ def test_a_program_counts_only_if_it_is_the_known_one(tmp_path, monkeypatch):
     raw = forged([head("program-ollama"), ("items/program-ollama/bin/ollama", b"good", ""), ("items/program-ollama/lib/a.so", b"", "a.so.1"), ("items/program-ollama/lib/a.so.1", b"lib", "")])
     assert carry.unpack(io.BytesIO(raw), p, inst.folder) == ["program-ollama"]
     assert (p.runtimes / "program-ollama/lib/a.so").read_bytes() == b"lib"
+
+
+def test_a_program_for_another_system_is_left_out(tmp_path, monkeypatch):
+    """A models file from a Studio on Linux, opened by a Runner on Windows: everything counts but Ollama itself."""
+    from openavatar.runtime import catalog
+
+    tree = carry.tree({"ollama.exe": hashlib.sha256(b"theirs").hexdigest(), "lib/x": "-> y"})
+    monkeypatch.setitem(catalog.OLLAMA, "other", (catalog.OLLAMA["linux"][0], tree))
+    p, inst = other(tmp_path)
+    raw = forged([head("program-ollama", "hear-omnilingual"), ("items/program-ollama/ollama.exe", b"theirs", ""), ("items/program-ollama/lib/x", b"", "y"), ("items/hear-omnilingual/m.onnx", b"model", "")])
+    assert carry.unpack(io.BytesIO(raw), p, inst.folder) == ["hear-omnilingual"]
+    assert not (p.runtimes / "program-ollama").exists() and inst.installed("hear-omnilingual")
 
 
 def test_a_pipe_carries_everything_and_never_hangs():

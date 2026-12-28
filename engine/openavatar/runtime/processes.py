@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import httpx
+import psutil
 
 log = logging.getLogger("openavatar.programs")
 
@@ -31,6 +32,39 @@ def _tied_to_us(cmd: list[str]) -> list[str]:
     """Linux: the kernel ends the helper when the app goes away, even after a crash."""
     setpriv = shutil.which("setpriv") if sys.platform.startswith("linux") else None
     return [setpriv, "--pdeathsig", "TERM", *cmd] if setpriv else cmd
+
+
+_job: tuple | None = None
+
+
+def _tie(p: subprocess.Popen) -> None:
+    """Windows: the same through a "job" that ends all its programs when the last hold on it is gone, and that is us."""
+    if sys.platform != "win32":
+        return
+    global _job
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Limits(ctypes.Structure):  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", w.DWORD), ("sizes", ctypes.c_size_t * 2), ("count", w.DWORD), ("affinity", ctypes.c_size_t), ("classes", w.DWORD * 2),
+                    ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+
+    try:
+        if _job is None:
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.CreateJobObjectW.restype, k.CreateJobObjectW.argtypes = w.HANDLE, (ctypes.c_void_p, w.LPCWSTR)
+            k.SetInformationJobObject.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD)
+            k.AssignProcessToJobObject.argtypes = (w.HANDLE, w.HANDLE)
+            job, limits = k.CreateJobObjectW(None, None), Limits()
+            limits.flags = 0x2000  # end all of them when the job is closed
+            if not job or not k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            _job = k, job
+        k, job = _job
+        if not k.AssignProcessToJobObject(job, int(p._handle)):  # type: ignore[attr-defined]
+            raise ctypes.WinError(ctypes.get_last_error())
+    except OSError as e:
+        log.warning("a helper program would outlive a crash of this app: %s", e)
 
 
 class Program:
@@ -73,6 +107,7 @@ class Program:
         kw: dict = {"creationflags": 0x08000000} if sys.platform == "win32" else {"start_new_session": True}
         try:
             self._p = subprocess.Popen(_tied_to_us(cmd), env={**os.environ, **env}, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kw)  # noqa: ASYNC220  (returns at once)
+            _tie(self._p)
         except OSError as e:
             self.state, self.detail = "failed", f"{self.name} could not be started: {e.strerror}"
             raise RuntimeError(self.detail) from e
@@ -126,7 +161,11 @@ class Program:
             if os.name == "posix":
                 os.killpg(p.pid, signal.SIGTERM)
             else:
+                below = psutil.Process(p.pid).children(recursive=True)  # Windows ends only the program itself, not what it has started
                 p.terminate()
+                for c in below:
+                    with contextlib.suppress(psutil.Error):
+                        c.kill()
             p.wait(6)
         except subprocess.TimeoutExpired:
             if os.name == "posix":
@@ -134,7 +173,7 @@ class Program:
             else:
                 p.kill()
             p.wait(3)
-        except ProcessLookupError:
+        except (ProcessLookupError, psutil.NoSuchProcess):
             pass
 
     async def stop(self) -> None:

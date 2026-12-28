@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,25 @@ def test_two_folders_are_remembered(tmp_path):
     assert again.chosen
     assert again.projects == tmp_path / "work" / "projects" and again.models == tmp_path / "big" / "models"
     assert again.ollama_models.is_relative_to(again.models) and again.db.is_relative_to(again.projects)
+
+
+def _others(folder: Path) -> bool:
+    """May other people who use this PC look into the folder?"""
+    if os.name == "posix":
+        return bool(folder.stat().st_mode & 0o077)
+    said = subprocess.run(["icacls", str(folder)], capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL).stdout
+    return said.count("(F)") != 3 or "(I)" in said  # this person, the system and the administrators, and nothing from the drive
+
+
+@pytest.mark.skipif(sys.platform == "win32" and hasattr(__import__("ctypes").windll.ntdll, "wine_get_version"), reason="Wine does not change such rights")
+def test_projects_are_closed_to_other_people(tmp_path):
+    p = paths.Paths(tmp_path / "a" / "projects", tmp_path / "a" / "models")
+    p.voices.joinpath("v.wav").write_bytes(b"x")
+    assert not _others(p.projects)
+    paths.move_folder(p.projects, tmp_path / "b")
+    assert (tmp_path / "b" / "voices" / "v.wav").read_bytes() == b"x" and not _others(tmp_path / "b")
+    q = paths.Paths(tmp_path / "b", p.models)
+    assert q.projects == tmp_path / "b" and not _others(q.projects)
 
 
 def test_environment_wins(tmp_path, monkeypatch):

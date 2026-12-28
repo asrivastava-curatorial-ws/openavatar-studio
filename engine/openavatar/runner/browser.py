@@ -28,6 +28,8 @@ def find() -> list[str]:
     if sys.platform == "win32":
         for base in (os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(X86)", ""), os.environ.get("LOCALAPPDATA", "")):
             found += [str(f) for x in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe", "BraveSoftware/Brave-Browser/Application/brave.exe") if base and (f := Path(base) / x).is_file()]
+    if sys.platform == "darwin":
+        found += [str(f) for x in ("Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Vivaldi") for base in (Path("/Applications"), Path.home() / "Applications") if (f := base / f"{x}.app" / "Contents" / "MacOS" / x).is_file()]
     return sorted(dict.fromkeys(found), key=lambda p: "/snap/" in os.path.realpath(p) or p.startswith("/snap/"))
 
 
@@ -53,7 +55,7 @@ async def show(url: str, home: Path, screen: dict, number: int, kiosk: bool) -> 
     """Keeps one display open for as long as the Runner runs."""
     exes, origin = find(), re.sub(r"(https?://[^/]+).*", r"\1", url)
     if not exes:
-        log.error("no suitable browser was found; install Chromium: sudo snap install chromium")
+        log.error("no suitable browser was found; install Chrome or Chromium%s", ": sudo snap install chromium" if sys.platform.startswith("linux") else "")
         return
     falls = 0
     while True:

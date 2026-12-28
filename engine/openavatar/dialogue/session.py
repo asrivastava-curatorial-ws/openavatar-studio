@@ -560,7 +560,8 @@ class Session:
         await self._drop_ear()
 
         async def wake() -> None:
-            await asyncio.sleep(max(0.0, self._rest_until - time.monotonic()))
+            while (left := self._rest_until - time.monotonic()) > 0:  # noqa: ASYNC110  (a coarse clock may wake us a moment too early)
+                await asyncio.sleep(left + 0.02)
             self._history.clear()
             self._vad.reset()
             self._pre.clear()
