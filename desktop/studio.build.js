@@ -1,6 +1,7 @@
 // How the Studio is packed for Linux, Windows and macOS. The Runner and the Animator start from these settings. Used by scripts/build.sh.
 "use strict";
 const signed = Boolean(process.env.CSC_LINK || process.env.CSC_NAME); // with a certificate from Apple; without one the app gets a signature that only says that it is complete
+const rights = require("node:path").join(__dirname, "resources/mac/rights.plist");
 
 module.exports = {
   appId: "in.gov.ncsm.openavatar",
@@ -40,7 +41,7 @@ module.exports = {
   mac: {
     target: ["dmg"], category: "public.app-category.education", icon: "resources/mac/studio.icns", minimumSystemVersion: "14.0", artifactName: "OpenAvatar-Studio-${version}-mac-${arch}.${ext}",
     extraResources: [{ from: "resources/mac/openavatar", to: "openavatar" }],
-    hardenedRuntime: true, gatekeeperAssess: false, entitlements: "resources/mac/rights.plist", entitlementsInherit: "resources/mac/rights.plist",
+    hardenedRuntime: true, gatekeeperAssess: false, entitlements: rights, entitlementsInherit: rights,
     ...(signed ? {} : { identity: "-", timestamp: "none" }),
     // only programs and their libraries carry a signature of their own; the seal of the app covers the rest
     signIgnore: ["/Resources/(ui|packs|LICENSES)/", "/Resources/engine/.*\\.(pyc|py|txt|gz|bin|onnx|npy|npz|png|webp|jpg|ttf|ttc|otf|json|hex|uf2|exe|wav|ogg|mp3|pdf|zip|whl|dat|dic|zstd|glb|docx|pptx|xlsx|odt)$"],

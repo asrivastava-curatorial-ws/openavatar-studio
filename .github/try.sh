@@ -19,7 +19,7 @@ if [[ $(uname -s) == Darwin ]]; then
   command_of() { echo "/Applications/OpenAvatar $1.app/Contents/Resources/$2"; }
   picture() { screencapture -x "tried/$1.png" || true; }
 else
-  sudo apt-get update -q && sudo apt-get install -y -q ./release/*.deb
+  sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick ./release/*.deb
   program() { echo "/usr/bin/openavatar-$(tr '[:upper:]' '[:lower:]' <<< "$1")"; }
   command_of() { echo "/usr/bin/$2"; }
   picture() { import -window root "tried/$1.png" 2> /dev/null || true; }

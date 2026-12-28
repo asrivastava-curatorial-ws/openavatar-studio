@@ -31,7 +31,10 @@ case $(uname -s) in
   Darwin)
     [[ $(uname -m) == arm64 ]] || { echo "On a Mac with an Intel processor this voice would be far too slow, so it is not made there."; exit 1; }
     FLAGS=(-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0) ;;
-  MINGW*|MSYS*) EXE=zonos3-server.exe FLAGS=("${AVX[@]}" -DGGML_VULKAN=ON) ;;
+  MINGW*|MSYS*)
+    command -v cl > /dev/null || { echo "Microsoft's compiler is not here. Open \"x64 Native Tools Command Prompt\" and start Git Bash from it."; exit 1; }
+    PATH="$(dirname "$(command -v cl)"):$PATH" # Git Bash has a "link" of its own, which is something else
+    EXE=zonos3-server.exe FLAGS=("${AVX[@]}" -DGGML_VULKAN=ON -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl) ;;
   *)
     # Ubuntu's Vulkan headers are older than ggml likes; headers alone do no harm
     [[ -d $WORK/vulkan ]] || git clone -q --depth 1 -b $VULKAN https://github.com/KhronosGroup/Vulkan-Headers.git "$WORK/vulkan"
