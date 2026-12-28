@@ -4,7 +4,7 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
-const { DEV, Engine, askAbout, begin, byItself, configDir, diary, menu, missingFolder, permit, startWithPc, steady } = require("./common");
+const { DEV, Engine, MAC, WIN, askAbout, begin, byItself, configDir, diary, menu, missingFolder, permit, startWithPc, steady } = require("./common");
 
 const TITLE = "OpenAvatar Animator", SLUG = "openavatar-animator", began = Date.now();
 const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = byItself();
@@ -44,7 +44,7 @@ function openWindow(show = true) {
   steady(c, () => { if (engine.ready) void w.loadURL(page()).catch(() => {}); }, note);
   w.on("close", (e) => { // the figure goes on working when it is meant to work unattended
     if (quitting || !(plan.autostart || plan.begin)) return; e.preventDefault(); w.hide();
-    if (!told) { told = true; void dialog.showMessageBox({ type: "info", title: TITLE, message: "The Animator goes on in the background", detail: "The figure keeps working. Open the Animator again from the menu of programs, or with its symbol in the top bar. There you can also quit it.", buttons: ["OK"] }); }
+    if (!told) { told = true; void dialog.showMessageBox({ type: "info", title: TITLE, message: "The Animator goes on in the background", detail: `The figure keeps working. Open the Animator again from the menu of programs, or with its symbol ${WIN ? "beside the clock" : "in the top bar"}. There you can also quit it.`, buttons: ["OK"] }); }
   });
   w.on("closed", () => { win = null; });
   if (show) w.once("ready-to-show", () => w.show());
@@ -65,7 +65,7 @@ function openDisplay(url) {
 function trayIcon() {
   const want = plan.autostart || plan.begin; if (!want) { tray?.destroy(); tray = null; return; } if (tray) return;
   try {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, "tray.png"))); tray.setToolTip(TITLE); tray.on("click", () => openWindow());
+    const symbol = nativeImage.createFromPath(path.join(__dirname, "tray.png")); tray = new Tray(MAC ? symbol.resize({ width: 18, height: 18 }) : symbol); tray.setToolTip(TITLE); tray.on("click", () => openWindow());
     tray.setContextMenu(Menu.buildFromTemplate([{ label: "Open the Animator", click: () => openWindow() }, { type: "separator" }, { label: "Emergency stop", click: () => void engine.ask("POST", "/api/motors/halt").catch(() => {}) }, { label: "Motors to rest", click: () => void engine.ask("POST", "/api/motors/stop").catch(() => {}) }, { type: "separator" }, { label: "Quit", click: () => app.quit() }]));
   } catch (e) { note(`no symbol in the top bar: ${e.message}`); }
 }
@@ -103,5 +103,5 @@ app.whenReady().then(() => {
   openWindow(!unattended); engine.start();
 });
 app.on("window-all-closed", () => app.quit());
-app.on("activate", () => openWindow());
+app.on("activate", () => { if (app.isReady() && !quitting) openWindow(); });
 app.on("before-quit", (e) => { quitting = true; engine.quit(e); for (const w of BrowserWindow.getAllWindows()) w.destroy(); });

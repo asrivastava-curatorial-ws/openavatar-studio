@@ -95,15 +95,15 @@ The engine gets a Python of its own, so the result runs on any 64-bit Linux with
 ## Publish a release
 
 ```bash
-git tag v1.2.0
-git push origin main v1.2.0
+git tag v1.3.0
+git push origin main v1.3.0
 ```
 
 GitHub Actions then tests, builds and drafts the release (`.github/workflows/release.yml`). Check the draft and publish it. By hand:
 
 ```bash
 scripts/build.sh
-gh release create v1.2.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.2.0" --notes-file CHANGELOG.md
+gh release create v1.3.0 release/*.deb release/*.AppImage release/SHA256SUMS --title "OpenAvatar Studio 1.2.0" --notes-file CHANGELOG.md
 ```
 
 ## Make the large parts yourself

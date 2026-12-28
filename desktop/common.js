@@ -118,6 +118,8 @@ function stayAwake(on) { if (on && blocker === null) blocker = powerSaveBlocker.
 
 /** Started by the system, with nobody at the PC. */
 function byItself() { if (!MAC) return process.argv.includes("--hidden"); try { return app.getLoginItemSettings().wasOpenedAtLogin; } catch { return false; } }
+/** How the command-line tool of this program is called here. */
+const command = (slug) => (WIN ? `"${path.join(path.dirname(process.execPath), `${slug}.cmd`)}"` : MAC ? `"${path.join(RES, slug)}"` : slug);
 /** macOS takes the first menu for the program's own, and knows copy and paste only from a menu. */
 const menu = (rest) => [...(MAC ? [{ role: "appMenu" }] : []), { role: "editMenu" }, ...rest];
 
@@ -126,10 +128,10 @@ function startWithPc(on, slug, title, args) {
   if (process.platform !== "linux") { app.setLoginItemSettings({ openAtLogin: on, args }); return; }
   const f = path.join(process.env.XDG_CONFIG_HOME || path.join(app.getPath("home"), ".config"), "autostart", `${slug}.desktop`);
   if (!on) { fs.rmSync(f, { force: true }); return; }
-  const command = `/usr/bin/${slug}`, exe = process.env.APPIMAGE || (!DEV && fs.existsSync(command) ? command : process.execPath);
+  const ours = `/usr/bin/${slug}`, exe = process.env.APPIMAGE || (!DEV && fs.existsSync(ours) ? ours : process.execPath);
   const text = `[Desktop Entry]\nType=Application\nName=${title}\nExec="${exe}" ${args.join(" ")}\nX-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=5\n`;
   try { if (fs.readFileSync(f, "utf8") === text) return; } catch { /* not there yet */ }
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text);
 }
 
-module.exports = { DEV, MAC, WIN, Engine, askAbout, begin, byItself, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady };
+module.exports = { DEV, MAC, WIN, Engine, askAbout, begin, byItself, command, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady };

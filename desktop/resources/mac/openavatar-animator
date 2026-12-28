@@ -1,0 +1,10 @@
+#!/bin/sh
+# One command for both: the program, and the engine's commands such as openavatar-animator boards
+f=$0; while [ -L "$f" ]; do l=$(readlink "$f"); case $l in /*) f=$l ;; *) f=$(dirname "$f")/$l ;; esac; done # also through a link such as /usr/local/bin/openavatar-animator
+R=$(cd "$(dirname "$f")" && pwd)
+case "$1" in
+  serve|boards|install|add|storage|-h|--help|--version)
+    export OPENAVATAR_APP=animator OPENAVATAR_UI="$R/ui" PYTHONNOUSERSITE=1
+    exec "$R/engine/python/bin/python3" -I -B -X utf8 -m openavatar "$@" ;;
+esac
+exec "$R/../MacOS/OpenAvatar Animator" "$@"

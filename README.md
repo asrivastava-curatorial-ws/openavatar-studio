@@ -43,7 +43,7 @@ Listening, voices and lip movement use the processor. The graphics card is left 
 There are three apps on the [releases page](https://github.com/asrivastava-curatorial-ws/openavatar-studio/releases): the **Studio** for making avatars, the **Runner** for the PCs in the gallery, and the **Animator** for physical figures. On your own PC:
 
 ```bash
-sudo apt install ./OpenAvatar-Studio-1.2.0-amd64.deb
+sudo apt install ./OpenAvatar-Studio-1.3.0-amd64.deb
 openavatar-studio
 ```
 
@@ -62,7 +62,7 @@ openavatar doctor --speed
 When the avatar is ready for visitors, open **Publish** in the Studio, save the project, and open that file on the kiosk:
 
 ```bash
-sudo apt install ./OpenAvatar-Runner-1.2.0-amd64.deb
+sudo apt install ./OpenAvatar-Runner-1.3.0-amd64.deb
 openavatar-runner "Entrance hall.oav"
 ```
 
@@ -73,7 +73,7 @@ More in [docs/RUNNER.md](docs/RUNNER.md).
 For a figure with motors, install the Animator on the same PC as the Studio or the Runner:
 
 ```bash
-sudo apt install ./OpenAvatar-Animator-1.2.0-amd64.deb
+sudo apt install ./OpenAvatar-Animator-1.3.0-amd64.deb
 openavatar-animator
 ```
 

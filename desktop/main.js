@@ -99,5 +99,5 @@ app.whenReady().then(() => {
   screen.on("display-added", () => { for (const [w, d] of displays) if (d.kiosk && d.screen !== null) { const t = screen.getAllDisplays().find((x) => x.id === d.screen); if (t) { w.setKiosk(false); w.setBounds(t.bounds); w.setKiosk(true); } } }); // a projector that was switched on late
 });
 app.on("window-all-closed", () => app.quit());
-app.on("activate", openStudio);
+app.on("activate", () => { if (app.isReady() && !quitting) openStudio(); });
 app.on("before-quit", (e) => { quitting = true; engine.quit(e); for (const w of BrowserWindow.getAllWindows()) w.destroy(); });

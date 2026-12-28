@@ -1,0 +1,11 @@
+#!/bin/sh
+# One command for both: the kiosk program, and the engine's commands such as openavatar-runner doctor
+f=$0; while [ -L "$f" ]; do l=$(readlink "$f"); case $l in /*) f=$l ;; *) f=$(dirname "$f")/$l ;; esac; done # also through a link such as /usr/local/bin/openavatar-runner
+R=$(cd "$(dirname "$f")" && pwd)
+[ "$1" != --browser ] || set -- run "$@" # the displays in a browser that is already here
+case "$1" in
+  serve|run|open|models|storage|doctor|-h|--help|--version)
+    export OPENAVATAR_APP=runner OPENAVATAR_UI="$R/ui" OPENAVATAR_PACKS="$R/packs" OPENAVATAR_BIN="$R/bin" PYTHONNOUSERSITE=1
+    exec "$R/engine/python/bin/python3" -I -B -X utf8 -m openavatar "$@" ;;
+esac
+exec "$R/../MacOS/OpenAvatar Runner" "$@"

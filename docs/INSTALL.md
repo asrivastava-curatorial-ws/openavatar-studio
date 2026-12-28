@@ -22,7 +22,7 @@ Without a graphics card everything works except fast local answers. Use a cloud 
 ```bash
 cd ~/Downloads
 sha256sum -c SHA256SUMS --ignore-missing
-sudo apt install ./OpenAvatar-Studio-1.2.0-amd64.deb
+sudo apt install ./OpenAvatar-Studio-1.3.0-amd64.deb
 ```
 
 This is the Studio, for the PC on which you work. The PCs in the gallery get the smaller Runner, see [The Runner](RUNNER.md). Physical figures with motors need the Animator, see [The Animator](ANIMATOR.md). Both can be on the same PC, for example to try a project before you carry it over; then they share the answering model.
@@ -32,8 +32,8 @@ This is the Studio, for the PC on which you work. The PCs in the gallery get the
 On other distributions use the AppImage:
 
 ```bash
-chmod +x OpenAvatar-Studio-1.2.0-x86_64.AppImage
-./OpenAvatar-Studio-1.2.0-x86_64.AppImage
+chmod +x OpenAvatar-Studio-1.3.0-x86_64.AppImage
+./OpenAvatar-Studio-1.3.0-x86_64.AppImage
 ```
 
 On Ubuntu the `.deb` is the better choice. AppImages need `sudo apt install libfuse2t64` there, and Ubuntu's protection rules stop them from using the browser's own sandbox.

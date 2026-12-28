@@ -1,6 +1,6 @@
 /** Which avatar the figure copies, and how the Animator behaves on this PC. */
 import { useEffect, useRef, useState } from "preact/hooks";
-import { api, desktop as studio, gb, type Job } from "../common/api";
+import { api, desktop as studio, gb, inside, type Job } from "../common/api";
 import { local } from "../common/pin";
 import { Bar, Button, Card, Field, Icon, Select, Slider, Tag, Text, Toggle, useLoad, useNote, useRun } from "../common/ui";
 import { OpenDisplay } from "./live";
@@ -58,7 +58,7 @@ function Network() {
 function Folder() {
   const [s, load] = useLoad(() => api.get<{ projects: string; projects_bytes: number; projects_free_gb: number; job: Job | null }>("/api/storage"), []), [to, setTo] = useState(""), [busy, run] = useRun(), pick = (window as unknown as { openavatar?: { pickFolder?: (s?: string) => Promise<string | null> } }).openavatar?.pickFolder ?? studio?.pickFolder;
   useEffect(() => { if (s && !to) setTo(s.projects); }, [s]); if (!s) return null;
-  return <Card title="Folder"><Field label="Figures, shows and settings" hint={`${gb(s.projects_bytes)} used, ${s.projects_free_gb} GB free. If you choose another folder, the files are moved along.`}><div class="row pair"><div class="grow"><Text value={to} set={setTo} spellcheck={false} /></div>{pick && <Button icon="folder" onClick={async () => { const p = await pick(to); if (p) setTo(`${p.replace(/\/$/, "")}/OpenAvatar-Animator`); }}>Choose</Button>}</div></Field>
+  return <Card title="Folder"><Field label="Figures, shows and settings" hint={`${gb(s.projects_bytes)} used, ${s.projects_free_gb} GB free. If you choose another folder, the files are moved along.`}><div class="row pair"><div class="grow"><Text value={to} set={setTo} spellcheck={false} /></div>{pick && <Button icon="folder" onClick={async () => { const p = await pick(to); if (p) setTo(inside(p, "OpenAvatar-Animator")); }}>Choose</Button>}</div></Field>
     {to && to !== s.projects && <div class="row"><Button kind="main" busy={busy} onClick={() => void run(async () => { await api.post("/api/storage/move", { projects: to }); setTimeout(() => location.reload(), 2500); }, "Moving the files. This page comes back by itself.")}>Move the files there</Button><Button onClick={() => setTo(s.projects)}>Cancel</Button></div>}{s.job && s.job.state === "failed" && <p style={{ color: "var(--red)" }}>{s.job.error}</p>}{s.job && s.job.state === "working" && <Bar f={s.job.fraction} text={s.job.text} />}<Refresh on={s.job?.state === "working"} load={load} /></Card>;
 }
 function Refresh({ on, load }: { on: boolean; load: () => Promise<void> }) { useEffect(() => { if (!on) return; const t = setInterval(() => void load(), 400); return () => clearInterval(t); }, [on]); return null; }

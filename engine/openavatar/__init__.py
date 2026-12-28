@@ -2,7 +2,7 @@
 
 import os as _os
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 # ONNX Runtime reports usage to Microsoft unless told not to. Nothing leaves this PC without the curator's choice.
 _os.environ["ORT_DISABLE_TELEMETRY"] = "1"

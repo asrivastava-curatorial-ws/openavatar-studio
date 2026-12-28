@@ -66,6 +66,8 @@ export interface Desktop {
 export const desktop = (window as unknown as { openavatar?: Desktop }).openavatar;
 
 export const gb = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+/** A folder inside another one, written as the engine's system writes it. */
+export const inside = (folder: string, ...names: string[]) => { const s = /^([A-Za-z]:|\\\\)/.test(folder) ? "\\" : "/"; return [folder.replace(/[\\/]+$/, ""), ...names].join(s); };
 export const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", as: "Assamese" };
 export const when = (t: number) => new Date(t * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const stageUrl = (s: Stage, base = location.origin) => `${base}/stage/${s.id}#t=${s.token}`;

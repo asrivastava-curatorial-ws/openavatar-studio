@@ -5,7 +5,7 @@ const { createHash, X509Certificate } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
-const { Engine, MAC, askAbout, begin, byItself, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
+const { Engine, MAC, askAbout, begin, byItself, command, configDir, diary, forbidden, menu, missingFolder, permit, startWithPc, stayAwake, steady } = require("./common");
 
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner", began = Date.now();
 const args = process.argv.slice(app.isPackaged ? 1 : 2), unattended = byItself();
@@ -155,7 +155,7 @@ function identify() {
 // ------------------------------------------------------------------ set-up
 async function openSetup(go = "") {
   if (!setup) waiting(); else front(); // at once: window managers give the keyboard only to a window that follows directly on the key
-  if (!engine.ready) { if (broken && !box) void dialog.showMessageBox(setup, { signal: (box = new AbortController()).signal, type: "error", title: TITLE, message: "The engine does not start", detail: `${broken.replace(/ To choose another folder, run:.*$/s, "").slice(-900)}\n\nThe Runner keeps trying. To change folders, close it and start it with: openavatar-runner --setup`, buttons: ["Close"] }).finally(() => { box = null; }).catch(() => {}); return; }
+  if (!engine.ready) { if (broken && !box) void dialog.showMessageBox(setup, { signal: (box = new AbortController()).signal, type: "error", title: TITLE, message: "The engine does not start", detail: `${broken.replace(/ To choose another folder, run:.*$/s, "").slice(-900)}\n\nThe Runner keeps trying. To change folders, close it and start it with: ${command(SLUG)} --setup`, buttons: ["Close"] }).finally(() => { box = null; }).catch(() => {}); return; }
   try { plan = await engine.ask("GET", "/api/runner/shell"); } catch { plan.has_pin = true; } // has a PIN been set in the meantime?
   if (quitting || !setup) return;
   const url = `${engine.origin}/setup${plan.has_pin ? (go ? `#${go}` : "") : `#key=${engine.token}${go ? `&go=${encodeURIComponent(go)}` : ""}`}`;
@@ -217,5 +217,6 @@ app.whenReady().then(() => {
   let t = 0; const changed = () => { clearTimeout(t); t = setTimeout(() => void apply(), 1200); }; // a projector that was switched on late, or a cable
   for (const what of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(what, changed);
 });
+app.on("activate", () => { if (!app.isReady() || quitting) return; if (running) focusDisplay(); else void openSetup(); }); // the Dock of a Mac
 app.on("window-all-closed", () => {}); // the program decides itself when it ends
 app.on("before-quit", (e) => { quitting = true; engine.quit(e); globalShortcut.unregisterAll(); for (const w of BrowserWindow.getAllWindows()) w.destroy(); });

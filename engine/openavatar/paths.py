@@ -24,6 +24,7 @@ log = logging.getLogger("openavatar.paths")
 PACKAGE = Path(__file__).resolve().parent
 TITLES = {"studio": "OpenAvatar Studio", "runner": "OpenAvatar Runner", "animator": "OpenAvatar Animator"}
 SLUGS = {"studio": "openavatar-studio", "runner": "openavatar-runner", "animator": "openavatar-animator"}
+DRIVES = ":"  # stands above the drives of Windows when somebody looks for a folder
 MODELS_MARK, PROJECTS_MARK = ".openavatar-models", ".openavatar-projects"
 
 
@@ -231,15 +232,18 @@ def suggest() -> list[dict]:
             continue
         seen.add(base)
         out.append({"folder": str(base), "free_gb": free_gb(base)})
-    if not out:
+    if home / "OpenAvatar-Studio" not in seen and (os.access(home, os.W_OK) or not out):  # the system's drive of a Mac counts as read-only
         out.append({"folder": str(home / "OpenAvatar-Studio"), "free_gb": free_gb(home)})
     return sorted(out, key=lambda d: -d["free_gb"])
 
 
 def browse(folder: str) -> dict:
     """Folder names for choosing a place in the browser; the desktop apps use their own dialog."""
+    import psutil
     from fastapi import HTTPException
 
+    if sys.platform == "win32" and folder == DRIVES:
+        return {"folder": "", "parent": None, "folders": [d.mountpoint for d in psutil.disk_partitions() if "cdrom" not in d.opts], "free_gb": 0.0}
     p = Path(folder).expanduser() if folder else Path.home()
     if not p.is_absolute() or not p.is_dir():
         raise HTTPException(400, "This folder does not exist.")
@@ -247,7 +251,7 @@ def browse(folder: str) -> dict:
         names = sorted((x.name for x in p.iterdir() if x.is_dir() and not x.name.startswith(".")), key=str.lower)[:500]
     except OSError as e:
         raise HTTPException(403, "This folder cannot be opened.") from e
-    return {"folder": str(p), "parent": str(p.parent) if p.parent != p else None, "folders": names, "free_gb": free_gb(p)}
+    return {"folder": str(p), "parent": str(p.parent) if p.parent != p else DRIVES if sys.platform == "win32" else None, "folders": names, "free_gb": free_gb(p)}
 
 
 def _of_the_system(p: Path) -> bool:

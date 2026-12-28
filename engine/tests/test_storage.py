@@ -164,3 +164,27 @@ def test_a_drive_that_is_closed_to_us_is_left_out(tmp_path, monkeypatch):
     monkeypatch.setattr(paths.os, "access", lambda p, _m: Path(p).is_relative_to(mine))
     assert [d["folder"] for d in paths.suggest()] == [str(mine / "OpenAvatar-Studio")]
     assert paths.inspect(str(theirs / "OpenAvatar-Studio"))["message"] == "You do not have permission to write here."
+
+
+def test_the_home_folder_is_offered_even_if_its_drive_counts_as_read_only(tmp_path, monkeypatch):
+    """The system's drive of a Mac is sealed; what people write is on another one that is mounted into it."""
+    import psutil
+
+    disk = tmp_path / "Volumes" / "Disk"
+    disk.mkdir(parents=True)
+    part = psutil.disk_partitions(all=True)[0]
+    monkeypatch.setattr(psutil, "disk_partitions", lambda all=False: [part._replace(mountpoint=Path.home().anchor, fstype="apfs", opts="ro,local"), part._replace(mountpoint=str(disk), fstype="apfs", opts="rw,local")])
+    assert sorted(d["folder"] for d in paths.suggest()) == sorted([str(Path.home() / "OpenAvatar-Studio"), str(disk / "OpenAvatar-Studio")])
+
+
+def test_looking_for_a_folder_goes_up_to_the_drives_on_windows(tmp_path):
+    (tmp_path / "here").mkdir()
+    d = paths.browse(str(tmp_path))
+    assert d["folders"] == ["here"] and d["parent"] == str(tmp_path.parent)
+    top = paths.browse(tmp_path.anchor)
+    if sys.platform != "win32":
+        assert top["parent"] is None
+        return
+    assert top["parent"] == paths.DRIVES
+    drives = paths.browse(paths.DRIVES)
+    assert tmp_path.anchor in drives["folders"] and drives["folder"] == "" and drives["parent"] is None

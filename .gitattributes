@@ -1,0 +1,4 @@
+# The same line ends on every system: bash cannot read those of Windows, and the parts of the packages are compared by checksum
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.hex -text

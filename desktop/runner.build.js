@@ -1,6 +1,6 @@
 // How the Runner is packed: like the Studio, but without its pages, characters and examples. Used by scripts/build.sh.
 "use strict";
-const studio = require("./package.json").build;
+const studio = require("./studio.build.js");
 const TITLE = "OpenAvatar Runner", SLUG = "openavatar-runner";
 
 module.exports = {
@@ -29,6 +29,7 @@ module.exports = {
     desktop: { entry: { Keywords: "kiosk;avatar;hologram;museum;", Actions: "Setup;" }, desktopActions: { Setup: { Name: "Set-up", Exec: `/usr/bin/${SLUG} --setup` } } },
     afterInstall: "resources/after-install-runner.sh", afterRemove: "resources/after-remove-runner.sh",
   },
-  win: { ...studio.win, icon: "resources/icons-runner/512x512.png" },
+  win: { ...studio.win, icon: "resources/win/runner.ico", extraFiles: [{ from: `resources/win/${SLUG}.cmd`, to: `${SLUG}.cmd` }] },
   nsis: { ...studio.nsis, artifactName: "OpenAvatar-Runner-${version}-setup.${ext}" },
+  mac: { ...studio.mac, icon: "resources/mac/runner.icns", artifactName: "OpenAvatar-Runner-${version}-mac-${arch}.${ext}", extraResources: [{ from: `resources/mac/${SLUG}`, to: SLUG }] },
 };

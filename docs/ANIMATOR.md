@@ -27,7 +27,7 @@ A light on D11 (LED with 330 Ω) shows when the avatar listens.
 
 1. Install the Animator and open it:
    ```bash
-   sudo apt install ./OpenAvatar-Animator-1.2.0-amd64.deb
+   sudo apt install ./OpenAvatar-Animator-1.3.0-amd64.deb
    openavatar-animator
    ```
 2. **Figure, New figure**, then *Sir M. Visvesvaraya, table test* or *Jonaki, table test*.
